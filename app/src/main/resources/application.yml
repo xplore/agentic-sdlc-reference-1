@@ -9,8 +9,13 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate.default_schema: ${DB_SCHEMA:public}
   flyway:
     enabled: true
+    # Each environment owns a schema (Render's free tier has one shared Postgres instance)
+    default-schema: ${DB_SCHEMA:public}
+    create-schemas: true
   threads:
     virtual:
       enabled: true

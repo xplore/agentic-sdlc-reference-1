@@ -1,5 +1,5 @@
 # Convenience targets. Every target wraps a command you can also run directly.
-.PHONY: help verify format build image up down e2e diagrams word
+.PHONY: help verify format build image up down e2e diagrams word bootstrap
 
 help:            ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -31,3 +31,6 @@ diagrams:        ## Render docs/architecture/*.mmd to SVG + PNG
 
 word:            ## Build Word copies of all docs into docs/word/
 	tools/docs/build-word.sh
+
+bootstrap:       ## One-time: save secrets/variables and run the first terraform apply
+	infra/bootstrap.sh

@@ -1,0 +1,156 @@
+# Repository governance as code: settings, labels, workflow variables, environments and,
+# when the repo is public, the platform-enforced merge and deploy protections.
+
+resource "github_repository" "this" {
+  name        = var.repository
+  description = "Reference platform for an AI-agent-driven SDLC: Claude Code agents, quality gates, IaC, human approval gates."
+  visibility  = var.repo_is_public ? "public" : "private"
+  topics      = ["agentic-ai", "sdlc", "claude-code", "spring-boot", "react", "terraform", "devops"]
+
+  has_issues   = true
+  has_projects = true
+  has_wiki     = false
+
+  # Squash-only, linear history; branch cleaned up after merge
+  allow_merge_commit          = false
+  allow_rebase_merge          = false
+  allow_squash_merge          = true
+  squash_merge_commit_title   = "PR_TITLE"
+  squash_merge_commit_message = "PR_BODY"
+  delete_branch_on_merge      = true
+  allow_auto_merge            = false
+
+
+  dynamic "pages" {
+    for_each = var.repo_is_public ? [1] : []
+    content {
+      build_type = "workflow"
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "github_repository_vulnerability_alerts" "this" {
+  repository = github_repository.this.name
+  enabled    = true
+}
+
+locals {
+  labels = {
+    "agent:spec"      = { color = "7C3AED", description = "Ask the Spec agent to write a spec for this issue" }
+    "agent:implement" = { color = "7C3AED", description = "Ask the Implementer agent to build an approved spec" }
+    "agent-authored"  = { color = "C4B5FD", description = "Pull request written by an agent" }
+    "needs-triage"    = { color = "FBBF24", description = "Not yet triaged" }
+    "needs-human"     = { color = "D97706", description = "An agent stopped and handed off to a person" }
+    "security"        = { color = "DB2777", description = "Needs security review" }
+    "governance"      = { color = "475569", description = "Guardrail or process issue" }
+    "type:feature"    = { color = "16A34A", description = "New capability" }
+    "type:bug"        = { color = "DC2626", description = "Something is broken" }
+    "size:S"          = { color = "E2E8F0", description = "Small change" }
+    "size:M"          = { color = "CBD5E1", description = "Medium change" }
+    "size:L"          = { color = "94A3B8", description = "Large change: consider splitting" }
+  }
+
+  variables = merge(var.deploy_variables, {
+    AGENTS_ENABLED     = tostring(var.agents_enabled)
+    PROD_APPROVERS     = join(",", var.prod_approvers)
+    GUARD_MAIN_ENABLED = tostring(!var.repo_is_public)
+    IAC_ENABLED        = "true"
+  })
+}
+
+resource "github_issue_label" "this" {
+  for_each    = local.labels
+  repository  = github_repository.this.name
+  name        = each.key
+  color       = each.value.color
+  description = each.value.description
+}
+
+resource "github_actions_variable" "this" {
+  for_each      = local.variables
+  repository    = github_repository.this.name
+  variable_name = each.key
+  value         = each.value
+}
+
+data "github_user" "approver" {
+  for_each = toset(var.prod_approvers)
+  username = each.value
+}
+
+resource "github_repository_environment" "staging" {
+  repository  = github_repository.this.name
+  environment = "staging"
+}
+
+# Production requires a human approval. On a private GitHub Free repo, environment reviewers
+# are unavailable, so deploy.yml enforces PROD_APPROVERS itself (compensating control).
+resource "github_repository_environment" "production" {
+  repository          = github_repository.this.name
+  environment         = "production"
+  prevent_self_review = false
+
+  dynamic "reviewers" {
+    for_each = var.repo_is_public ? [1] : []
+    content {
+      users = [for u in data.github_user.approver : u.id]
+    }
+  }
+}
+
+# Infrastructure applies follow the same approval rule as production deploys.
+resource "github_repository_environment" "infrastructure" {
+  repository  = github_repository.this.name
+  environment = "infrastructure"
+
+  dynamic "reviewers" {
+    for_each = var.repo_is_public ? [1] : []
+    content {
+      users = [for u in data.github_user.approver : u.id]
+    }
+  }
+}
+
+# Platform-enforced merge protection. Only available for public repos on GitHub Free.
+resource "github_repository_ruleset" "main" {
+  count       = var.repo_is_public ? 1 : 0
+  name        = "protect-main"
+  repository  = github_repository.this.name
+  target      = "branch"
+  enforcement = "active"
+
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
+  }
+
+  rules {
+    deletion                = true
+    non_fast_forward        = true
+    required_linear_history = true
+
+    pull_request {
+      required_approving_review_count   = 1
+      require_code_owner_review         = true
+      dismiss_stale_reviews_on_push     = true
+      require_last_push_approval        = true
+      required_review_thread_resolution = true
+    }
+
+    required_status_checks {
+      strict_required_status_checks_policy = true
+      dynamic "required_check" {
+        for_each = var.required_checks
+        content {
+          context = required_check.value
+        }
+      }
+    }
+  }
+}

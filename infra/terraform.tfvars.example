@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored) or export as TF_VAR_<name>. Never commit real values.
+github_owner        = "xplore"
+repository          = "agentic-sdlc-reference-1"
+repo_is_public      = false
+prod_approvers      = ["xplore"]
+agents_enabled      = true
+render_region       = "oregon"
+enable_sentry       = true
+sentry_organization = "your-sentry-org-slug"
+sentry_team         = "your-sentry-team-slug"
+# ghcr_read_token: set via TF_VAR_ghcr_read_token, not in this file
