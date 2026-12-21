@@ -1,8 +1,9 @@
 # Accounts, tokens and first-time setup
 
 Everything here is free. You do this **once**, on your laptop, in about an hour.
-Tokens go only into GitHub Actions secrets (via `make bootstrap`). Never paste a token into
-an issue, a PR, a chat or a file in the repo.
+Tokens go only into GitHub Actions secrets (via `make bootstrap`) and, if you choose, a private
+config file on your laptop outside the repo. Never paste a token into an issue, a PR, a chat or
+a file in the repo.
 
 ## 1. Accounts
 
@@ -61,11 +62,33 @@ On Windows without `make`, run the same script from Git Bash: `bash infra/bootst
 (install the tools with `winget install GitHub.cli Hashicorp.Terraform jqlang.jq`, then open a
 new Git Bash window).
 
+### Optional: a config file, so it doesn't ask every time
+
+The script can read the tokens and settings from a file instead of asking for them:
+
+```bash
+mkdir -p ~/.config/agentic-sdlc
+cp infra/bootstrap.env.example ~/.config/agentic-sdlc/bootstrap.env
+chmod 600 ~/.config/agentic-sdlc/bootstrap.env    # macOS/Linux; skip on Windows
+```
+
+Fill in the copy (on Windows it is `C:\Users\<you>\.config\agentic-sdlc\bootstrap.env`; edit it
+with Notepad or VS Code). Rules:
+
+- **Keep it outside the repository.** It holds live tokens. The default location is in your home
+  folder; another one works with `BOOTSTRAP_CONFIG=/path/to/file bash infra/bootstrap.sh`.
+- The file is read as `KEY=VALUE` data, never executed. Empty values are asked for.
+- A token in the file is **re-saved to GitHub every run**, so rotating a token is: change it in
+  the file, re-run the script. A token not in the file is skipped if GitHub already has it.
+- Treat the file like a password store: protect your laptop account, and delete the file if
+  you no longer need it (the tokens stay in GitHub Actions secrets).
+
 It will:
 
-1. ask for each token (hidden input) and store it as a GitHub Actions secret;
-2. ask for the non-secret settings (HCP organization and workspace, Render owner id,
-   Sentry slugs) and store them as Actions variables;
+1. take each token from the config file, or ask for it (hidden input), and store it as a
+   GitHub Actions secret;
+2. take the non-secret settings (HCP organization and workspace, Render owner id, Sentry
+   slugs and region) from the file or ask for them, and store them as Actions variables;
 3. run `terraform plan`, show it to you, and apply only if you type `y`.
 
 The apply adopts the repo, creates labels, variables (including `AGENTS_ENABLED=true` and

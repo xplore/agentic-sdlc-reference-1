@@ -18,6 +18,8 @@ may have leaked. Rotation never needs a code change.
 
 1. Create the new token with the same minimal scope and a new expiry date.
 2. Store it: `gh secret set <NAME>` (you are prompted; never pass it on the command line).
+   If you use the bootstrap config file, update the token there too (or instead, then re-run
+   `bash infra/bootstrap.sh`, which re-saves every token in the file).
 3. For `GHCR_READ_TOKEN`, run the *IaC* apply (or `terraform apply` with the new value) so
    Render pulls with it.
 4. Trigger something that uses it (a PR for agents, a deploy for Render) and check it works.

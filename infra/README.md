@@ -17,7 +17,8 @@ Terraform manages everything outside the code: GitHub governance, Render hosting
    **Execution Mode to Local**. Terraform then runs in GitHub Actions or on your laptop,
    and HCP Terraform only stores the state.
 3. Run `make bootstrap` and follow the prompts. It stores tokens as GitHub secrets,
-   then runs the first `terraform apply` after you review the plan.
+   then runs the first `terraform apply` after you review the plan. To skip the prompts, put
+   the values in `~/.config/agentic-sdlc/bootstrap.env` (template: `bootstrap.env.example`).
 
 ## Day-to-day changes
 

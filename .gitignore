@@ -19,3 +19,6 @@ tools/docs/.cache/
 *.tfvars
 !*.tfvars.example
 e2e/test-results/
+
+# Filled-in bootstrap config (keep it outside the repo; this is a safety net)
+bootstrap.env
