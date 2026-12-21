@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.3.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+
+### Features
+
+* **agents:** keep each agent run's transcript as an artifact ([d228f46](https://github.com/xplore/agentic-sdlc-reference-1/commit/d228f46689d858171fd50bf422d859d55a1868d7))
+* **agents:** report denied tool calls as workflow warnings ([cc54fcd](https://github.com/xplore/agentic-sdlc-reference-1/commit/cc54fcd12e44e9c2de0a152bef74443b205221e0))
+* **api:** add task due dates with overdue highlighting ([#12](https://github.com/xplore/agentic-sdlc-reference-1/issues/12)) ([894929b](https://github.com/xplore/agentic-sdlc-reference-1/commit/894929b99bf0fb8a05110a805cea961dc73bfc67))
+* **infra:** bootstrap reads tokens and settings from a config file ([2d1fb77](https://github.com/xplore/agentic-sdlc-reference-1/commit/2d1fb77a938897668bfab7aa94c6421fbdb61a54))
+
+
+### Bug fixes
+
+* **agents:** align review and CI-fixer allow-lists with their instructions ([db98db8](https://github.com/xplore/agentic-sdlc-reference-1/commit/db98db88bd089fabb3427872abb39470ae210905))
+* **agents:** docs agent always reports its decision ([eb8240f](https://github.com/xplore/agentic-sdlc-reference-1/commit/eb8240fe3d81fc3ae8298df480208f8b85c9ccbc))
+* **agents:** review pushes made by the agents' bot accounts ([aafea6b](https://github.com/xplore/agentic-sdlc-reference-1/commit/aafea6b8392c23a58be7ab973a2a30123ece4600))
+* **agents:** run spec and implement agents in agent mode ([18730bf](https://github.com/xplore/agentic-sdlc-reference-1/commit/18730bfe5b698919af3c83ba42f97b89630a68e8))
+* **deploy:** follow deploys that Render queues behind one in progress ([2ebd014](https://github.com/xplore/agentic-sdlc-reference-1/commit/2ebd014423711a807d33e31d4dc433272486a504))
+* **deploy:** staging gate accepts a success anywhere in a deployment's history ([2829514](https://github.com/xplore/agentic-sdlc-reference-1/commit/2829514909ffa732d69feb87faa9d6b53c76ed7e))
+* **infra:** bootstrap stored "-" instead of each secret's value ([b3a8e5f](https://github.com/xplore/agentic-sdlc-reference-1/commit/b3a8e5f338d43a7cfad23f916c1c467d837c76af))
+* **infra:** replace free-tier Render services instead of updating them ([b263fff](https://github.com/xplore/agentic-sdlc-reference-1/commit/b263fff1b52061fbb29b36605767f52afc772f45))
+* **infra:** take Postgres database name and user from Render's connection string ([38995f0](https://github.com/xplore/agentic-sdlc-reference-1/commit/38995f005db548d19a7748ca43ebb89559440955))
+
+
+### Documentation
+
+* **spec:** due dates on tasks with overdue highlighting ([#11](https://github.com/xplore/agentic-sdlc-reference-1/issues/11)) ([0ea4659](https://github.com/xplore/agentic-sdlc-reference-1/commit/0ea465943a4a6c6eda3789cfd2c6c8d96907c869))
+
 ## [0.2.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.1.0...v0.2.0) (2026-12-21)
 
 
