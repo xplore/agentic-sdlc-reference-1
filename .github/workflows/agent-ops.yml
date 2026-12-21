@@ -40,7 +40,8 @@ jobs:
           SENTRY_BASE_URL: ${{ vars.SENTRY_BASE_URL }}
           SENTRY_READ_TOKEN: ${{ secrets.SENTRY_READ_TOKEN }}
         run: tools/ops/collect.sh "${GITHUB_REPOSITORY}" ops-context
-      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
@@ -50,3 +51,10 @@ jobs:
           claude_args: >-
             --agent ops-investigator
             --allowedTools "Read,Grep,Glob,Bash(gh run view *),Bash(gh issue list *),Bash(gh issue view *),Bash(gh issue create *),Bash(gh issue comment *)"
+      - name: Keep the agent transcript (audit trail)
+        if: always() && steps.claude.outputs.execution_file != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-transcript-${{ github.job }}-${{ github.run_attempt }}
+          path: ${{ steps.claude.outputs.execution_file }}
+          retention-days: 14
