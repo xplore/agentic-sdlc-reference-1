@@ -8,6 +8,13 @@ import {
   id = var.repository
 }
 
+# GitHub created these labels when the demo issues were opened. Adopt them as well.
+import {
+  for_each = toset(["needs-triage", "type:feature", "type:bug"])
+  to       = module.github.github_issue_label.this[each.key]
+  id       = "${var.repository}:${each.key}"
+}
+
 module "sentry" {
   source       = "./modules/sentry"
   enabled      = var.enable_sentry

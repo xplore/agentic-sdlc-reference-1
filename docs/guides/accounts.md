@@ -40,7 +40,7 @@ Create each token with the **smallest scope and shortest expiry** you are comfor
 | `GHCR_READ_TOKEN` | GitHub, *Developer settings, Tokens (classic)* | `read:packages` only. Render uses it to pull the private image. (GHCR does not accept fine-grained tokens.) |
 | `RELEASE_PLEASE_TOKEN` | GitHub, *Fine-grained tokens* | **Only this repo.** Contents, Pull requests, Issues: read and write |
 | `RENDER_API_KEY` | Render, *Account settings, API keys* | Your Render workspace |
-| `SENTRY_AUTH_TOKEN` | Sentry, *Settings, Auth tokens* (user token) | `project:admin`, `project:read`, `org:read`, `team:read` (Terraform only) |
+| `SENTRY_AUTH_TOKEN` | Sentry, *Settings, Account, Personal Tokens* (a **personal** token, not an Organization token, which cannot create projects) | `project:admin`, `project:read`, `org:read`, `team:read` (Terraform only) |
 | `SENTRY_READ_TOKEN` (optional) | Sentry, *Settings, Auth tokens* | `event:read`, `project:read`, `org:read`. Read by the ops data-collection step, never by an agent |
 
 Why a separate `RELEASE_PLEASE_TOKEN`? GitHub Actions in this repo may not create or approve
