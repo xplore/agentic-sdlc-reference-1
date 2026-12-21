@@ -91,7 +91,7 @@ def landscape_wide_images(doc):
     blocks = []
     for i, para in enumerate(paras):
         inline = para._p.find(".//" + qn("wp:inline"))
-        if inline is None or inline.find(qn("wp:docPr")).get("descr") != "landscape":
+        if inline is None or "landscape" not in (inline.find(qn("wp:docPr")).get("descr") or ""):
             continue
         ext = inline.find(qn("wp:extent"))
         w, h = int(ext.get("cx")), int(ext.get("cy"))

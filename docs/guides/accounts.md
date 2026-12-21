@@ -1,0 +1,92 @@
+# Accounts, tokens and first-time setup
+
+Everything here is free. You do this **once**, on your laptop, in about an hour.
+Tokens go only into GitHub Actions secrets (via `make bootstrap`). Never paste a token into
+an issue, a PR, a chat or a file in the repo.
+
+## 1. Accounts
+
+| # | Service | Needed? | Plan | What to do |
+|---|---|---|---|---|
+| 1 | **GitHub** | Yes | Free | You already have the repo. Install the Claude GitHub App (step 2). |
+| 2 | **Claude** | Yes | Your Pro or Max subscription | No API key needed: agents use a subscription token (step 2). |
+| 3 | **HCP Terraform** (app.terraform.io) | Yes | Free | Create an organization and a workspace named `agentic-sdlc-reference-1`. In the workspace's *Settings, General*, set **Execution Mode: Local** (HCP stores state only). |
+| 4 | **Render** (render.com) | Yes | Free (Hobby) | Sign up. Note your workspace/owner id (`usr-...` or `tea-...`, shown in the dashboard URL and in *Account settings*). |
+| 5 | **Sentry** (sentry.io) | Recommended | Developer (free) | Sign up; note the organization slug and team slug. |
+| 6 | **Grafana Cloud** | Optional | Free | Only for traces and metrics dashboards. Note the OTLP endpoint and an access token. |
+
+## 2. Connect Claude to the repository
+
+1. Install the Claude Code CLI on your laptop and sign in with your subscription.
+2. In the repo folder, run `claude` and then `/install-github-app`. It installs the
+   **Claude GitHub App** on this repository. Agents act as that app, so their pull requests
+   trigger CI like a person's would.
+3. Run `claude setup-token`. It prints a long-lived token tied to your subscription. Keep the
+   terminal open: `make bootstrap` will ask for it as `CLAUDE_CODE_OAUTH_TOKEN`.
+
+> Agent runs count against your subscription's usage limits. The `AGENTS_ENABLED` variable
+> (see [../runbooks/agents-kill-switch.md](../runbooks/agents-kill-switch.md)) turns them all off.
+
+## 3. Tokens to create
+
+Create each token with the **smallest scope and shortest expiry** you are comfortable with
+(90 days is a good default; see [../runbooks/rotate-tokens.md](../runbooks/rotate-tokens.md)).
+
+| Secret name | Create it at | Scope |
+|---|---|---|
+| `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token` | Your Claude subscription |
+| `TF_API_TOKEN` | HCP Terraform, *User settings, Tokens* (or a team token) | Your HCP organization |
+| `TF_GITHUB_TOKEN` | GitHub, *Settings, Developer settings, Fine-grained tokens* | **Only this repo.** Administration, Environments, Variables, Issues, Contents: read and write |
+| `GHCR_READ_TOKEN` | GitHub, *Developer settings, Tokens (classic)* | `read:packages` only. Render uses it to pull the private image. (GHCR does not accept fine-grained tokens.) |
+| `RELEASE_PLEASE_TOKEN` | GitHub, *Fine-grained tokens* | **Only this repo.** Contents, Pull requests, Issues: read and write |
+| `RENDER_API_KEY` | Render, *Account settings, API keys* | Your Render workspace |
+| `SENTRY_AUTH_TOKEN` | Sentry, *Settings, Auth tokens* (user token) | `project:admin`, `project:read`, `org:read`, `team:read` (Terraform only) |
+| `SENTRY_READ_TOKEN` (optional) | Sentry, *Settings, Auth tokens* | `event:read`, `project:read`, `org:read`. Read by the ops data-collection step, never by an agent |
+
+Why a separate `RELEASE_PLEASE_TOKEN`? GitHub Actions in this repo may not create or approve
+pull requests (a deliberate setting: an Actions approval must never count as a human review),
+and PRs opened with the built-in token do not trigger CI. Until you add it, releases are
+skipped with a notice; nothing fails.
+
+## 4. Run the bootstrap
+
+Prerequisites on your laptop: `gh` (logged in as a repo admin: `gh auth login`),
+`terraform` 1.10 or newer, `jq`, JDK 21, Docker.
+
+```bash
+make bootstrap
+```
+
+It will:
+
+1. ask for each token (hidden input) and store it as a GitHub Actions secret;
+2. ask for the non-secret settings (HCP organization and workspace, Render owner id,
+   Sentry slugs) and store them as Actions variables;
+3. run `terraform plan`, show it to you, and apply only if you type `y`.
+
+The apply adopts the repo, creates labels, variables (including `AGENTS_ENABLED=true` and
+`PROD_APPROVERS=<you>`), environments, the Render database and services, and the Sentry
+project. Terraform prints the staging and production URLs at the end.
+
+## 5. First release
+
+1. Merge the release PR that release-please opens on the next push to `main`
+   (or push any `feat:`/`fix:` commit to get one).
+2. Watch *Actions, Release*: build, sign, SBOM, deploy to staging, smoke test.
+3. Deploy to production: [../runbooks/deploy.md](../runbooks/deploy.md).
+
+## 6. Optional: Grafana Cloud
+
+Set two Terraform variables and apply (through a PR, see [iac-guide.md](iac-guide.md)):
+`otlp_endpoint` (workspace variable) and `otlp_headers` (sensitive workspace variable, e.g.
+`Authorization=Basic <base64 of instance-id:token>`). The services then start with the
+OpenTelemetry agent. Details: [observability.md](observability.md).
+
+## Checklist
+
+- [ ] Claude GitHub App installed on the repo
+- [ ] HCP workspace exists, execution mode **Local**
+- [ ] Render and Sentry accounts exist
+- [ ] Seven tokens (plus the optional Sentry read token) created with minimal scope and an expiry date in your calendar
+- [ ] `make bootstrap` completed; `terraform output` shows both URLs
+- [ ] First release deployed to staging

@@ -2,9 +2,22 @@
 
 A working reference for an **AI-agent-driven software development lifecycle**. Claude Code agents plan, build, test, review, document and release a sample app, while humans approve the spec, the merge and the production deploy.
 
-> **Status:** in progress (phases 1–2 of 9 done: sample app and CI quality/security gates). Read the plan in [docs/proposal/PROPOSAL-agentic-sdlc.md](docs/proposal/PROPOSAL-agentic-sdlc.md) (Word copy: [docs/word/](docs/word/)).
+> **Status:** platform complete (app, quality and security gates, Terraform, agents and
+> guardrails, signed releases and deploys, observability, docs). Next: account setup
+> ([docs/guides/accounts.md](docs/guides/accounts.md)), then demo issues. The original plan is in
+> [docs/proposal/PROPOSAL-agentic-sdlc.md](docs/proposal/PROPOSAL-agentic-sdlc.md); Word copies of every document are in [docs/word/](docs/word/).
 
 ![Ecosystem overview](docs/architecture/rendered/01-ecosystem-overview.svg)
+
+## How it works
+
+1. **Plan:** open an issue. The triage agent labels it; `agent:spec` gets a spec PR. **You merge the spec.**
+2. **Build:** `agent:implement` gets a tested pull request from the implementer agent.
+3. **Verify:** CI runs every gate; the reviewer agent reviews; the CI-fixer repairs failures. **You merge.**
+4. **Release:** merging the release PR builds, signs and deploys to staging. **You deploy to production.**
+5. **Operate:** Sentry and OpenTelemetry watch; the ops agent files issues; a weekly report measures it all.
+
+Read the [ecosystem overview](docs/guides/ecosystem-overview.md) for the full picture.
 
 ## Quick start
 
@@ -29,17 +42,37 @@ Run `make help` to list all targets.
 |---|---|
 | `app/` | Spring Boot API (Java 21): domain, application, persistence, web layers |
 | `web/` | React + TypeScript UI, built by Maven and served by the app |
-| `docs/architecture/` | Colour-coded Mermaid diagrams (sources + rendered SVG/PNG) |
-| `docs/proposal/` | Platform proposal and decisions |
-| `docs/word/` | Word (.docx) copies of all docs |
-| `docs/linkedin/` | LinkedIn post and project entry |
-| `tools/docs/` | `render-diagrams.sh`, `build-word.sh` |
+| `e2e/` | Playwright for Java browser tests |
+| `specs/` | One spec per change: the contract agents build against |
+| `CLAUDE.md`, `AGENTS.md` | Rules for every agent, and the agent roster |
+| `.claude/` | Agent definitions, permission rules, guardrail hooks (with tests), skills |
+| `.github/workflows/` | CI, security, release, deploy, IaC, guard-main, metrics and `agent-*` workflows |
+| `infra/` | Terraform: GitHub governance, Render hosting, Sentry |
+| `deploy/` | Dockerfile, local compose stack, Render deploy and smoke-test scripts |
+| `tools/` | Docs (diagrams, Word), metrics and ops scripts |
+| `docs/` | Guides, runbooks, ADRs, diagrams, proposal, Word copies, LinkedIn post |
+
+## Documentation
+
+| Read this | To |
+|---|---|
+| [Ecosystem overview](docs/guides/ecosystem-overview.md) | Understand the whole system, with diagrams |
+| [Accounts and setup](docs/guides/accounts.md) | Create the free accounts and tokens, run `make bootstrap` |
+| [Developer guide](docs/guides/developer-guide.md) | Work day to day with the agents |
+| [Agent playbook](docs/guides/agent-playbook.md) | Understand, tune or add an agent |
+| [Governance and security](docs/guides/governance.md) | Review the controls, gates and risks |
+| [IaC guide](docs/guides/iac-guide.md) | Change infrastructure safely |
+| [Observability](docs/guides/observability.md) and [Metrics](docs/guides/metrics.md) | Watch the app and measure the agents |
+| [Rollout guide](docs/guides/rollout-guide.md) | Adopt this in an organisation, in phases |
+| [Runbooks](docs/runbooks/) | Deploy, roll back, handle incidents, rotate tokens, stop the agents, rebuild |
+| [ADRs](docs/adr/README.md) | See why it is built this way |
+| [Handbook (Word)](docs/word/TaskFlow-Agentic-SDLC-Handbook.docx) | Read all of the above as one document |
 
 ## Docs tooling
 
 ```bash
 tools/docs/render-diagrams.sh   # docs/architecture/*.mmd → rendered/*.svg + *.png
-tools/docs/build-word.sh        # docs/**/*.md → docs/word/*.docx
+tools/docs/build-word.sh        # docs/**/*.md → docs/word/*.docx, plus the combined handbook
 ```
 
 Both use a local Chrome or Chromium; set `CHROME_PATH` to point at one.
