@@ -22,8 +22,13 @@ resource "render_postgres" "db" {
 
 locals {
   # internal_connection_string: postgresql://user:password@host/dbname
-  db_host  = regex("@([^/:]+)", render_postgres.db.connection_info.internal_connection_string)[0]
-  jdbc_url = "jdbc:postgresql://${local.db_host}:5432/${render_postgres.db.database_name}"
+  # Take host, database and user from the string Render reports, not from the requested
+  # database_name/database_user: Render may create the database under a different name.
+  db_conn  = render_postgres.db.connection_info.internal_connection_string
+  db_host  = regex("@([^/:]+)", local.db_conn)[0]
+  db_name  = regex("/([^/?]+)(?:\\?.*)?$", local.db_conn)[0]
+  db_user  = regex("^postgres(?:ql)?://([^:@]+)", local.db_conn)[0]
+  jdbc_url = "jdbc:postgresql://${local.db_host}:5432/${local.db_name}"
 }
 
 resource "render_web_service" "app" {
@@ -45,7 +50,7 @@ resource "render_web_service" "app" {
   env_vars = merge(
     {
       DATABASE_URL       = { value = local.jdbc_url }
-      DATABASE_USERNAME  = { value = render_postgres.db.database_user }
+      DATABASE_USERNAME  = { value = local.db_user }
       DATABASE_PASSWORD  = { value = render_postgres.db.connection_info.password }
       DB_SCHEMA          = { value = each.key }
       SENTRY_ENVIRONMENT = { value = each.key }
