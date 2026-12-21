@@ -25,6 +25,7 @@ variable "required_checks" {
   default = [
     "Build & test (./mvnw verify)",
     "End-to-end (Playwright for Java)",
+    "Guardrail hook tests",
     "Secrets (Gitleaks)",
     "SAST (Semgrep)",
     "Dependency CVEs (OSV-Scanner)",

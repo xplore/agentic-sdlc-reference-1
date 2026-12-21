@@ -1,0 +1,43 @@
+# Ops-investigator agent: a daily read-only health check of staging and production.
+# It reads health endpoints and recent deploy runs and opens (or updates) an incident issue.
+# It cannot deploy, roll back or change infrastructure.
+name: Agent - ops
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      question:
+        description: What should the ops agent investigate?
+        required: false
+        default: Daily health check
+
+permissions:
+  contents: read
+
+jobs:
+  investigate:
+    if: vars.AGENTS_ENABLED == 'true' && vars.PRODUCTION_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          additional_permissions: |
+            actions: read
+          prompt: |
+            Task: ${{ inputs.question || 'Daily health check' }}
+            Staging: ${{ vars.STAGING_URL }}
+            Production: ${{ vars.PRODUCTION_URL }}
+            Repository: ${{ github.repository }}
+          claude_args: >-
+            --agent ops-investigator
+            --allowedTools "Read,Grep,Glob,Bash(curl -fsS *),Bash(curl -sS *),Bash(gh run list *),Bash(gh run view *),Bash(gh issue list *),Bash(gh issue view *),Bash(gh issue create *),Bash(gh issue comment *),Bash(gh release list *)"

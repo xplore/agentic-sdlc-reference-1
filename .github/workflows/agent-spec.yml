@@ -1,0 +1,36 @@
+# Spec-writer agent: turns an issue labelled agent:spec into specs/NNN-*.md and opens a spec PR.
+# Human gate 1: a person reviews and merges the spec PR before any code is written.
+name: Agent - spec
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-spec-${{ github.event.issue.number }}
+
+jobs:
+  spec:
+    # Only people with triage/write access can add labels, so the label itself is the trust check.
+    if: vars.AGENTS_ENABLED == 'true' && github.event.label.name == 'agent:spec'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          track_progress: true
+          prompt: |
+            Write the spec for issue #${{ github.event.issue.number }} in ${{ github.repository }}.
+          claude_args: >-
+            --agent spec-writer
+            --allowedTools "Read,Grep,Glob,Write,Edit,Bash(gh issue view *),Bash(gh issue comment *),Bash(gh issue edit *),Bash(gh pr create *),Bash(gh pr view *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git checkout -b claude/*),Bash(git switch *),Bash(git add specs/*),Bash(git commit *),Bash(git push -u origin claude/*),Bash(git push origin claude/*),Bash(ls *)"

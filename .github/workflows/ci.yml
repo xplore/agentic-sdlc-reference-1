@@ -45,6 +45,15 @@ jobs:
           path: app/target/taskflow.jar
           retention-days: 7
 
+  guardrails:
+    name: Guardrail hook tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Proves the Claude Code hooks still block pushes to main, merges, secrets, guardrail edits...
+      - run: .claude/hooks/test-hooks.sh
+
   e2e:
     name: End-to-end (Playwright for Java)
     needs: build

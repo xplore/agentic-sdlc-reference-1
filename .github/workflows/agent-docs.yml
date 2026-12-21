@@ -1,0 +1,41 @@
+# Docs-writer agent: after a PR merges, checks whether docs/ or OpenAPI annotations went stale
+# and, if so, opens a small docs PR (claude/docs-*). Skips its own PRs to avoid loops.
+name: Agent - docs
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    if: >-
+      vars.AGENTS_ENABLED == 'true' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !startsWith(github.event.pull_request.head.ref, 'claude/docs-') &&
+      !startsWith(github.event.pull_request.head.ref, 'release-please')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "claude[bot]"
+          prompt: |
+            Pull request #${{ github.event.pull_request.number }} was merged into main in ${{ github.repository }}.
+            Check whether documentation needs updating.
+          claude_args: >-
+            --agent docs-writer
+            --allowedTools "Read,Grep,Glob,Write,Edit,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr create *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show *),Bash(git checkout -b claude/docs-*),Bash(git add docs/*),Bash(git add README.md),Bash(git add app/src/main/*),Bash(git commit *),Bash(git push -u origin claude/docs-*)"
