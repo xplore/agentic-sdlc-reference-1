@@ -15,22 +15,31 @@ const LABEL: Record<TaskStatus, string> = {
 interface Props {
   tasks: Task[];
   onStatusChange: (id: string, status: TaskStatus) => void;
+  onDueDateChange: (id: string, dueDate: string | null) => void;
   onDelete: (id: string) => void;
 }
 
-export function TaskList({ tasks, onStatusChange, onDelete }: Props) {
+export function TaskList({ tasks, onStatusChange, onDueDateChange, onDelete }: Props) {
   if (tasks.length === 0) {
     return <p className="empty">No tasks yet. Add one above.</p>;
   }
   return (
     <ul className="task-list">
       {tasks.map((task) => (
-        <li key={task.id} className={`task status-${task.status.toLowerCase()}`}>
+        <li key={task.id} className={`task status-${task.status.toLowerCase()}${task.overdue ? ' overdue' : ''}`}>
           <div>
             <strong>{task.title}</strong>
+            {task.overdue && <span className="overdue-badge">Overdue</span>}
             {task.description && <p>{task.description}</p>}
+            {task.dueDate && <p className="due-date">Due {task.dueDate}</p>}
           </div>
           <div className="actions">
+            <input
+              type="date"
+              aria-label={`Due date for "${task.title}"`}
+              value={task.dueDate ?? ''}
+              onChange={(e) => onDueDateChange(task.id, e.target.value || null)}
+            />
             <button
               type="button"
               aria-label={`Move "${task.title}" to ${LABEL[NEXT[task.status]]}`}

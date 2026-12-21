@@ -9,6 +9,8 @@ const task = (overrides: Partial<Task> = {}): Task => ({
   title: 'Write spec',
   description: null,
   status: 'TODO',
+  dueDate: null,
+  overdue: false,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   ...overrides,
@@ -73,5 +75,56 @@ describe('App', () => {
     fetchMock.mockReturnValueOnce(json({ detail: 'Database unavailable' }, 503));
     render(<App />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
+  });
+
+  it('highlights overdue tasks and shows the due date', async () => {
+    fetchMock.mockReturnValueOnce(json([task({ dueDate: '2026-06-14', overdue: true })]));
+    render(<App />);
+    expect(await screen.findByText('Overdue')).toBeInTheDocument();
+    expect(screen.getByText(/2026-06-14/, { selector: '.due-date' })).toBeInTheDocument();
+    expect(screen.getByRole('listitem')).toHaveClass('overdue');
+  });
+
+  it('renders tasks without a due date as before', async () => {
+    fetchMock.mockReturnValueOnce(json([task()]));
+    render(<App />);
+    await screen.findByText('Write spec');
+    expect(screen.queryByText('Overdue')).not.toBeInTheDocument();
+    expect(screen.getByRole('listitem')).not.toHaveClass('overdue');
+  });
+
+  it('sends the chosen due date when creating', async () => {
+    fetchMock.mockReturnValueOnce(json([])).mockReturnValueOnce(json(task({ dueDate: '2026-12-31' }), 201));
+    render(<App />);
+    await screen.findByText(/no tasks yet/i);
+
+    await userEvent.type(screen.getByLabelText('Title'), 'Ship it');
+    await userEvent.type(screen.getByLabelText('Due date'), '2026-12-31');
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+
+    await screen.findByText(/2026-12-31/, { selector: '.due-date' });
+    const [, init] = fetchMock.mock.calls.at(-1)!;
+    expect(JSON.parse(init.body as string)).toMatchObject({ title: 'Ship it', dueDate: '2026-12-31' });
+  });
+
+  it('changes and clears a due date via the API', async () => {
+    fetchMock
+      .mockReturnValueOnce(json([task({ dueDate: '2026-06-14', overdue: true })]))
+      .mockReturnValueOnce(json(task({ dueDate: '2026-07-01' })))
+      .mockReturnValueOnce(json(task()));
+    render(<App />);
+    const input = await screen.findByLabelText(/due date for "write spec"/i);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '2026-07-01');
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/api/tasks/1/due-date', expect.objectContaining({ method: 'PUT' })),
+    );
+
+    await userEvent.clear(await screen.findByLabelText(/due date for "write spec"/i));
+    await waitFor(() => {
+      const last = fetchMock.mock.calls.at(-1)!;
+      expect(JSON.parse(last[1].body as string)).toEqual({ dueDate: null });
+    });
   });
 });

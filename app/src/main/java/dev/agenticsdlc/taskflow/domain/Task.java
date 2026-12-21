@@ -9,6 +9,8 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -37,6 +39,9 @@ public class Task {
   @Column(nullable = false, length = 20)
   private TaskStatus status;
 
+  @Column(name = "due_date")
+  private LocalDate dueDate;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -48,10 +53,11 @@ public class Task {
   /** For JPA only. */
   protected Task() {}
 
-  private Task(UUID id, String title, String description, Instant now) {
+  private Task(UUID id, String title, String description, LocalDate dueDate, Instant now) {
     this.id = id;
     this.title = title;
     this.description = description;
+    this.dueDate = dueDate;
     this.status = TaskStatus.TODO;
     this.createdAt = now;
     this.updatedAt = now;
@@ -62,7 +68,39 @@ public class Task {
    * constructor never throws on a half-built object.
    */
   public static Task create(String title, String description, Clock clock) {
-    return new Task(UUID.randomUUID(), requireTitle(title), description, clock.instant());
+    return create(title, description, null, clock);
+  }
+
+  /** Creates a new task with an optional due date, which may be at most five years ahead. */
+  public static Task create(String title, String description, LocalDate dueDate, Clock clock) {
+    return new Task(
+        UUID.randomUUID(),
+        requireTitle(title),
+        description,
+        requireDueDateInRange(dueDate, clock),
+        clock.instant());
+  }
+
+  /** Sets, changes or (with null) clears the due date. */
+  public void changeDueDate(LocalDate newDueDate, Clock clock) {
+    this.dueDate = requireDueDateInRange(newDueDate, clock);
+    this.updatedAt = clock.instant();
+  }
+
+  /** A task is overdue when its due date is before today (UTC) and it is not done. */
+  public boolean isOverdue(Clock clock) {
+    return dueDate != null && status != TaskStatus.DONE && dueDate.isBefore(today(clock));
+  }
+
+  private static LocalDate today(Clock clock) {
+    return LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
+  }
+
+  private static LocalDate requireDueDateInRange(LocalDate dueDate, Clock clock) {
+    if (dueDate != null && dueDate.isAfter(today(clock).plusYears(5))) {
+      throw new IllegalArgumentException("dueDate must not be more than 5 years in the future");
+    }
+    return dueDate;
   }
 
   /** Moves the task to a new status. */
@@ -92,6 +130,10 @@ public class Task {
 
   public TaskStatus getStatus() {
     return status;
+  }
+
+  public LocalDate getDueDate() {
+    return dueDate;
   }
 
   public Instant getCreatedAt() {

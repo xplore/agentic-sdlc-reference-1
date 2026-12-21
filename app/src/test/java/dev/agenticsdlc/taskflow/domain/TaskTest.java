@@ -1,0 +1,58 @@
+package dev.agenticsdlc.taskflow.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.Test;
+
+class TaskTest {
+
+  private final Clock clock = Clock.fixed(Instant.parse("2026-06-15T23:59:00Z"), ZoneOffset.UTC);
+
+  private Task due(String date) {
+    return Task.create("t", null, LocalDate.parse(date), clock);
+  }
+
+  @Test
+  void overdueWhenPastDueAndTodoOrInProgress() {
+    Task todo = due("2026-06-14");
+    Task inProgress = due("2026-06-14");
+    inProgress.changeStatus(TaskStatus.IN_PROGRESS, clock);
+
+    assertThat(todo.isOverdue(clock)).isTrue();
+    assertThat(inProgress.isOverdue(clock)).isTrue();
+  }
+
+  @Test
+  void notOverdueWhenDoneTodayFutureOrNoDate() {
+    Task done = due("2026-06-14");
+    done.changeStatus(TaskStatus.DONE, clock);
+
+    assertThat(done.isOverdue(clock)).isFalse();
+    assertThat(due("2026-06-15").isOverdue(clock)).isFalse();
+    assertThat(due("2026-06-16").isOverdue(clock)).isFalse();
+    assertThat(Task.create("t", null, clock).isOverdue(clock)).isFalse();
+  }
+
+  @Test
+  void acceptsFiveYearsAndRejectsBeyond() {
+    assertThat(due("2031-06-15").getDueDate()).isEqualTo(LocalDate.parse("2031-06-15"));
+    assertThatThrownBy(() -> due("2031-06-16")).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void changeDueDateUpdatesTimestampAndAllowsClearing() {
+    Task task =
+        Task.create("t", null, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+    task.changeDueDate(LocalDate.parse("2026-07-01"), clock);
+
+    assertThat(task.getDueDate()).isEqualTo(LocalDate.parse("2026-07-01"));
+    assertThat(task.getUpdatedAt()).isEqualTo(clock.instant());
+    task.changeDueDate(null, clock);
+    assertThat(task.getDueDate()).isNull();
+  }
+}

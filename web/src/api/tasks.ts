@@ -5,6 +5,8 @@ export interface Task {
   title: string;
   description: string | null;
   status: TaskStatus;
+  dueDate: string | null;
+  overdue: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -12,6 +14,7 @@ export interface Task {
 export interface NewTask {
   title: string;
   description?: string;
+  dueDate?: string;
 }
 
 const BASE = '/api/tasks';
@@ -45,6 +48,13 @@ export const tasksApi = {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
+    }).then((r) => handle<Task>(r)),
+
+  updateDueDate: (id: string, dueDate: string | null): Promise<Task> =>
+    fetch(`${BASE}/${id}/due-date`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dueDate }),
     }).then((r) => handle<Task>(r)),
 
   remove: (id: string): Promise<void> => fetch(`${BASE}/${id}`, { method: 'DELETE' }).then((r) => handle<void>(r)),

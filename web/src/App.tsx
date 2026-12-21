@@ -41,6 +41,12 @@ export default function App() {
       setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
     });
 
+  const changeDueDate = (id: string, dueDate: string | null) =>
+    run(async () => {
+      const updated = await tasksApi.updateDueDate(id, dueDate);
+      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    });
+
   const remove = (id: string) =>
     run(async () => {
       await tasksApi.remove(id);
@@ -56,7 +62,11 @@ export default function App() {
           {error}
         </p>
       )}
-      {loading ? <p>Loading…</p> : <TaskList tasks={tasks} onStatusChange={changeStatus} onDelete={remove} />}
+      {loading ? (
+        <p>Loading…</p>
+      ) : (
+        <TaskList tasks={tasks} onStatusChange={changeStatus} onDueDateChange={changeDueDate} onDelete={remove} />
+      )}
     </main>
   );
 }
