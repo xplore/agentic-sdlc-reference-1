@@ -76,3 +76,4 @@ See [iac-guide.md](iac-guide.md).
 | Deploy, roll back, handle an incident | [../runbooks/](../runbooks/) |
 | Know why it is built this way | [../adr/](../adr/README.md) |
 | Roll this out in your organisation | [rollout-guide.md](rollout-guide.md) |
+| Run the demo | [demo-script.md](demo-script.md) |

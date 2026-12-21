@@ -41,7 +41,7 @@ if [ "$#" -eq 0 ]; then
   handbook=(
     guides/ecosystem-overview.md guides/accounts.md guides/developer-guide.md
     guides/agent-playbook.md guides/governance.md guides/iac-guide.md
-    guides/observability.md guides/metrics.md guides/rollout-guide.md
+    guides/observability.md guides/metrics.md guides/rollout-guide.md guides/demo-script.md
     runbooks/deploy.md runbooks/rollback.md runbooks/incident.md
     runbooks/rotate-tokens.md runbooks/agents-kill-switch.md runbooks/rebuild-infra.md
   )

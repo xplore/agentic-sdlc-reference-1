@@ -5,18 +5,27 @@ name: Agent - triage
 on:
   issues:
     types: [opened]
+  # Re-run triage on an existing issue (e.g. one opened while agents were off).
+  # Running a workflow requires write access, so this is as trusted as a label.
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to triage
+        required: true
+        type: number
 
 permissions:
   contents: read
 
 concurrency:
-  group: agent-triage-${{ github.event.issue.number }}
+  group: agent-triage-${{ github.event.issue.number || inputs.issue }}
 
 jobs:
   triage:
     if: >-
-      vars.AGENTS_ENABLED == 'true' &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+      vars.AGENTS_ENABLED == 'true' && (
+        github.event_name == 'workflow_dispatch' ||
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -29,7 +38,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
-            Triage issue #${{ github.event.issue.number }} in ${{ github.repository }}.
+            Triage issue #${{ github.event.issue.number || inputs.issue }} in ${{ github.repository }}.
           claude_args: >-
             --agent triage
             --allowedTools "Read,Grep,Glob,Bash(gh issue view *),Bash(gh issue edit *),Bash(gh issue comment *),Bash(gh issue list *),Bash(gh label list *),Bash(gh search issues *)"

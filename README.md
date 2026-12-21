@@ -4,7 +4,7 @@ A working reference for an **AI-agent-driven software development lifecycle**. C
 
 > **Status:** platform complete (app, quality and security gates, Terraform, agents and
 > guardrails, signed releases and deploys, observability, docs). Next: account setup
-> ([docs/guides/accounts.md](docs/guides/accounts.md)), then demo issues. The original plan is in
+> ([docs/guides/accounts.md](docs/guides/accounts.md)), then the [demo script](docs/guides/demo-script.md). The original plan is in
 > [docs/proposal/PROPOSAL-agentic-sdlc.md](docs/proposal/PROPOSAL-agentic-sdlc.md); Word copies of every document are in [docs/word/](docs/word/).
 
 ![Ecosystem overview](docs/architecture/rendered/01-ecosystem-overview.svg)
@@ -64,6 +64,7 @@ Run `make help` to list all targets.
 | [IaC guide](docs/guides/iac-guide.md) | Change infrastructure safely |
 | [Observability](docs/guides/observability.md) and [Metrics](docs/guides/metrics.md) | Watch the app and measure the agents |
 | [Rollout guide](docs/guides/rollout-guide.md) | Adopt this in an organisation, in phases |
+| [Demo script](docs/guides/demo-script.md) | Walk through the seeded demo issues (#2 to #8) |
 | [Runbooks](docs/runbooks/) | Deploy, roll back, handle incidents, rotate tokens, stop the agents, rebuild |
 | [ADRs](docs/adr/README.md) | See why it is built this way |
 | [Handbook (Word)](docs/word/TaskFlow-Agentic-SDLC-Handbook.docx) | Read all of the above as one document |
