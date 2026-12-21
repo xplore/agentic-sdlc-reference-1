@@ -38,7 +38,10 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: "claude[bot]"
+          # Review agent pushes too: the mention agent and CI fixer push as these bots, and the
+          # action refuses bot-initiated runs unless the bot is listed. The job's if: above still
+          # limits which pull requests are reviewed.
+          allowed_bots: "claude[bot],github-actions[bot]"
           use_sticky_comment: true
           prompt: |
             Review pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
