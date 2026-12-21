@@ -18,7 +18,7 @@ import com.tngtech.archunit.lang.ArchRule;
 class ArchitectureTest {
 
   @ArchTest
-  static final ArchRule layers =
+  static final ArchRule LAYERS =
       layeredArchitecture()
           .consideringOnlyDependenciesInLayers()
           .layer("Web")
@@ -37,7 +37,7 @@ class ArchitectureTest {
           .mayOnlyBeAccessedByLayers("Application");
 
   @ArchTest
-  static final ArchRule domainIsFrameworkFree =
+  static final ArchRule DOMAIN_IS_FRAMEWORK_FREE =
       noClasses()
           .that()
           .resideInAPackage("dev.agenticsdlc.taskflow.domain..")
@@ -51,7 +51,7 @@ class ArchitectureTest {
           .because("the domain model must not depend on Spring or outer layers");
 
   @ArchTest
-  static final ArchRule noFieldInjection =
+  static final ArchRule NO_FIELD_INJECTION =
       noClasses()
           .should()
           .dependOnClassesThat()
@@ -59,7 +59,7 @@ class ArchitectureTest {
           .because("use constructor injection so dependencies are explicit and testable");
 
   @ArchTest
-  static final ArchRule noSystemOut =
+  static final ArchRule NO_SYSTEM_OUT =
       noClasses()
           .should()
           .accessClassesThat()

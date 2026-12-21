@@ -18,3 +18,4 @@ tools/docs/.cache/
 .terraform/
 *.tfvars
 !*.tfvars.example
+e2e/test-results/

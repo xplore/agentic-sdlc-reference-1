@@ -2,7 +2,7 @@
 
 A working reference for an **AI-agent-driven software development lifecycle**. Claude Code agents plan, build, test, review, document and release a sample app, while humans approve the spec, the merge and the production deploy.
 
-> **Status:** in progress (phase 1 of 9 done: sample app skeleton). Read the plan in [docs/proposal/PROPOSAL-agentic-sdlc.md](docs/proposal/PROPOSAL-agentic-sdlc.md) (Word copy: [docs/word/](docs/word/)).
+> **Status:** in progress (phases 1–2 of 9 done: sample app and CI quality/security gates). Read the plan in [docs/proposal/PROPOSAL-agentic-sdlc.md](docs/proposal/PROPOSAL-agentic-sdlc.md) (Word copy: [docs/word/](docs/word/)).
 
 ![Ecosystem overview](docs/architecture/rendered/01-ecosystem-overview.svg)
 
@@ -11,12 +11,13 @@ A working reference for an **AI-agent-driven software development lifecycle**. C
 Prerequisites: JDK 21 and Docker. Maven and Node are downloaded automatically.
 
 ```bash
-./mvnw verify                                   # build UI + API, run all tests and quality gates
-docker run -d --name taskflow-db -p 5432:5432 \
-  -e POSTGRES_DB=taskflow -e POSTGRES_USER=taskflow -e POSTGRES_PASSWORD=taskflow \
-  postgres:16-alpine                            # local database
-java -jar app/target/taskflow.jar               # http://localhost:8080
+make verify   # ./mvnw verify: build UI + API, run every quality gate
+make up       # build the image, start app + Postgres at http://localhost:8080
+make e2e      # Playwright browser tests against the running stack
+make down     # stop everything
 ```
+
+Run `make help` to list all targets.
 
 - UI: http://localhost:8080
 - API docs: http://localhost:8080/swagger-ui.html

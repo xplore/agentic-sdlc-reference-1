@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Documented, deliberate exclusions only. Every entry needs a reason. -->
+<FindBugsFilter>
+  <!-- Spring beans and JPA entities hold injected or mutable references by design. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+  <!-- Spring Boot main class is not a utility class. -->
+  <Match>
+    <Class name="dev.agenticsdlc.taskflow.TaskflowApplication"/>
+    <Bug pattern="SPRING_ENDPOINT"/>
+  </Match>
+</FindBugsFilter>

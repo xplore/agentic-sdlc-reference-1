@@ -1,0 +1,27 @@
+# Local stack: Postgres + the app image. Usage: make up (builds the JAR and image first)
+name: taskflow
+services:
+  db:
+    image: public.ecr.aws/docker/library/postgres:16-alpine
+    environment:
+      POSTGRES_DB: taskflow
+      POSTGRES_USER: taskflow
+      POSTGRES_PASSWORD: taskflow   # local development only
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskflow"]
+      interval: 3s
+      retries: 20
+  app:
+    image: ${TASKFLOW_IMAGE:-taskflow:local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/taskflow
+      DATABASE_USERNAME: taskflow
+      DATABASE_PASSWORD: taskflow
+    ports: ["8080:8080"]
+    depends_on:
+      db:
+        condition: service_healthy

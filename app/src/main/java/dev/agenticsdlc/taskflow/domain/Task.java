@@ -50,16 +50,19 @@ public class Task {
 
   private Task(UUID id, String title, String description, Instant now) {
     this.id = id;
-    this.title = requireTitle(title);
+    this.title = title;
     this.description = description;
     this.status = TaskStatus.TODO;
     this.createdAt = now;
     this.updatedAt = now;
   }
 
-  /** Creates a new task in {@link TaskStatus#TODO}. */
+  /**
+   * Creates a new task in {@link TaskStatus#TODO}. Input is validated before construction so a
+   * constructor never throws on a half-built object.
+   */
   public static Task create(String title, String description, Clock clock) {
-    return new Task(UUID.randomUUID(), title, description, clock.instant());
+    return new Task(UUID.randomUUID(), requireTitle(title), description, clock.instant());
   }
 
   /** Moves the task to a new status. */

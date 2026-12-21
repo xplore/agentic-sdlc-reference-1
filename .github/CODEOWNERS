@@ -1,0 +1,11 @@
+# A human owner must review every change. Guardrail paths are listed explicitly
+# so the intent is visible even if the default owner changes.
+*                     @xplore
+
+# Guardrails: changes here alter what agents and pipelines are allowed to do.
+/.github/             @xplore
+/.claude/             @xplore
+/CLAUDE.md            @xplore
+/AGENTS.md            @xplore
+/infra/               @xplore
+/config/              @xplore
