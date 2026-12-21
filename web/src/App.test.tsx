@@ -113,7 +113,7 @@ describe('App', () => {
       .mockReturnValueOnce(json(task({ dueDate: '2026-07-01' })))
       .mockReturnValueOnce(json(task()));
     render(<App />);
-    const input = await screen.findByLabelText(/due date for "write spec"/i);
+    const input = await screen.findByLabelText(/^due date for "write spec"/i);
 
     await userEvent.clear(input);
     await userEvent.type(input, '2026-07-01');
@@ -136,7 +136,7 @@ describe('App', () => {
   it('does not clear the due date when the field is emptied and blurred', async () => {
     fetchMock.mockReturnValueOnce(json([task({ dueDate: '2026-06-14' })]));
     render(<App />);
-    const input = await screen.findByLabelText(/due date for "write spec"/i);
+    const input = await screen.findByLabelText(/^due date for "write spec"/i);
 
     await userEvent.clear(input);
     await userEvent.tab();
