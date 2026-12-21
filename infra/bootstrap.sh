@@ -35,7 +35,8 @@ secret() {  # name, prompt
     echo "  $1 already set (skip)"; return
   fi
   read -r -s -p "  $2 (hidden): " v; echo
-  [ -n "$v" ] && printf '%s' "$v" | gh secret set "$1" -R "$repo" --body - >/dev/null && echo "  $1 saved"
+  # No --body: gh reads the value from stdin. (--body - would store a literal "-".)
+  [ -n "$v" ] && printf '%s' "$v" | gh secret set "$1" -R "$repo" >/dev/null && echo "  $1 saved"
 }
 
 say "Bootstrapping $repo"
