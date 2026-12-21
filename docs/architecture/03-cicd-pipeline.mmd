@@ -1,0 +1,32 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Arial','fontSize':'15px','lineColor':'#475569'}}}%%
+%% layout: landscape
+flowchart LR
+  classDef human fill:#FEF3C7,stroke:#D97706,stroke-width:3px,color:#78350F
+  classDef github fill:#F1F5F9,stroke:#475569,stroke-width:2px,color:#0F172A
+  classDef gate fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+  classDef sec fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#831843
+  classDef iac fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+  classDef runtime fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#1E3A8A
+  classDef block fill:#FEE2E2,stroke:#DC2626,stroke-width:2px,color:#7F1D1D
+
+  A[PR opened]:::github --> B[Pre-checks<br/>title · template · size]:::github
+  subgraph PRC["Pull-request checks (run in parallel)"]
+    direction TB
+    C1[Java build<br/>format · static analysis<br/>JUnit · ArchUnit · JaCoCo]:::gate
+    C2[Integration & UI<br/>Testcontainers · Vitest<br/>Playwright E2E]:::gate
+    C3[Security<br/>Semgrep · Gitleaks<br/>OSV · Trivy image]:::sec
+    C4[IaC if infra/ changed<br/>validate · tflint · plan]:::iac
+  end
+  B --> C1 & C2 & C3 & C4
+  C1 & C2 & C3 & C4 --> F{{All green +<br/>CODEOWNER approval?}}:::human
+  F -- no --> X[Blocked]:::block
+  F -- yes --> G[Merge to main]:::github
+  subgraph REL["Release (main branch)"]
+    direction TB
+    H[Build image<br/>SBOM + cosign sign]:::sec --> I[Deploy staging<br/>+ smoke tests]:::runtime
+  end
+  G --> H
+  I --> J{{Approve<br/>production}}:::human --> K[Deploy prod<br/>tag + release notes]:::runtime
+
+  style PRC fill:#F7FEF9,stroke:#16A34A
+  style REL fill:#F5F9FF,stroke:#2563EB

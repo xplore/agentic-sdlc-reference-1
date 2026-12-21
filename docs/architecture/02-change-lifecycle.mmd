@@ -1,0 +1,44 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Arial','fontSize':'15px','actorBkg':'#F1F5F9','actorBorder':'#475569','signalColor':'#334155','noteBkgColor':'#FEF3C7','noteBorderColor':'#D97706'}}}%%
+%% layout: landscape
+sequenceDiagram
+  autonumber
+  box rgb(254,243,199) Humans
+    actor PM
+    actor Lead as Tech lead
+  end
+  box rgb(241,245,249) GitHub
+    participant GH as GitHub
+  end
+  box rgb(237,233,254) Agents
+    participant Spec as Spec agent
+    participant Impl as Implementer
+    participant Rev as Review / Security
+    participant Rel as Release agent
+  end
+  box rgb(220,252,231) Gates
+    participant CI as CI gates
+  end
+  box rgb(219,234,254) Runtime
+    participant Env as Staging / Prod
+  end
+
+  PM->>GH: Open issue "Add due dates"
+  GH->>Spec: label agent:spec
+  Spec->>GH: Spec PR (acceptance criteria, design, tests)
+  rect rgb(254,243,199)
+    Lead->>GH: GATE 1: review + merge spec
+  end
+  GH->>Impl: spec merged
+  Impl->>GH: Feature PR (Java + React code, tests)
+  GH->>CI: ./mvnw verify + security scans
+  GH->>Rev: AI review (advisory only)
+  CI-->>Impl: failure → CI-fixer loop (max 3 tries)
+  rect rgb(254,243,199)
+    Lead->>GH: GATE 2: approve + merge
+  end
+  GH->>Rel: push to main → release PR
+  GH->>Env: build, sign, deploy staging, smoke test
+  rect rgb(254,243,199)
+    Lead->>Env: GATE 3: approve production
+  end
+  Env-->>GH: deploy status + release notes

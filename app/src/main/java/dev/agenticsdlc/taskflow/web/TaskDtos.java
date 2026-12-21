@@ -1,0 +1,40 @@
+package dev.agenticsdlc.taskflow.web;
+
+import dev.agenticsdlc.taskflow.domain.Task;
+import dev.agenticsdlc.taskflow.domain.TaskStatus;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.UUID;
+
+/** Request and response bodies for the task API. Entities never leave the web layer. */
+final class TaskDtos {
+
+  private TaskDtos() {}
+
+  record CreateTaskRequest(
+      @NotBlank @Size(max = Task.MAX_TITLE_LENGTH) String title,
+      @Size(max = Task.MAX_DESCRIPTION_LENGTH) String description) {}
+
+  record UpdateStatusRequest(@NotNull TaskStatus status) {}
+
+  record TaskResponse(
+      UUID id,
+      String title,
+      String description,
+      TaskStatus status,
+      Instant createdAt,
+      Instant updatedAt) {
+
+    static TaskResponse from(Task task) {
+      return new TaskResponse(
+          task.getId(),
+          task.getTitle(),
+          task.getDescription(),
+          task.getStatus(),
+          task.getCreatedAt(),
+          task.getUpdatedAt());
+    }
+  }
+}

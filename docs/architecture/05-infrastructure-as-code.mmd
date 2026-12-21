@@ -1,0 +1,24 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Arial','fontSize':'15px','lineColor':'#475569'}}}%%
+flowchart LR
+  classDef iac fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+  classDef human fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#78350F
+  classDef github fill:#F1F5F9,stroke:#475569,stroke-width:2px,color:#0F172A
+  classDef runtime fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#1E3A8A
+  classDef obs fill:#FEE2E2,stroke:#DC2626,stroke-width:2px,color:#7F1D1D
+
+  subgraph repo["infra/ (Terraform)"]
+    M1[github module: repo settings,<br/>branch protection, labels,<br/>environments, variables]:::iac
+    M2[render module: staging + prod<br/>services, Postgres, env vars]:::iac
+    M3[sentry module:<br/>project, alert rules]:::iac
+  end
+  STATE[(Remote state:<br/>HCP Terraform free)]:::iac
+  PLAN[PR: terraform plan<br/>posted as comment]:::github
+  APPROVE{Human review<br/>+ approval}:::human
+  APPLY[main: terraform apply]:::iac
+  repo --> PLAN --> APPROVE --> APPLY
+  repo <--> STATE
+  APPLY --> GH[GitHub]:::github
+  APPLY --> RD[Render]:::runtime
+  APPLY --> SN[Sentry]:::obs
+
+  style repo fill:#F0FDFA,stroke:#0D9488

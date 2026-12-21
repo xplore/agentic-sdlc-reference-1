@@ -1,0 +1,12 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Arial','fontSize':'15px'}}}%%
+flowchart LR
+  classDef human fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#78350F
+  classDef agent fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+  classDef github fill:#F1F5F9,stroke:#475569,stroke-width:2px,color:#0F172A
+  classDef gate fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+  classDef sec fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#831843
+  classDef iac fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+  classDef runtime fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#1E3A8A
+  classDef obs fill:#FEE2E2,stroke:#DC2626,stroke-width:2px,color:#7F1D1D
+  H[Humans & approval gates]:::human ~~~ A[AI agents]:::agent ~~~ G[GitHub platform]:::github ~~~ Q[Quality gates]:::gate
+  S[Security & supply chain]:::sec ~~~ I[Infrastructure as code]:::iac ~~~ R[Runtime / hosting]:::runtime ~~~ O[Observability / blocked]:::obs

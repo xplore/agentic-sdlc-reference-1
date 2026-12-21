@@ -1,0 +1,12 @@
+{
+  "name": "taskflow-docs-tools",
+  "private": true,
+  "description": "Renders Mermaid diagrams to SVG/PNG and builds Word (.docx) copies of the docs.",
+  "scripts": {
+    "diagrams": "./render-diagrams.sh",
+    "word": "./build-word.sh"
+  },
+  "devDependencies": {
+    "@mermaid-js/mermaid-cli": "^12.2.0"
+  }
+}

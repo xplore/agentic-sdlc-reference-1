@@ -1,0 +1,46 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Arial','fontSize':'15px','lineColor':'#475569'}}}%%
+flowchart TB
+  classDef human fill:#FEF3C7,stroke:#D97706,stroke-width:3px,color:#78350F
+  classDef agent fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+  classDef github fill:#F1F5F9,stroke:#475569,stroke-width:2px,color:#0F172A
+  classDef gate fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+  classDef sec fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#831843
+  classDef iac fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+  classDef runtime fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#1E3A8A
+  classDef obs fill:#FEE2E2,stroke:#DC2626,stroke-width:2px,color:#7F1D1D
+
+  subgraph S1["1 · PLAN"]
+    direction LR
+    ISS[GitHub Issue]:::github --> TRI[Triage agent]:::agent --> SPEC[Spec agent<br/>writes spec + tests plan]:::agent --> G1{{GATE 1<br/>approve spec}}:::human
+  end
+  subgraph S2["2 · BUILD"]
+    direction LR
+    IMPL[Implementer agent<br/>Java + React code & tests]:::agent --> PR[Pull request]:::github
+  end
+  subgraph S3["3 · VERIFY"]
+    direction LR
+    CI[Quality gates<br/>./mvnw verify]:::gate --> SEC[Security gates<br/>scans, SBOM]:::sec --> REV[Test · Review ·<br/>Security agents]:::agent --> G2{{GATE 2<br/>approve & merge}}:::human
+  end
+  subgraph S4["4 · RELEASE"]
+    direction LR
+    REL[Release agent<br/>version + notes]:::agent --> IMG[Signed image]:::sec --> STG[Staging]:::runtime --> G3{{GATE 3<br/>approve prod}}:::human --> PROD[Production]:::runtime
+  end
+  subgraph S5["5 · OPERATE"]
+    direction LR
+    OBS[Sentry +<br/>OpenTelemetry]:::obs --> OPS[Ops agent files a new issue<br/>loops back to 1 · PLAN]:::agent
+  end
+
+  S1 --> S2 --> S3 --> S4 --> S5
+  S5 ~~~ F
+
+  subgraph F["FOUNDATIONS (apply to every stage)"]
+    direction LR
+    F1[Context as code<br/>CLAUDE.md · ADRs · specs]:::github ~~~ F2[Guardrails<br/>permissions · hooks · kill switch]:::agent ~~~ F3[Terraform IaC<br/>GitHub · Render · Sentry]:::iac ~~~ F4[GitHub<br/>system of record & audit]:::github
+  end
+
+  style S1 fill:#FAFAFF,stroke:#7C3AED
+  style S2 fill:#FAFAFF,stroke:#7C3AED
+  style S3 fill:#F7FEF9,stroke:#16A34A
+  style S4 fill:#F5F9FF,stroke:#2563EB
+  style S5 fill:#FFF8F8,stroke:#DC2626
+  style F fill:#F8FAFC,stroke:#475569,stroke-dasharray:4 3

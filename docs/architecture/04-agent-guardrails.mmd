@@ -1,0 +1,28 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Arial','fontSize':'15px','lineColor':'#475569'}}}%%
+%% layout: landscape
+flowchart LR
+  classDef agent fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+  classDef guard fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+  classDef human fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#78350F
+  classDef kill fill:#FEE2E2,stroke:#DC2626,stroke-width:3px,color:#7F1D1D
+  classDef audit fill:#F1F5F9,stroke:#475569,stroke-width:2px,color:#0F172A
+
+  subgraph L1["Layer 1 · Inside the agent"]
+    P[Role prompt<br/>.claude/agents/*.md]:::agent --> T[Tool allow-list<br/>.claude/settings.json]:::agent
+    T --> H[Hooks: block secrets,<br/>protect CI / IaC / agent files,<br/>auto-format + test]:::agent
+  end
+  subgraph L2["Layer 2 · Platform"]
+    GHP[Scoped token:<br/>contents + PR write only]:::guard --> BP[Branch protection & rulesets<br/>via Terraform]:::guard
+    BP --> CHK[Required checks<br/>must be green]:::guard
+  end
+  subgraph L3["Layer 3 · People"]
+    HUM[CODEOWNER review<br/>+ prod approval]:::human
+  end
+  H --> GHP
+  CHK --> HUM
+  KILL[[AGENTS_ENABLED=false<br/>global kill switch]]:::kill -.-> L1
+  AUD[(Audit trail: run logs,<br/>turns, outcomes)]:::audit -.-> L1
+
+  style L1 fill:#F5F3FF,stroke:#7C3AED
+  style L2 fill:#F0FDF4,stroke:#16A34A
+  style L3 fill:#FFFBEB,stroke:#D97706
