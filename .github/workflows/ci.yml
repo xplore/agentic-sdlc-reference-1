@@ -54,7 +54,7 @@ jobs:
       # Proves the Claude Code hooks still block pushes to main, merges, secrets, guardrail edits...
       - run: .claude/hooks/test-hooks.sh
       - name: Lint shell scripts (hooks, deploy, bootstrap)
-        run: shellcheck .claude/hooks/*.sh deploy/*.sh infra/bootstrap.sh tools/docs/*.sh
+        run: shellcheck .claude/hooks/*.sh deploy/*.sh infra/bootstrap.sh tools/docs/*.sh tools/metrics/*.sh
 
   e2e:
     name: End-to-end (Playwright for Java)

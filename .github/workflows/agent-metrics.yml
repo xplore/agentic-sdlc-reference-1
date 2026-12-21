@@ -1,0 +1,42 @@
+# Weekly outcome metrics for the agents and the delivery pipeline (no LLM involved).
+# Posts to the run summary and as a comment on the "Agent metrics" issue.
+name: Agent metrics
+
+on:
+  schedule:
+    - cron: "41 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Window in days
+        default: "7"
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      pull-requests: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DAYS: ${{ inputs.days || '7' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build report
+        run: tools/metrics/agent-metrics.sh "${GITHUB_REPOSITORY}" "${DAYS}" | tee report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Post to the Agent metrics issue
+        run: |
+          number=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
+            --jq '[.[] | select(.title == "Agent metrics" and .pull_request == null)][0].number // empty')
+          if [[ -z "${number}" ]]; then
+            number=$(gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="Agent metrics" \
+              -f body="Weekly agentic SDLC metrics are posted here. Definitions: docs/guides/metrics.md" --jq '.number')
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${number}/comments" -F body=@report.md > /dev/null
