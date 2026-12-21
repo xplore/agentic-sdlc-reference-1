@@ -1,9 +1,11 @@
 package dev.agenticsdlc.taskflow.web;
 
 import dev.agenticsdlc.taskflow.application.TaskService;
+import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.web.TaskDtos.CreateTaskRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.TaskResponse;
+import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateDueDateRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateStatusRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -34,25 +36,34 @@ class TaskController {
 
   @GetMapping
   List<TaskResponse> list(@RequestParam Optional<TaskStatus> status) {
-    return service.list(status).stream().map(TaskResponse::from).toList();
+    return service.list(status).stream().map(this::toResponse).toList();
   }
 
   @GetMapping("/{id}")
   TaskResponse get(@PathVariable UUID id) {
-    return TaskResponse.from(service.get(id));
+    return toResponse(service.get(id));
   }
 
   @PostMapping
   ResponseEntity<TaskResponse> create(@Valid @RequestBody CreateTaskRequest request) {
     TaskResponse created =
-        TaskResponse.from(service.create(request.title(), request.description()));
+        toResponse(service.create(request.title(), request.description(), request.dueDate()));
     return ResponseEntity.created(URI.create("/api/tasks/" + created.id())).body(created);
   }
 
   @PutMapping("/{id}/status")
   TaskResponse changeStatus(
       @PathVariable UUID id, @Valid @RequestBody UpdateStatusRequest request) {
-    return TaskResponse.from(service.changeStatus(id, request.status()));
+    return toResponse(service.changeStatus(id, request.status()));
+  }
+
+  @PutMapping("/{id}/due-date")
+  TaskResponse changeDueDate(@PathVariable UUID id, @RequestBody UpdateDueDateRequest request) {
+    return toResponse(service.changeDueDate(id, request.dueDate()));
+  }
+
+  private TaskResponse toResponse(Task task) {
+    return TaskResponse.from(task, service.isOverdue(task));
   }
 
   @DeleteMapping("/{id}")

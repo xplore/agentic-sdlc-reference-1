@@ -17,6 +17,9 @@ import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -47,7 +50,7 @@ class TaskControllerTest {
 
   @Test
   void createsTaskAndReturnsLocation() throws Exception {
-    when(service.create(eq("Write spec"), any())).thenReturn(task);
+    when(service.create(eq("Write spec"), any(), any())).thenReturn(task);
 
     mvc.perform(
             post("/api/tasks")
@@ -106,5 +109,109 @@ class TaskControllerTest {
     doThrow(new TaskNotFoundException(id)).when(service).delete(id);
 
     mvc.perform(delete("/api/tasks/" + id)).andExpect(status().isNotFound());
+  }
+
+  private static final Clock FIXED =
+      Clock.fixed(Instant.parse("2026-06-15T10:00:00Z"), ZoneOffset.UTC);
+
+  private Task dueTask(String date) {
+    return Task.create("Due", null, LocalDate.parse(date), FIXED);
+  }
+
+  @Test
+  void createWithDueDateReturnsIt() throws Exception {
+    Task due = dueTask("2026-12-31");
+    when(service.create(eq("Due"), any(), eq(LocalDate.parse("2026-12-31")))).thenReturn(due);
+
+    mvc.perform(
+            post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Due\",\"dueDate\":\"2026-12-31\"}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.dueDate").value("2026-12-31"));
+  }
+
+  @Test
+  void createWithoutDueDateHasNullAndNotOverdue() throws Exception {
+    when(service.create(eq("Write spec"), any(), any())).thenReturn(task);
+
+    mvc.perform(
+            post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Write spec\"}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.dueDate").doesNotExist())
+        .andExpect(jsonPath("$.overdue").value(false));
+  }
+
+  @Test
+  void setChangeAndClearDueDate() throws Exception {
+    Task due = dueTask("2026-07-01");
+    when(service.changeDueDate(eq(due.getId()), eq(LocalDate.parse("2026-07-01")))).thenReturn(due);
+    when(service.changeDueDate(eq(task.getId()), eq(null))).thenReturn(task);
+    when(service.isOverdue(due)).thenReturn(true);
+
+    mvc.perform(
+            put("/api/tasks/" + due.getId() + "/due-date")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dueDate\":\"2026-07-01\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.dueDate").value("2026-07-01"))
+        .andExpect(jsonPath("$.overdue").value(true));
+
+    mvc.perform(
+            put("/api/tasks/" + task.getId() + "/due-date")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dueDate\":null}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.dueDate").doesNotExist());
+  }
+
+  @Test
+  void tooFarDueDateReturns400() throws Exception {
+    when(service.create(any(), any(), any()))
+        .thenThrow(new IllegalArgumentException("dueDate too far"));
+    when(service.changeDueDate(any(), any()))
+        .thenThrow(new IllegalArgumentException("dueDate too far"));
+
+    mvc.perform(
+            post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"x\",\"dueDate\":\"2031-06-16\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400));
+    mvc.perform(
+            put("/api/tasks/" + task.getId() + "/due-date")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dueDate\":\"2031-06-16\"}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void malformedDueDateReturns400() throws Exception {
+    mvc.perform(
+            post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"x\",\"dueDate\":\"tomorrow\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400));
+    mvc.perform(
+            put("/api/tasks/" + task.getId() + "/due-date")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dueDate\":\"tomorrow\"}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void dueDateUnknownTaskReturns404() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(service.changeDueDate(eq(id), any())).thenThrow(new TaskNotFoundException(id));
+
+    mvc.perform(
+            put("/api/tasks/" + id + "/due-date")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dueDate\":\"2026-07-01\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.status").value(404));
   }
 }

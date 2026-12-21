@@ -8,6 +8,7 @@ interface Props {
 export function TaskForm({ onCreate }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [dueDate, setDueDate] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -15,9 +16,14 @@ export function TaskForm({ onCreate }: Props) {
     if (!title.trim()) return;
     setBusy(true);
     try {
-      await onCreate({ title: title.trim(), description: description.trim() || undefined });
+      await onCreate({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        dueDate: dueDate || undefined,
+      });
       setTitle('');
       setDescription('');
+      setDueDate('');
     } finally {
       setBusy(false);
     }
@@ -39,6 +45,7 @@ export function TaskForm({ onCreate }: Props) {
         maxLength={2000}
         onChange={(e) => setDescription(e.target.value)}
       />
+      <input type="date" aria-label="Due date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
       <button type="submit" disabled={busy || !title.trim()}>
         Add task
       </button>

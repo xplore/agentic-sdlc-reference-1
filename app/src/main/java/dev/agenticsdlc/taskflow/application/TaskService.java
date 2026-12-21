@@ -5,6 +5,7 @@ import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.persistence.TaskRepository;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,7 +39,22 @@ public class TaskService {
   }
 
   public Task create(String title, String description) {
-    return repository.save(Task.create(title, description, clock));
+    return create(title, description, null);
+  }
+
+  public Task create(String title, String description, LocalDate dueDate) {
+    return repository.save(Task.create(title, description, dueDate, clock));
+  }
+
+  public Task changeDueDate(UUID id, LocalDate dueDate) {
+    Task task = get(id);
+    task.changeDueDate(dueDate, clock);
+    return task;
+  }
+
+  /** Overdue is evaluated with the injected clock so the web layer needs none. */
+  public boolean isOverdue(Task task) {
+    return task.isOverdue(clock);
   }
 
   public Task changeStatus(UUID id, TaskStatus status) {

@@ -57,6 +57,46 @@ class TaskApiIntegrationTest {
   }
 
   @Test
+  void dueDateRoundTrips() throws Exception {
+    mvc.perform(
+            post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Due\",\"dueDate\":\"2026-12-31\"}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.dueDate").value("2026-12-31"));
+  }
+
+  @Test
+  void dueDatePersistsAfterUpdateAndClear() throws Exception {
+    String body =
+        mvc.perform(
+                post("/api/tasks")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"Due update\"}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(body, "$.id");
+
+    mvc.perform(
+            put("/api/tasks/" + id + "/due-date")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dueDate\":\"2026-07-01\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(get("/api/tasks/" + id)).andExpect(jsonPath("$.dueDate").value("2026-07-01"));
+
+    mvc.perform(
+            put("/api/tasks/" + id + "/due-date")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dueDate\":null}"))
+        .andExpect(status().isOk());
+    mvc.perform(get("/api/tasks/" + id))
+        .andExpect(jsonPath("$.dueDate").doesNotExist())
+        .andExpect(jsonPath("$.overdue").value(false));
+  }
+
+  @Test
   void healthEndpointIsUp() throws Exception {
     mvc.perform(get("/actuator/health"))
         .andExpect(status().isOk())

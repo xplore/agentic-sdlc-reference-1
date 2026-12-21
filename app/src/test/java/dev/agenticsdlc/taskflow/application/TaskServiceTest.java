@@ -13,6 +13,7 @@ import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.persistence.TaskRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -106,5 +107,51 @@ class TaskServiceTest {
     service.delete(id);
 
     verify(repository).deleteById(id);
+  }
+
+  private final Clock june15 = Clock.fixed(Instant.parse("2026-06-15T10:00:00Z"), ZoneOffset.UTC);
+
+  @Test
+  void overdueUsesInjectedClock() {
+    TaskService svc = new TaskService(repository, june15);
+    Task past = Task.create("a", null, LocalDate.parse("2026-06-14"), june15);
+    Task today = Task.create("b", null, LocalDate.parse("2026-06-15"), june15);
+    Task none = Task.create("c", null, june15);
+    Task done = Task.create("d", null, LocalDate.parse("2026-06-14"), june15);
+    done.changeStatus(TaskStatus.DONE, june15);
+    Task inProgress = Task.create("e", null, LocalDate.parse("2026-06-14"), june15);
+    inProgress.changeStatus(TaskStatus.IN_PROGRESS, june15);
+
+    assertThat(svc.isOverdue(past)).isTrue();
+    assertThat(svc.isOverdue(inProgress)).isTrue();
+    assertThat(svc.isOverdue(today)).isFalse();
+    assertThat(svc.isOverdue(none)).isFalse();
+    assertThat(svc.isOverdue(done)).isFalse();
+  }
+
+  @Test
+  void rejectsDueDateBeyondFiveYears() {
+    TaskService svc = new TaskService(repository, june15);
+    when(repository.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    assertThat(svc.create("ok", null, LocalDate.parse("2031-06-15")).getDueDate())
+        .isEqualTo(LocalDate.parse("2031-06-15"));
+    assertThatThrownBy(() -> svc.create("bad", null, LocalDate.parse("2031-06-16")))
+        .isInstanceOf(IllegalArgumentException.class);
+    verify(repository, org.mockito.Mockito.times(1)).save(any());
+  }
+
+  @Test
+  void changeDueDateSetsClearsAndRejectsTooFar() {
+    TaskService svc = new TaskService(repository, june15);
+    Task task = Task.create("a", null, june15);
+    when(repository.findById(task.getId())).thenReturn(Optional.of(task));
+
+    assertThat(svc.changeDueDate(task.getId(), LocalDate.parse("2026-07-01")).getDueDate())
+        .isEqualTo(LocalDate.parse("2026-07-01"));
+    assertThat(svc.changeDueDate(task.getId(), null).getDueDate()).isNull();
+    assertThatThrownBy(() -> svc.changeDueDate(task.getId(), LocalDate.parse("2031-06-16")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(task.getDueDate()).isNull();
   }
 }
