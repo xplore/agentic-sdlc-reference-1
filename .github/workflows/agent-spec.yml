@@ -28,9 +28,13 @@ jobs:
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          track_progress: true
+          # No track_progress: on issue events it forces the action's tag mode, which only reacts
+          # to its own trigger label ("claude") and ignored agent:*. Agent mode runs this prompt;
+          # the job's if: above is the trigger. The agent posts its own start/finish comments.
           prompt: |
             Write the spec for issue #${{ github.event.issue.number }} in ${{ github.repository }}.
+            First comment on the issue that you have started. When done, comment again with a
+            link to the spec PR, or with what blocked you.
           claude_args: >-
             --agent spec-writer
             --allowedTools "Read,Grep,Glob,Write,Edit,Bash(gh issue view *),Bash(gh issue comment *),Bash(gh issue edit *),Bash(gh pr create *),Bash(gh pr view *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git checkout -b claude/*),Bash(git switch *),Bash(git add specs/*),Bash(git commit *),Bash(git push -u origin claude/*),Bash(git push origin claude/*),Bash(ls *)"

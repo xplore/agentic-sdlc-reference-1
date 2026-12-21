@@ -32,8 +32,8 @@ gh workflow run agent-triage.yml -f issue=<number>
    the acceptance criteria, out-of-scope list and risks (the migration). Ask for a change with
    an `@claude` review comment to show iteration. **Merge it: Gate 1.**
 3. **Implement.** Add `agent:implement`. The implementer works on `claude/2-due-dates`:
-   migration `V2__...`, domain method, API, UI, tests named after each criterion. Show the
-   live progress comment.
+   migration `V2__...`, domain method, API, UI, tests named after each criterion. Show its
+   "started" comment on the issue and the live run under *Actions*.
 4. **Verify.** On the PR: CI gates, the AI review with inline comments, the acceptance-criteria
    coverage table. If CI goes red, the CI-fixer pushes a `[ci-fix]` commit. **Merge it: Gate 2.**
 5. **Docs.** After the merge, the docs-writer opens a small docs PR if the API changed.
