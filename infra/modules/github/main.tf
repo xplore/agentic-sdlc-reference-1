@@ -1,6 +1,9 @@
 # Repository governance as code: settings, labels, workflow variables, environments and,
 # when the repo is public, the platform-enforced merge and deploy protections.
 
+# Trivy GIT-0003 only recognises the deprecated `vulnerability_alerts` argument. Alerts are
+# enabled by the github_repository_vulnerability_alerts resource below, which replaces it.
+#trivy:ignore:GIT-0003
 resource "github_repository" "this" {
   name        = var.repository
   description = "Reference platform for an AI-agent-driven SDLC: Claude Code agents, quality gates, IaC, human approval gates."
