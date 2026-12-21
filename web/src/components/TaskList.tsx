@@ -37,9 +37,28 @@ export function TaskList({ tasks, onStatusChange, onDueDateChange, onDelete }: P
             <input
               type="date"
               aria-label={`Due date for "${task.title}"`}
-              value={task.dueDate ?? ''}
-              onChange={(e) => onDueDateChange(task.id, e.target.value || null)}
+              key={task.dueDate ?? 'none'}
+              defaultValue={task.dueDate ?? ''}
+              onBlur={(e) => {
+                // Commit on blur only: while typing, the browser may report an empty
+                // intermediate value, which must never clear the date. Use "Clear" for that.
+                const value = e.target.value;
+                if (value && value !== task.dueDate) {
+                  onDueDateChange(task.id, value);
+                } else if (!value) {
+                  e.target.value = task.dueDate ?? '';
+                }
+              }}
             />
+            {task.dueDate && (
+              <button
+                type="button"
+                aria-label={`Clear due date for "${task.title}"`}
+                onClick={() => onDueDateChange(task.id, null)}
+              >
+                Clear
+              </button>
+            )}
             <button
               type="button"
               aria-label={`Move "${task.title}" to ${LABEL[NEXT[task.status]]}`}

@@ -117,14 +117,31 @@ describe('App', () => {
 
     await userEvent.clear(input);
     await userEvent.type(input, '2026-07-01');
+    // nothing is saved while editing
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await userEvent.tab();
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/api/tasks/1/due-date', expect.objectContaining({ method: 'PUT' })),
     );
+    const [, init] = fetchMock.mock.calls.at(-1)!;
+    expect(JSON.parse(init.body as string)).toEqual({ dueDate: '2026-07-01' });
 
-    await userEvent.clear(await screen.findByLabelText(/due date for "write spec"/i));
+    await userEvent.click(await screen.findByRole('button', { name: /clear due date for "write spec"/i }));
     await waitFor(() => {
       const last = fetchMock.mock.calls.at(-1)!;
       expect(JSON.parse(last[1].body as string)).toEqual({ dueDate: null });
     });
+  });
+
+  it('does not clear the due date when the field is emptied and blurred', async () => {
+    fetchMock.mockReturnValueOnce(json([task({ dueDate: '2026-06-14' })]));
+    render(<App />);
+    const input = await screen.findByLabelText(/due date for "write spec"/i);
+
+    await userEvent.clear(input);
+    await userEvent.tab();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(input).toHaveValue('2026-06-14');
   });
 });
