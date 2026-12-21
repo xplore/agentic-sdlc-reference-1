@@ -72,6 +72,15 @@ jobs:
           claude_args: >-
             --agent ci-fixer
             --allowedTools "Read,Grep,Glob,Write,Edit,MultiEdit,Bash(./mvnw *),Bash(npm --prefix web *),Bash(gh run view *),Bash(gh pr list *),Bash(gh pr view *),Bash(gh pr comment *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Bash(git push origin claude/*)"
+      - name: Report denied tool calls
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          # A denied call usually means the agent could not finish (it then exits "successfully").
+          jq -r '.[] | select(.type == "result") | .permission_denials[]?
+            | "::warning title=Agent tool call denied::\(.tool_name): \((.tool_input.command // .tool_input.file_path // "") | tostring | .[0:300] | gsub("\n"; " "))"' \
+            "${EXEC_FILE}" || true
       - name: Keep the agent transcript (audit trail)
         if: always() && steps.claude.outputs.execution_file != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
