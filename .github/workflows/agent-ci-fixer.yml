@@ -71,7 +71,7 @@ jobs:
             in ${{ github.repository }}. This is fix attempt ${{ steps.attempts.outputs.count }} + 1 of 3.
           claude_args: >-
             --agent ci-fixer
-            --allowedTools "Read,Grep,Glob,Write,Edit,MultiEdit,Bash(./mvnw *),Bash(npm --prefix web *),Bash(gh run view *),Bash(gh pr list *),Bash(gh pr view *),Bash(gh pr comment *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Bash(git push origin claude/*)"
+            --allowedTools "Read,Grep,Glob,Write,Edit,MultiEdit,Bash(./mvnw *),Bash(npm --prefix web *),Bash(gh run view *),Bash(gh pr list *),Bash(gh pr view *),Bash(gh pr comment *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Bash(git push),Bash(git push origin claude/*)"
       - name: Report denied tool calls
         if: always() && steps.claude.outputs.execution_file != ''
         env:

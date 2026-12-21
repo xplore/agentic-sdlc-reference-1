@@ -45,7 +45,7 @@ jobs:
             Base branch: ${{ github.event.pull_request.base.ref }}.
           claude_args: >-
             --agent reviewer
-            --allowedTools "Read,Grep,Glob,Agent,mcp__github_inline_comment__create_inline_comment,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),Bash(gh issue view *),Bash(git diff*),Bash(git log*),Bash(git show *)"
+            --allowedTools "Read,Grep,Glob,Agent,mcp__github_inline_comment__create_inline_comment,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),Bash(gh pr review *),Bash(gh issue view *),Bash(git diff*),Bash(git log*),Bash(git show *)"
       - name: Report denied tool calls
         if: always() && steps.claude.outputs.execution_file != ''
         env:
