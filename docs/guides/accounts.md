@@ -74,10 +74,20 @@ project. Terraform prints the staging and production URLs at the end.
 
 ## 5. First release
 
+On a brand-new repository there is no image yet, and Render refuses to create a service for an
+image it cannot pull. The first `make bootstrap` therefore stops at the two Render web services
+with "unable to fetch image". That is expected: make the first release (below), then run
+`make bootstrap` again to create the services, then deploy.
+
 1. Merge the release PR that release-please opens on the next push to `main`
-   (or push any `feat:`/`fix:` commit to get one).
-2. Watch *Actions, Release*: build, sign, SBOM, deploy to staging, smoke test.
-3. Deploy to production: [../runbooks/deploy.md](../runbooks/deploy.md).
+   (or push any `feat:`/`fix:` commit to get one). If *Actions, Release* fails with
+   "Bad credentials", `RELEASE_PLEASE_TOKEN` is wrong: set it again with
+   `gh secret set RELEASE_PLEASE_TOKEN` and re-run the workflow.
+2. Watch *Actions, Release*: it builds, signs and publishes the image with an SBOM. On the very
+   first release the staging deploy is skipped, because the Render services do not exist yet.
+3. Run `make bootstrap` again. Render can now pull the image, so the services are created.
+4. Deploy that version to staging, then production: [../runbooks/deploy.md](../runbooks/deploy.md).
+   Later releases deploy to staging automatically.
 
 ## 6. Optional: Grafana Cloud
 
