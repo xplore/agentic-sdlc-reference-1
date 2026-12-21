@@ -57,6 +57,10 @@ Prerequisites on your laptop: `gh` (logged in as a repo admin: `gh auth login`),
 make bootstrap
 ```
 
+On Windows without `make`, run the same script from Git Bash: `bash infra/bootstrap.sh`
+(install the tools with `winget install GitHub.cli Hashicorp.Terraform jqlang.jq`, then open a
+new Git Bash window).
+
 It will:
 
 1. ask for each token (hidden input) and store it as a GitHub Actions secret;

@@ -10,6 +10,17 @@
 # Prerequisites: gh (logged in as a repo admin), terraform >= 1.10, jq.
 set -euo pipefail
 
+missing=""
+for tool in gh terraform jq; do
+  command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+done
+if [ -n "$missing" ]; then
+  echo "Missing required tools:$missing" >&2
+  echo "Install them first (Windows: winget install GitHub.cli Hashicorp.Terraform jqlang.jq," >&2
+  echo "then open a new Git Bash window). See docs/guides/accounts.md." >&2
+  exit 1
+fi
+
 repo="${REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
 owner="${repo%%/*}"
 cd "$(dirname "$0")"
