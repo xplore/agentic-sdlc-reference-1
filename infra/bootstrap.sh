@@ -10,6 +10,9 @@
 # file leaves out is asked for, hidden for tokens. The file is read as KEY=VALUE data, never
 # executed. Keep it outside the repository.
 #
+# Arguments are passed to terraform plan, for example:
+#   bash infra/bootstrap.sh -replace='module.render.render_web_service.app["staging"]'
+#
 # After this, every infrastructure change goes through a pull request (iac.yml).
 # Prerequisites: gh (logged in as a repo admin), terraform >= 1.10, jq.
 set -euo pipefail
@@ -146,7 +149,7 @@ export TF_VAR_sentry_organization="$sentry_org" TF_VAR_sentry_team="$sentry_team
 export TF_VAR_sentry_base_url="$sentry_base_url"
 
 terraform init -input=false
-terraform plan -out=bootstrap.tfplan
+terraform plan -out=bootstrap.tfplan "$@"   # extra arguments go to plan, e.g. -replace=ADDRESS
 read -r -p "Apply this plan? [y/N] " ok
 [ "$ok" = "y" ] || { echo "Stopped. Nothing was changed."; exit 1; }
 terraform apply bootstrap.tfplan

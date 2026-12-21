@@ -53,3 +53,14 @@ recreates anything missing, and the next deploy re-runs Flyway migrations on an 
   which the smoke test tolerates.
 - One free database is shared by staging and production through separate schemas
   (`DB_SCHEMA`). On a paid plan, give each environment its own instance.
+- **A free web service can't be updated in place, only replaced.** The Render provider sends
+  `maintenance_mode` with every service update, and Render accepts that only on paid plans
+  ("maintenance mode can only be configured for non-free tier services"). So any change to the
+  app's environment variables **replaces** the service: it is deleted and created again, which
+  means a minute or two of downtime and possibly a new URL. Terraform then writes the new service
+  id and URL to the Actions variables, so the deploy workflow follows without changes. After
+  a replacement, deploy the current release again (the new service starts from `:latest`).
+  A change to another service setting would still fail; force a replacement with
+  `-replace='module.render.render_web_service.app["staging"]'` (bootstrap passes arguments
+  through to `terraform plan`). On a paid plan, remove `terraform_data.app_config` and its
+  `replace_triggered_by`.

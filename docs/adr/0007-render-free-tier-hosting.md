@@ -19,6 +19,9 @@ schemas (`DB_SCHEMA`). Deploys go through the Render API by image digest.
 - Negative: services sleep when idle (about a minute to wake), the free database expires after
   30 days, and staging and production share a database instance. Acceptable for a demo; on a
   paid plan, give each environment its own database (the module notes where).
+- Negative: free web services can't be updated in place through the Render provider (it always
+  sends paid-only maintenance-mode settings), so a configuration change replaces the service.
+  Terraform publishes the new service id and URL to the pipelines; see the IaC guide.
 
 ## Alternatives considered
 
