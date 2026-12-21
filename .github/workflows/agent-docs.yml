@@ -36,10 +36,11 @@ jobs:
           allowed_bots: "claude[bot]"
           prompt: |
             Pull request #${{ github.event.pull_request.number }} was merged into main in ${{ github.repository }}.
-            Check whether documentation needs updating.
+            Check whether documentation needs updating. Either way, finish with one comment on
+            that pull request: a link to your docs PR, or why no docs change is needed.
           claude_args: >-
             --agent docs-writer
-            --allowedTools "Read,Grep,Glob,Write,Edit,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr create *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show *),Bash(git checkout -b claude/docs-*),Bash(git add docs/*),Bash(git add README.md),Bash(git add app/src/main/*),Bash(git commit *),Bash(git push -u origin claude/docs-*)"
+            --allowedTools "Read,Grep,Glob,Write,Edit,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr create *),Bash(gh pr comment *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show *),Bash(git checkout -b claude/docs-*),Bash(git add docs/*),Bash(git add README.md),Bash(git add app/src/main/*),Bash(git commit *),Bash(git push -u origin claude/docs-*)"
       - name: Report denied tool calls
         if: always() && steps.claude.outputs.execution_file != ''
         env:
