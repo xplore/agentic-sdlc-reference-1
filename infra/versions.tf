@@ -33,4 +33,7 @@ provider "github" {
 
 provider "render" {}
 
-provider "sentry" {}
+provider "sentry" {
+  # EU-hosted organizations must use their region's API (https://de.sentry.io/api/).
+  base_url = var.sentry_base_url
+}

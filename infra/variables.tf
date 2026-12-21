@@ -72,3 +72,9 @@ variable "otlp_headers" {
   default     = ""
   sensitive   = true
 }
+
+variable "sentry_base_url" {
+  description = "Sentry API URL for the organization's region: https://sentry.io/api/ (US) or https://de.sentry.io/api/ (EU)."
+  type        = string
+  default     = "https://sentry.io/api/"
+}

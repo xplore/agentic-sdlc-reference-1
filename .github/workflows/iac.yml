@@ -34,6 +34,7 @@ env:
   TF_VAR_github_owner: ${{ github.repository_owner }}
   TF_VAR_sentry_organization: ${{ vars.SENTRY_ORGANIZATION }}
   TF_VAR_sentry_team: ${{ vars.SENTRY_TEAM }}
+  TF_VAR_sentry_base_url: ${{ vars.SENTRY_BASE_URL || 'https://sentry.io/api/' }}
 
 jobs:
   static:

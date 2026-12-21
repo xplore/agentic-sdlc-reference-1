@@ -12,7 +12,7 @@ an issue, a PR, a chat or a file in the repo.
 | 2 | **Claude** | Yes | Your Pro or Max subscription | No API key needed: agents use a subscription token (step 2). |
 | 3 | **HCP Terraform** (app.terraform.io) | Yes | Free | Create an organization and a workspace named `agentic-sdlc-reference-1`. In the workspace's *Settings, General*, set **Execution Mode: Local** (HCP stores state only). |
 | 4 | **Render** (render.com) | Yes | Free (Hobby) | Sign up. Note your workspace/owner id (`usr-...` or `tea-...`, shown in the dashboard URL and in *Account settings*). |
-| 5 | **Sentry** (sentry.io) | Recommended | Developer (free) | Sign up; note the organization slug and team slug. |
+| 5 | **Sentry** (sentry.io) | Recommended | Developer (free) | Sign up; note the organization slug, team slug and **data region** (US or EU: *Organization settings, General*). `make bootstrap` asks for the region; EU organizations use `https://de.sentry.io/api/`. |
 | 6 | **Grafana Cloud** | Optional | Free | Only for traces and metrics dashboards. Note the OTLP endpoint and an access token. |
 
 ## 2. Connect Claude to the repository

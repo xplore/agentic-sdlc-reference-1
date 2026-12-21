@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Collects read-only operational facts into a folder for the ops-investigator agent, so the
 # agent itself needs no network access and no secrets.
-# Usage: STAGING_URL=... PRODUCTION_URL=... [SENTRY_READ_TOKEN=... SENTRY_ORG=...] GH_TOKEN=... \
+# Usage: STAGING_URL=... PRODUCTION_URL=... [SENTRY_READ_TOKEN=... SENTRY_ORG=... SENTRY_BASE_URL=...] GH_TOKEN=... \
 #        tools/ops/collect.sh <owner/repo> <out-dir>
 set -euo pipefail
 
@@ -35,7 +35,7 @@ gh api "repos/${repo}/actions/workflows/deploy.yml/runs?per_page=10" \
 # Unresolved Sentry issues from the last 24 hours (optional, read-only token)
 if [[ -n "${SENTRY_READ_TOKEN:-}" && -n "${SENTRY_ORG:-}" ]]; then
   curl -fsS --max-time 30 -H "Authorization: Bearer ${SENTRY_READ_TOKEN}" \
-    "https://sentry.io/api/0/projects/${SENTRY_ORG}/taskflow/issues/?query=is:unresolved&statsPeriod=24h" |
+    "${SENTRY_BASE_URL:-https://sentry.io/api/}0/projects/${SENTRY_ORG}/taskflow/issues/?query=is:unresolved&statsPeriod=24h" |
     jq '[.[] | {id, shortId, title, culprit, level, count, userCount, firstSeen, lastSeen, permalink,
                environments: (.tags // [] | map(select(.key == "environment")) | .[0].topValues // [] | map(.value))}]' \
     > "${out}/sentry-issues.json" || echo '{"error": "Sentry query failed"}' > "${out}/sentry-issues.json"

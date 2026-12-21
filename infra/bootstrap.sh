@@ -44,9 +44,14 @@ tf_org="$(ask 'HCP Terraform organization')"
 tf_ws="$(ask 'HCP Terraform workspace [agentic-sdlc-reference-1]')"; tf_ws="${tf_ws:-agentic-sdlc-reference-1}"
 render_owner="$(ask 'Render workspace/owner id (usr-... or tea-...)')"
 sentry_org="$(ask 'Sentry organization slug (empty to skip Sentry)')"
-sentry_team=""; [ -n "$sentry_org" ] && sentry_team="$(ask 'Sentry team slug')"
+sentry_team=""; sentry_base_url="https://sentry.io/api/"
+if [ -n "$sentry_org" ]; then
+  sentry_team="$(ask 'Sentry team slug')"
+  sentry_region="$(ask 'Sentry data region: us or de [us]')"
+  [ "$sentry_region" = "de" ] && sentry_base_url="https://de.sentry.io/api/"
+fi
 for kv in "TF_CLOUD_ORGANIZATION=$tf_org" "TF_WORKSPACE=$tf_ws" "RENDER_OWNER_ID=$render_owner" \
-          "SENTRY_ORGANIZATION=$sentry_org" "SENTRY_TEAM=$sentry_team"; do
+          "SENTRY_ORGANIZATION=$sentry_org" "SENTRY_TEAM=$sentry_team" "SENTRY_BASE_URL=$sentry_base_url"; do
   [ -n "${kv#*=}" ] && gh variable set "${kv%%=*}" -R "$repo" --body "${kv#*=}" >/dev/null
 done
 echo "  variables saved"
@@ -67,6 +72,7 @@ enable_sentry=false
 export TF_VAR_github_owner="$owner" TF_VAR_prod_approvers="[\"$approver\"]"
 export TF_VAR_enable_sentry="$enable_sentry"
 export TF_VAR_sentry_organization="$sentry_org" TF_VAR_sentry_team="$sentry_team"
+export TF_VAR_sentry_base_url="$sentry_base_url"
 
 terraform init -input=false
 terraform plan -out=bootstrap.tfplan
