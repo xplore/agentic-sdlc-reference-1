@@ -93,8 +93,11 @@ jobs:
         run: |
           ok=false
           for id in $(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=staging&sha=${SHA}" --jq '.[].id'); do
-            state=$(gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --jq '.[0].state')
-            if [[ "${state}" == "success" ]]; then ok=true; break; fi
+            # Look for a success anywhere in the history, not only the latest status: when the
+            # job's own environment deployment completes, GitHub marks older deployments of
+            # the environment (this one included) "inactive".
+            if [[ $(gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses?per_page=100" \
+              --jq 'any(.[]; .state == "success")') == "true" ]]; then ok=true; break; fi
           done
           [[ "${ok}" == "true" ]] || { echo "::error::${VERSION} has no successful staging deployment."; exit 1; }
           echo "${VERSION} passed staging."
