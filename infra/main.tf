@@ -22,6 +22,8 @@ module "render" {
   registry_user  = var.github_owner
   registry_token = var.ghcr_read_token
   sentry_dsn     = module.sentry.dsn
+  otlp_endpoint  = var.otlp_endpoint
+  otlp_headers   = var.otlp_headers
   environments   = ["staging", "production"]
 }
 

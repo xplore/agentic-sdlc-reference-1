@@ -2,7 +2,8 @@
 # Tests for the guardrail hooks. Guardrails are code, so they get tests. Run in CI.
 set -uo pipefail
 dir="$(cd "$(dirname "$0")" && pwd)"
-export CLAUDE_PROJECT_DIR="$(cd "$dir/../.." && pwd)"
+CLAUDE_PROJECT_DIR="$(cd "$dir/../.." && pwd)"
+export CLAUDE_PROJECT_DIR
 pass=0; fail=0
 
 expect() {  # expect <block|allow> <hook> <json>

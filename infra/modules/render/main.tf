@@ -49,8 +49,19 @@ resource "render_web_service" "app" {
       DATABASE_PASSWORD  = { value = render_postgres.db.connection_info.password }
       DB_SCHEMA          = { value = each.key }
       SENTRY_ENVIRONMENT = { value = each.key }
+      # JSON logs (Elastic Common Schema) so Render's log stream is machine-readable
+      LOGGING_STRUCTURED_FORMAT_CONSOLE = { value = "ecs" }
     },
     var.sentry_dsn == "" ? {} : { SENTRY_DSN = { value = var.sentry_dsn } },
+    # Optional OpenTelemetry export (for example Grafana Cloud's OTLP gateway)
+    var.otlp_endpoint == "" ? {} : {
+      JDK_JAVA_OPTIONS            = { value = "-javaagent:/otel/opentelemetry-javaagent.jar" }
+      OTEL_EXPORTER_OTLP_ENDPOINT = { value = var.otlp_endpoint }
+      OTEL_EXPORTER_OTLP_PROTOCOL = { value = "http/protobuf" }
+      OTEL_EXPORTER_OTLP_HEADERS  = { value = var.otlp_headers }
+      OTEL_RESOURCE_ATTRIBUTES    = { value = "deployment.environment.name=${each.key}" }
+      OTEL_LOGS_EXPORTER          = { value = "none" }
+    },
   )
 
   lifecycle {

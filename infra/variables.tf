@@ -59,3 +59,16 @@ variable "sentry_team" {
   type        = string
   default     = ""
 }
+
+variable "otlp_endpoint" {
+  description = "Optional OTLP endpoint (e.g. Grafana Cloud). Empty keeps the OpenTelemetry agent off."
+  type        = string
+  default     = ""
+}
+
+variable "otlp_headers" {
+  description = "Optional OTLP auth headers. Set via TF_VAR_otlp_headers, never in a file."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

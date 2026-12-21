@@ -1,0 +1,141 @@
+# Release pipeline: release-please -> signed image + SBOM -> deploy to staging.
+# 1. release-please keeps a "chore(main): release x.y.z" PR open with the changelog.
+# 2. A human merges it (that is the release decision); release-please tags vX.Y.Z.
+# 3. The tagged commit is verified, packaged, pushed to GHCR, signed (keyless cosign)
+#    and given an SBOM, then deployed to staging. Production is a separate, approved step.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      created: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.rp.outputs.version }}
+    steps:
+      # release-please needs a fine-grained token (contents + pull requests: write on this repo):
+      # GITHUB_TOKEN may not open PRs here (Actions cannot create or approve PRs, by design),
+      # and PRs opened with GITHUB_TOKEN would not trigger CI anyway.
+      - name: Check release token
+        id: token
+        env:
+          HAS_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN != '' }}
+        run: |
+          echo "present=${HAS_TOKEN}" >> "$GITHUB_OUTPUT"
+          if [[ "${HAS_TOKEN}" != "true" ]]; then
+            echo "::notice::RELEASE_PLEASE_TOKEN is not set; skipping releases (see docs/guides/accounts.md)."
+          fi
+      - id: rp
+        if: steps.token.outputs.present == 'true'
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+  image:
+    name: Build, sign and publish image
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # upload the SBOM to the GitHub release
+      packages: write # push to GHCR
+      id-token: write # keyless cosign signing via Sigstore OIDC
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Re-run every gate on the exact tagged commit; the image ships the JAR built here.
+      - run: ./mvnw -B -ntp verify
+      - name: Image name
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/taskflow" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.name.outputs.image }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=sha,format=long
+            type=raw,value=latest
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ env.VERSION }}
+          provenance: mode=max
+          sbom: true
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign image (keyless, identity = this workflow on main)
+        env:
+          REF: ${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${REF}"
+      - name: SBOM (SPDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: taskflow-sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Attest SBOM and attach it to the release
+        env:
+          REF: ${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cosign attest --yes --type spdxjson --predicate taskflow-sbom.spdx.json "${REF}"
+          gh release upload "${TAG}" taskflow-sbom.spdx.json --clobber
+          {
+            echo "### Released ${TAG}"
+            echo "Image: \`${REF}\`"
+            echo "Verify: \`cosign verify ${REF} --certificate-identity https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-staging:
+    needs: [release-please, image]
+    # Skipped until Render is provisioned (make bootstrap sets the service IDs).
+    if: vars.RENDER_STAGING_SERVICE_ID != ''
+    permissions:
+      contents: read
+      packages: read
+      deployments: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      version: ${{ needs.release-please.outputs.tag }}
+    secrets: inherit

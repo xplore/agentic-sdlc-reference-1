@@ -9,3 +9,6 @@ enable_sentry       = true
 sentry_organization = "your-sentry-org-slug"
 sentry_team         = "your-sentry-team-slug"
 # ghcr_read_token: set via TF_VAR_ghcr_read_token, not in this file
+# Optional Grafana Cloud (OpenTelemetry). Leave empty to keep the agent off.
+otlp_endpoint = ""
+# otlp_headers: set via TF_VAR_otlp_headers, not in this file

@@ -18,7 +18,9 @@ say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ask() { local v; read -r -p "$1: " v; printf '%s' "$v"; }
 secret() {  # name, prompt
   local v
-  if gh secret list -R "$repo" --json name -q '.[].name' | grep -qx "$1"; then
+  local existing
+  existing=$(gh secret list -R "$repo" --json name -q '.[].name')
+  if grep -qx "$1" <<<"$existing"; then
     echo "  $1 already set (skip)"; return
   fi
   read -r -s -p "  $2 (hidden): " v; echo
@@ -33,6 +35,7 @@ secret TF_API_TOKEN            "HCP Terraform user or team token"
 secret TF_GITHUB_TOKEN         "GitHub fine-grained PAT for Terraform (this repo: Administration, Environments, Variables, Contents: read/write)"
 secret GHCR_READ_TOKEN         "GitHub classic PAT with read:packages (Render pulls the image with it)"
 secret RENDER_API_KEY          "Render API key"
+secret RELEASE_PLEASE_TOKEN    "GitHub fine-grained PAT for releases (this repo: Contents + Pull requests: read/write)"
 secret SENTRY_AUTH_TOKEN       "Sentry auth token (leave empty to skip Sentry)"
 
 say "2/3  Settings (GitHub Actions variables, not secret)"
@@ -57,8 +60,11 @@ SENTRY_AUTH_TOKEN=""
 [ -n "$sentry_org" ] && { read -r -s -p "  Sentry auth token: " SENTRY_AUTH_TOKEN; echo; }
 export TF_TOKEN_app_terraform_io GITHUB_TOKEN TF_VAR_ghcr_read_token RENDER_API_KEY SENTRY_AUTH_TOKEN
 export TF_CLOUD_ORGANIZATION="$tf_org" TF_WORKSPACE="$tf_ws" RENDER_OWNER_ID="$render_owner"
-export TF_VAR_github_owner="$owner" TF_VAR_prod_approvers="[\"$(gh api user -q .login)\"]"
-export TF_VAR_enable_sentry="$([ -n "$sentry_org" ] && echo true || echo false)"
+approver=$(gh api user -q .login)
+enable_sentry=false
+[ -n "$sentry_org" ] && enable_sentry=true
+export TF_VAR_github_owner="$owner" TF_VAR_prod_approvers="[\"$approver\"]"
+export TF_VAR_enable_sentry="$enable_sentry"
 export TF_VAR_sentry_organization="$sentry_org" TF_VAR_sentry_team="$sentry_team"
 
 terraform init -input=false

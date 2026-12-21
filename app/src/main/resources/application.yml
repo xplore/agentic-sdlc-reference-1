@@ -45,3 +45,13 @@ springdoc:
     path: /api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+# Error tracking: disabled when SENTRY_DSN is empty (local, tests, CI).
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:local}
+  send-default-pii: false
+  # Traces go through OpenTelemetry (see docs/guides/observability.md); Sentry gets errors only.
+  traces-sample-rate: 0.0
+  logging:
+    minimum-event-level: error

@@ -118,7 +118,8 @@ jobs:
           ACTOR: ${{ github.triggering_actor }}
           APPROVERS: ${{ vars.PROD_APPROVERS }}
         run: |
-          if ! tr ',' '\n' <<< "$APPROVERS" | grep -qx "$ACTOR"; then
+          approvers=$(tr ',' '\n' <<< "${APPROVERS// /}")
+          if ! grep -qx "$ACTOR" <<< "$approvers"; then
             echo "::error::$ACTOR is not in PROD_APPROVERS; infrastructure changes need an approver."
             exit 1
           fi

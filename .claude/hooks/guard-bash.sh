@@ -26,5 +26,6 @@ has '(^|[;&|[:space:]])terraform[[:space:]]+(apply|destroy|import|state)' \
 has '(curl|wget)[^|]*\|[[:space:]]*(ba|z)?sh' && block "piping downloads into a shell is not allowed."
 has '(^|[;&|[:space:]])(printenv|env)([[:space:]]*$|[[:space:]]*[;&|])' && block "printing the environment can leak secrets."
 has 'echo[^;&|]*\$\{?[A-Z_]*(TOKEN|SECRET|PASSWORD|API_KEY)' && block "printing secret variables is not allowed."
+# shellcheck disable=SC2016 # literal $HOME is intended: we match the command text
 has 'rm[[:space:]]+-[a-zA-Z]*r[a-zA-Z]*f?[[:space:]]+(/|~|\$HOME)([[:space:]]|$)' && block "refusing to delete outside the project."
 exit 0

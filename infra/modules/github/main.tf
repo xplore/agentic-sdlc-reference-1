@@ -36,6 +36,14 @@ resource "github_repository" "this" {
   }
 }
 
+# Workflows get a read-only token unless they ask for more, and can never approve a PR
+# (an Actions approval would otherwise count toward the required review once public).
+resource "github_workflow_repository_permissions" "this" {
+  repository                       = github_repository.this.name
+  default_workflow_permissions     = "read"
+  can_approve_pull_request_reviews = false
+}
+
 resource "github_repository_vulnerability_alerts" "this" {
   repository = github_repository.this.name
   enabled    = true

@@ -1,0 +1,162 @@
+# Deploys a released, signed image to an environment, by digest, then smoke-tests it.
+#   staging:    automatic after every release (called by release.yml)
+#   production: Actions -> Deploy -> Run workflow, by a person listed in PROD_APPROVERS,
+#               and only for a version that already passed staging (human gate 3).
+# Rollback = run this workflow with the previous version.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, production]
+        default: production
+      version:
+        description: Release tag to deploy, e.g. v0.2.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.environment == 'production' && vars.PRODUCTION_URL || vars.STAGING_URL }}
+    permissions:
+      contents: read
+      packages: read
+      deployments: write
+    env:
+      TARGET_ENV: ${{ inputs.environment }}
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      PROD_APPROVERS: ${{ vars.PROD_APPROVERS }}
+    steps:
+      - name: Validate request
+        run: |
+          [[ "${TARGET_ENV}" =~ ^(staging|production)$ ]] || { echo "::error::Unknown environment ${TARGET_ENV}"; exit 1; }
+          [[ "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version must look like v1.2.3"; exit 1; }
+
+      # Compensating control for GitHub Free private repos (no environment reviewers):
+      # only named approvers may deploy to production. On a public repo the production
+      # environment's required reviewers apply as well.
+      - name: "Gate: production approver"
+        if: inputs.environment == 'production'
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          IFS=',' read -ra approvers <<<"${PROD_APPROVERS}"
+          for a in "${approvers[@]}"; do
+            if [[ "${a// /}" == "${ACTOR}" ]]; then
+              echo "${ACTOR} is a production approver."
+              exit 0
+            fi
+          done
+          echo "::error::${ACTOR} is not in PROD_APPROVERS; production deploys need an approver."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve release commit and image
+        id: release
+        run: |
+          sha=$(git rev-list -n 1 "refs/tags/${VERSION}")
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/taskflow" >> "$GITHUB_OUTPUT"
+
+      - name: "Gate: production only after a successful staging deploy"
+        if: inputs.environment == 'production'
+        env:
+          SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          ok=false
+          for id in $(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=staging&sha=${SHA}" --jq '.[].id'); do
+            state=$(gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --jq '.[0].state')
+            if [[ "${state}" == "success" ]]; then ok=true; break; fi
+          done
+          [[ "${ok}" == "true" ]] || { echo "::error::${VERSION} has no successful staging deployment."; exit 1; }
+          echo "${VERSION} passed staging."
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Resolve image digest
+        id: image
+        env:
+          IMAGE: ${{ steps.release.outputs.image }}
+        run: |
+          digest=$(docker buildx imagetools inspect "${IMAGE}:${VERSION#v}" --format '{{json .Manifest}}' | jq -r '.digest')
+          [[ "${digest}" == sha256:* ]] || { echo "::error::No image for ${VERSION}"; exit 1; }
+          echo "ref=${IMAGE}@${digest}" >> "$GITHUB_OUTPUT"
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: "Gate: image signed by this repo's release workflow"
+        env:
+          REF: ${{ steps.image.outputs.ref }}
+        run: |
+          cosign verify "${REF}" \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          echo "Signature verified for ${REF}"
+
+      - name: Record deployment start
+        id: record
+        env:
+          SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          id=$(jq -n --arg ref "${SHA}" --arg env "${TARGET_ENV}" --arg desc "${VERSION}" \
+            '{ref: $ref, environment: $env, description: $desc, auto_merge: false, required_contexts: [], production_environment: ($env == "production")}' |
+            gh api "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '.id')
+          gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" -f state=in_progress > /dev/null
+          echo "id=${id}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to Render (by digest)
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ inputs.environment == 'production' && vars.RENDER_PRODUCTION_SERVICE_ID || vars.RENDER_STAGING_SERVICE_ID }}
+          REF: ${{ steps.image.outputs.ref }}
+        run: deploy/render-deploy.sh "${SERVICE_ID}" "${REF}"
+
+      - name: Smoke test
+        env:
+          URL: ${{ inputs.environment == 'production' && vars.PRODUCTION_URL || vars.STAGING_URL }}
+        run: deploy/smoke-test.sh "${URL}" "${VERSION#v}"
+
+      - name: Record deployment result
+        if: always() && steps.record.outputs.id != ''
+        env:
+          ID: ${{ steps.record.outputs.id }}
+          RESULT: ${{ job.status }}
+          URL: ${{ inputs.environment == 'production' && vars.PRODUCTION_URL || vars.STAGING_URL }}
+        run: |
+          state=failure
+          [[ "${RESULT}" == "success" ]] && state=success
+          gh api "repos/${GITHUB_REPOSITORY}/deployments/${ID}/statuses" \
+            -f state="${state}" -f environment_url="${URL}" -f description="${VERSION}" > /dev/null
+          echo "### ${VERSION} -> ${TARGET_ENV}: ${state}" >> "$GITHUB_STEP_SUMMARY"

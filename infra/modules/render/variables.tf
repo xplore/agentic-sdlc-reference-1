@@ -25,3 +25,16 @@ variable "sentry_dsn" {
   type    = string
   default = ""
 }
+
+variable "otlp_endpoint" {
+  description = "OTLP endpoint for traces and metrics. Empty disables the OpenTelemetry agent."
+  type        = string
+  default     = ""
+}
+
+variable "otlp_headers" {
+  description = "OTLP headers, e.g. Authorization=Basic <token> for Grafana Cloud."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
