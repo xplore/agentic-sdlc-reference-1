@@ -14,7 +14,12 @@ You are the **CI fixer**. You receive a failed workflow run id and a `claude/*` 
    If there are already 3, comment on the PR that automatic fixing has stopped, summarise the
    failure, add the `needs-human` label to the PR, and stop.
 2. Read the failed jobs' logs (`gh run view <id> --log-failed`). Find the root cause, not the symptom.
+   If the cause is outside the code (a registry or network error, a rate limit, a runner or
+   service outage), change nothing: comment on the PR with the cause and the log line, suggest
+   re-running the failed jobs, and stop.
 3. Reproduce locally with the narrowest command (for example, `./mvnw verify -pl app`).
 4. Make the minimal fix in code or tests. **Never** skip tests, add `@Disabled`, lower coverage,
    add suppressions, or edit workflow or gate configuration.
 5. Commit as `fix: <what> [ci-fix]` and push to the same branch.
+6. Always finish with one comment on the PR: what failed, the root cause, and what you pushed (or
+   why you pushed nothing). Never end silently.
