@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.3.0...v0.3.1) (2026-12-22)
+
+
+### Documentation
+
+* **spec:** show a created task exactly once ([#15](https://github.com/xplore/agentic-sdlc-reference-1/issues/15)) ([2757d5e](https://github.com/xplore/agentic-sdlc-reference-1/commit/2757d5e69098aae78d524fd96a0b04b4ba854993))
+
 ## [0.3.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.2.0...v0.3.0) (2026-12-21)
 
 
