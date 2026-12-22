@@ -144,4 +144,50 @@ describe('App', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(input).toHaveValue('2026-06-14');
   });
+
+  const deferred = () => {
+    let resolve!: (r: Response) => void;
+    const promise = new Promise<Response>((r) => (resolve = r));
+    return { promise, resolve };
+  };
+  const response = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+  const submitWhileLoading = async () => {
+    await userEvent.type(screen.getByLabelText('Title'), 'Race');
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+  };
+
+  it('shows a created task once when the list already contains it', async () => {
+    const list = deferred();
+    const create = deferred();
+    fetchMock.mockReturnValueOnce(list.promise).mockReturnValueOnce(create.promise);
+    render(<App />);
+    await submitWhileLoading();
+
+    const created = task({ id: '9', title: 'Race' });
+    list.resolve(response([created]));
+    await screen.findByText('Race');
+    create.resolve(response(created, 201));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getAllByText('Race')).toHaveLength(1);
+  });
+
+  it('shows a created task once when the list resolves after the create', async () => {
+    const list = deferred();
+    const create = deferred();
+    fetchMock.mockReturnValueOnce(list.promise).mockReturnValueOnce(create.promise);
+    render(<App />);
+    await submitWhileLoading();
+
+    const created = task({ id: '9', title: 'Race' });
+    create.resolve(response(created, 201));
+    await new Promise((r) => setTimeout(r, 20));
+    list.resolve(response([created]));
+
+    await screen.findByText('Race');
+    expect(screen.getAllByText('Race')).toHaveLength(1);
+  });
 });

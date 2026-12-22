@@ -9,6 +9,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.WaitForSelectorState;
 import java.nio.file.Paths;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -68,6 +69,9 @@ class TaskFlowE2eIT {
   void userCanCreateProgressAndDeleteATask() {
     String title = "E2E task " + UUID.randomUUID().toString().substring(0, 8);
 
+    // Wait for the initial list so the created task cannot race with it.
+    page.getByText("Loading…")
+        .waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
     page.getByLabel("Title").fill(title);
     page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add task")).click();
     Locator item = page.locator("li").filter(new Locator.FilterOptions().setHasText(title));
