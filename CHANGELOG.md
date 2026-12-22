@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.3.1...v0.3.2) (2026-12-22)
+
+
+### Bug fixes
+
+* **agents:** CI fixer reports infrastructure failures and always comments ([1b280a6](https://github.com/xplore/agentic-sdlc-reference-1/commit/1b280a6dc58be5419b202c7c095e2e42cd5450f1))
+
 ## [0.3.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.3.0...v0.3.1) (2026-12-22)
 
 
