@@ -158,6 +158,9 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
   };
 
+  // The form clears its title only after the create request has resolved and been handled.
+  const createSettled = () => waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue(''));
+
   it('shows a created task once when the list already contains it', async () => {
     const list = deferred();
     const create = deferred();
@@ -170,8 +173,7 @@ describe('App', () => {
     await screen.findByText('Race');
     create.resolve(response(created, 201));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    await new Promise((r) => setTimeout(r, 20));
+    await createSettled();
     expect(screen.getAllByText('Race')).toHaveLength(1);
   });
 
@@ -184,10 +186,11 @@ describe('App', () => {
 
     const created = task({ id: '9', title: 'Race' });
     create.resolve(response(created, 201));
-    await new Promise((r) => setTimeout(r, 20));
+    await createSettled();
     list.resolve(response([created]));
 
-    await screen.findByText('Race');
+    // The created task is already on screen, so wait for the list merge itself before asserting.
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
     expect(screen.getAllByText('Race')).toHaveLength(1);
   });
 });
