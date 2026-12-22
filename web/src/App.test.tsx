@@ -189,7 +189,8 @@ describe('App', () => {
     await createSettled();
     list.resolve(response([created]));
 
-    await screen.findByText('Race');
+    // The created task is already on screen, so wait for the list merge itself before asserting.
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
     expect(screen.getAllByText('Race')).toHaveLength(1);
   });
 });
