@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.3](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.3.2...v0.3.3) (2026-12-23)
+
+
+### Bug fixes
+
+* **deploy:** smoke test waits for the new version after a deploy ([89f60bb](https://github.com/xplore/agentic-sdlc-reference-1/commit/89f60bba0be3a2269ca22214d8624ad152395c58))
+* **infra:** read the Sentry DSN from dsn["public"] ([88964a7](https://github.com/xplore/agentic-sdlc-reference-1/commit/88964a74a2e2c1d3fea244232b6be6d09adf62b4))
+* **ui:** invalid task ids reject instead of throwing; add spec 003 ([#23](https://github.com/xplore/agentic-sdlc-reference-1/issues/23)) ([bbf33e8](https://github.com/xplore/agentic-sdlc-reference-1/commit/bbf33e875b878d48a294ab3906aca4a83af79571))
+* **ui:** refuse non-UUID task ids before building request URLs ([#22](https://github.com/xplore/agentic-sdlc-reference-1/issues/22)) ([e51389c](https://github.com/xplore/agentic-sdlc-reference-1/commit/e51389cda584c6c6d1a802bd8bb94f85b8b1ce98))
+
 ## [0.3.2](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.3.1...v0.3.2) (2026-12-22)
 
 
