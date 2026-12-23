@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.3.3...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **api:** return 409 on optimistic-locking failures ([#26](https://github.com/xplore/agentic-sdlc-reference-1/issues/26)) ([fa50ec3](https://github.com/xplore/agentic-sdlc-reference-1/commit/fa50ec373ad69939b470b9945f740446d338f921))
+
+
+### Documentation
+
+* add lessons learned and a spec to recreate the setup ([79bb020](https://github.com/xplore/agentic-sdlc-reference-1/commit/79bb02082cb32fd81c0211ec858b7f711361fe92))
+* correct which agent pushes get held for approval ([66a1a6d](https://github.com/xplore/agentic-sdlc-reference-1/commit/66a1a6d0de17050aa38f1c0128f3bec54c3c45e7))
+* **spec:** 004 return 409 on optimistic-locking failures ([#24](https://github.com/xplore/agentic-sdlc-reference-1/issues/24)) ([243edb6](https://github.com/xplore/agentic-sdlc-reference-1/commit/243edb69fc579a9ea4ef8be9bd75d03cfdba698d))
+
 ## [0.3.3](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.3.2...v0.3.3) (2026-12-23)
 
 
