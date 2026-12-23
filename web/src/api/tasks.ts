@@ -19,6 +19,18 @@ export interface NewTask {
 
 const BASE = '/api/tasks';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * URL of one task. Ids come from the server, but they end up in a request path, so anything
+ * other than a UUID is refused rather than allowed to change which endpoint is called.
+ */
+export function taskUrl(id: string, action?: 'status' | 'due-date'): string {
+  if (!UUID.test(id)) throw new Error(`Invalid task id: ${id}`);
+  const path = `${BASE}/${encodeURIComponent(id)}`;
+  return action ? `${path}/${action}` : path;
+}
+
 async function handle<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let detail = `${response.status} ${response.statusText}`;
@@ -44,18 +56,18 @@ export const tasksApi = {
     }).then((r) => handle<Task>(r)),
 
   updateStatus: (id: string, status: TaskStatus): Promise<Task> =>
-    fetch(`${BASE}/${id}/status`, {
+    fetch(taskUrl(id, 'status'), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
     }).then((r) => handle<Task>(r)),
 
   updateDueDate: (id: string, dueDate: string | null): Promise<Task> =>
-    fetch(`${BASE}/${id}/due-date`, {
+    fetch(taskUrl(id, 'due-date'), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dueDate }),
     }).then((r) => handle<Task>(r)),
 
-  remove: (id: string): Promise<void> => fetch(`${BASE}/${id}`, { method: 'DELETE' }).then((r) => handle<void>(r)),
+  remove: (id: string): Promise<void> => fetch(taskUrl(id), { method: 'DELETE' }).then((r) => handle<void>(r)),
 };
