@@ -43,6 +43,9 @@ locals {
       SENTRY_ENVIRONMENT = { value = env }
       # JSON logs (Elastic Common Schema) so Render's log stream is machine-readable
       LOGGING_STRUCTURED_FORMAT_CONSOLE = { value = "ecs" }
+      # Render's proxy is the only way in, so the rate limiter keys on the address it appends
+      # (the rightmost X-Forwarded-For entry; spec 006). Without it all clients share one limit.
+      TASKFLOW_TRUST_PROXY = { value = "true" }
     },
     var.sentry_dsn == "" ? {} : { SENTRY_DSN = { value = var.sentry_dsn } },
     # Optional OpenTelemetry export (for example Grafana Cloud's OTLP gateway)

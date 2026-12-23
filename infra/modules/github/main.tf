@@ -3,7 +3,10 @@
 
 # Trivy GIT-0003 only recognises the deprecated `vulnerability_alerts` argument. Alerts are
 # enabled by the github_repository_vulnerability_alerts resource below, which replaces it.
+# GIT-0001 flags every public repository. This one is public on purpose: it is a reference
+# project, and only public repos on GitHub Free get rulesets and environment reviewers.
 #trivy:ignore:GIT-0003
+#trivy:ignore:GIT-0001
 resource "github_repository" "this" {
   name        = var.repository
   description = "Reference platform for an AI-agent-driven SDLC: Claude Code agents, quality gates, IaC, human approval gates."
@@ -133,6 +136,16 @@ resource "github_repository_ruleset" "main" {
   repository  = github_repository.this.name
   target      = "branch"
   enforcement = "active"
+
+  # One human maintainer: GitHub never counts an author's own approval, so without this their
+  # own PRs (release PRs included, which use their token) could never merge. Admins may bypass
+  # the rules only by merging a PR, never by pushing to main. Agents are not admins, so their
+  # PRs still need the code owner's review and every required check.
+  bypass_actors {
+    actor_id    = 5 # built-in repository role: admin
+    actor_type  = "RepositoryRole"
+    bypass_mode = "pull_request"
+  }
 
   conditions {
     ref_name {

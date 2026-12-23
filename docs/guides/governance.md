@@ -47,6 +47,25 @@ repositories. Until this repo is public, these compensating controls apply:
 Setting `repo_is_public = true` in Terraform switches on the real protections (ruleset with
 required checks and reviews, environment reviewers) and turns `guard-main` off.
 
+## GitHub Free on a public repository (current)
+
+The repo is public, so `repo_is_public = true` (the default). Change visibility only through
+this variable: a visibility change in the GitHub UI is undone by the next `terraform apply`.
+
+- **Ruleset on `main`:** PR only, no force-push or deletion, linear history, one code-owner
+  approval (last push approved, stale reviews dismissed, threads resolved), and the required
+  checks in `infra/modules/github/variables.tf`.
+- **Admin bypass, PR-only:** GitHub never counts a PR author's own approval. With one human
+  maintainer, that would block every PR they open, including release-please PRs made with
+  their token. So repository admins may bypass the rules **only by merging a PR**, never by
+  pushing to `main`. Agents run as the Claude GitHub App or `GITHUB_TOKEN`, neither of which is
+  an admin, so agent PRs still need the code owner's approval and every check. Policy:
+  admins don't merge red PRs. Remove the bypass (`bypass_actors` in the ruleset) once a second
+  maintainer can review.
+- **Environment reviewers:** `production` and `infrastructure` wait for someone in
+  `PROD_APPROVERS`, in addition to the workflows' own checks.
+- `guard-main.yml` is off (`GUARD_MAIN_ENABLED=false`): the ruleset enforces what it detected.
+
 ## Secrets
 
 - Secrets live only in GitHub Actions secrets and are injected only into the jobs that need
