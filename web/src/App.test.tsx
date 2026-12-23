@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -197,5 +197,79 @@ describe('App', () => {
     // The created task is already on screen, so wait for the list merge itself before asserting.
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
     expect(screen.getAllByText('Race')).toHaveLength(1);
+  });
+
+  describe('search', () => {
+    const type = (text: string) => userEvent.type(screen.getByLabelText('Search tasks'), text);
+    const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    const setup = async (initial: Task[] = [task()]) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      fetchMock.mockReturnValueOnce(json(initial));
+      render(<App />);
+      await screen.findByLabelText('Search tasks');
+      await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+    };
+
+    afterEach(() => vi.useRealTimers());
+
+    it('debounces search into one request', async () => {
+      await setup();
+      fetchMock.mockReturnValueOnce(json([]));
+      await type('rep');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await advance(300);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep');
+    });
+
+    it('does not refetch when trimmed value is unchanged', async () => {
+      await setup();
+      fetchMock.mockReturnValueOnce(json([]));
+      await type('rep');
+      await advance(300);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      await type('  ');
+      await advance(500);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('clearing search reloads all', async () => {
+      await setup();
+      fetchMock.mockReturnValueOnce(json([])).mockReturnValueOnce(json([task()]));
+      await type('zzz');
+      await advance(300);
+      await screen.findByText('No tasks match your search.');
+      await userEvent.clear(screen.getByLabelText('Search tasks'));
+      await advance(300);
+      expect(await screen.findByText('Write spec')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks');
+    });
+
+    it('shows no-match message', async () => {
+      await setup();
+      fetchMock.mockReturnValueOnce(json([]));
+      await type('zzz');
+      await advance(300);
+      expect(await screen.findByText('No tasks match your search.')).toBeInTheDocument();
+      expect(screen.queryByText(/no tasks yet/i)).not.toBeInTheDocument();
+    });
+
+    it('refetches after create while searching', async () => {
+      await setup();
+      fetchMock.mockReturnValueOnce(json([task({ title: 'Report' })]));
+      await type('rep');
+      await advance(300);
+      await screen.findByText('Report');
+
+      fetchMock
+        .mockReturnValueOnce(json(task({ id: ID_2, title: 'Other' }), 201))
+        .mockReturnValueOnce(json([task({ title: 'Report' })]));
+      await userEvent.type(screen.getByLabelText('Title'), 'Other');
+      await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep'));
+      expect(screen.queryByText('Other')).not.toBeInTheDocument();
+    });
   });
 });

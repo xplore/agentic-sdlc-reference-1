@@ -32,3 +32,20 @@ describe('tasksApi with an invalid id', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('tasksApi.list', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('builds the URL, encoding q only when non-empty', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response('[]')));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await tasksApi.list();
+    await tasksApi.list('');
+    await tasksApi.list('a b&c%');
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/tasks');
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/tasks');
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/tasks?q=a+b%26c%25');
+  });
+});

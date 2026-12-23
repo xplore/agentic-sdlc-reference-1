@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { tasksApi, type NewTask, type Task, type TaskStatus } from './api/tasks';
 import { TaskForm } from './components/TaskForm';
 import { TaskList } from './components/TaskList';
+import { TaskSearch } from './components/TaskSearch';
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 const addIfAbsent = (list: Task[], task: Task) => (list.some((t) => t.id === task.id) ? list : [task, ...list]);
 
@@ -15,6 +18,11 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  // The trimmed text the list on screen was last loaded with ('' = unfiltered).
+  const [searched, setSearched] = useState('');
+  const searchedRef = useRef('');
+  const mounted = useRef(false);
 
   const run = useCallback(async (action: () => Promise<void>) => {
     setError(null);
@@ -37,10 +45,41 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    // The initial load is handled above; only later changes are debounced searches.
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    const text = query.trim();
+    if (text === searchedRef.current) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      tasksApi
+        .list(text)
+        .then((loaded) => {
+          if (cancelled) return;
+          searchedRef.current = text;
+          setTasks(loaded);
+          setSearched(text);
+        })
+        .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
   const create = (task: NewTask) =>
     run(async () => {
       const created = await tasksApi.create(task);
-      setTasks((prev) => addIfAbsent(prev, created));
+      if (searchedRef.current) {
+        // Only the server knows whether the new task matches the active search.
+        setTasks(await tasksApi.list(searchedRef.current));
+      } else {
+        setTasks((prev) => addIfAbsent(prev, created));
+      }
     });
 
   const changeStatus = (id: string, status: TaskStatus) =>
@@ -70,10 +109,17 @@ export default function App() {
           {error}
         </p>
       )}
+      <TaskSearch value={query} onChange={setQuery} />
       {loading ? (
         <p>Loading…</p>
       ) : (
-        <TaskList tasks={tasks} onStatusChange={changeStatus} onDueDateChange={changeDueDate} onDelete={remove} />
+        <TaskList
+          tasks={tasks}
+          searching={searched !== ''}
+          onStatusChange={changeStatus}
+          onDueDateChange={changeDueDate}
+          onDelete={remove}
+        />
       )}
     </main>
   );

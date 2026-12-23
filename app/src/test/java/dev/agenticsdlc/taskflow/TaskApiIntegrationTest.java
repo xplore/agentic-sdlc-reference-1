@@ -114,4 +114,76 @@ class TaskApiIntegrationTest {
             .getContentAsString();
     assertThat(html).contains("<div id=\"root\">");
   }
+
+  private String createTask(String title, String description) throws Exception {
+    String desc = description == null ? "null" : "\"" + description.replace("\\", "\\\\") + "\"";
+    String body =
+        mvc.perform(
+                post("/api/tasks")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"title\":\""
+                            + title.replace("\\", "\\\\")
+                            + "\",\"description\":"
+                            + desc
+                            + "}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return JsonPath.read(body, "$.id");
+  }
+
+  @Test
+  void searchMatchesTitleOrDescriptionCaseInsensitively() throws Exception {
+    String older = createTask("Zqx Report", null);
+    String newer = createTask("Plain", "the ZQX details");
+    createTask("Book flights", null);
+
+    mvc.perform(get("/api/tasks").param("q", "zQx"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$[0].id").value(newer))
+        .andExpect(jsonPath("$[1].id").value(older));
+  }
+
+  @Test
+  void searchCombinesWithStatusFilter() throws Exception {
+    String open = createTask("Combo open", null);
+    String done = createTask("Combo done", null);
+    mvc.perform(
+            put("/api/tasks/" + done + "/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DONE\"}"))
+        .andExpect(status().isOk());
+
+    mvc.perform(get("/api/tasks").param("q", "combo").param("status", "DONE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(done));
+    assertThat(open).isNotEqualTo(done);
+  }
+
+  @Test
+  void searchTreatsWildcardsLiterally() throws Exception {
+    String pct = createTask("Wild 50% off", null);
+    String under = createTask("Wild a_b", null);
+    String slash = createTask("Wild a\\b", null);
+    createTask("Wild 500 axb", null);
+
+    mvc.perform(get("/api/tasks").param("q", "50%"))
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(pct));
+    mvc.perform(get("/api/tasks").param("q", "a_b"))
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(under));
+    mvc.perform(get("/api/tasks").param("q", "a\\b"))
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(slash));
+  }
+
+  @Test
+  void overlongSearchIsRejected() throws Exception {
+    mvc.perform(get("/api/tasks").param("q", "x".repeat(101))).andExpect(status().isBadRequest());
+  }
 }

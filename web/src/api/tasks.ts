@@ -46,7 +46,12 @@ async function handle<T>(response: Response): Promise<T> {
 }
 
 export const tasksApi = {
-  list: (): Promise<Task[]> => fetch(BASE).then((r) => handle<Task[]>(r)),
+  list: (q?: string): Promise<Task[]> => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    const query = params.toString();
+    return fetch(query ? `${BASE}?${query}` : BASE).then((r) => handle<Task[]>(r));
+  },
 
   create: (task: NewTask): Promise<Task> =>
     fetch(BASE, {

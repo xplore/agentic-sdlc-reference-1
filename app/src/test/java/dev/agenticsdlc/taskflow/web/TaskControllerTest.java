@@ -41,12 +41,31 @@ class TaskControllerTest {
 
   @Test
   void listsTasks() throws Exception {
-    when(service.list(Optional.empty())).thenReturn(List.of(task));
+    when(service.list(Optional.empty(), Optional.empty())).thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].title").value("Write spec"))
         .andExpect(jsonPath("$[0].status").value("TODO"));
+  }
+
+  @Test
+  void listPassesQueryAndStatusToService() throws Exception {
+    when(service.list(Optional.of(TaskStatus.DONE), Optional.of("rep"))).thenReturn(List.of(task));
+
+    mvc.perform(get("/api/tasks").param("q", "rep").param("status", "DONE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].title").value("Write spec"));
+  }
+
+  @Test
+  void overlongSearchReturns400() throws Exception {
+    when(service.list(Optional.empty(), Optional.of("x".repeat(101))))
+        .thenThrow(new IllegalArgumentException("too long"));
+
+    mvc.perform(get("/api/tasks").param("q", "x".repeat(101)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400));
   }
 
   @Test

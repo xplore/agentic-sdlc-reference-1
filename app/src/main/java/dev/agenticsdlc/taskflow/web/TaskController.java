@@ -35,8 +35,9 @@ class TaskController {
   }
 
   @GetMapping
-  List<TaskResponse> list(@RequestParam Optional<TaskStatus> status) {
-    return service.list(status).stream().map(this::toResponse).toList();
+  List<TaskResponse> list(
+      @RequestParam Optional<TaskStatus> status, @RequestParam Optional<String> q) {
+    return service.list(status, q).stream().map(this::toResponse).toList();
   }
 
   @GetMapping("/{id}")
