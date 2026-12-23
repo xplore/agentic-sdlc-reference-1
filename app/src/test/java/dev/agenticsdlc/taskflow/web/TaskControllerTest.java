@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -213,5 +214,45 @@ class TaskControllerTest {
                 .content("{\"dueDate\":\"2026-07-01\"}"))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.status").value(404));
+  }
+
+  private ObjectOptimisticLockingFailureException lockFailure() {
+    return new ObjectOptimisticLockingFailureException(Task.class.getName(), task.getId());
+  }
+
+  @Test
+  void changeStatusReturns409ProblemDetailOnOptimisticLockFailure() throws Exception {
+    when(service.changeStatus(any(), any())).thenThrow(lockFailure());
+
+    mvc.perform(
+            put("/api/tasks/" + task.getId() + "/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DONE\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(header().string("Content-Type", "application/problem+json"))
+        .andExpect(jsonPath("$.status").value(409))
+        .andExpect(jsonPath("$.title").value("Conflict"))
+        .andExpect(
+            jsonPath("$.detail")
+                .value("The task was modified by someone else. Reload it and try again."))
+        .andExpect(
+            jsonPath("$.detail")
+                .value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Task"))));
+  }
+
+  @Test
+  void otherWritesReturn409OnOptimisticLockFailure() throws Exception {
+    when(service.changeDueDate(any(), any())).thenThrow(lockFailure());
+    doThrow(lockFailure()).when(service).delete(task.getId());
+
+    mvc.perform(
+            put("/api/tasks/" + task.getId() + "/due-date")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dueDate\":\"2026-07-01\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.status").value(409));
+    mvc.perform(delete("/api/tasks/" + task.getId()))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.status").value(409));
   }
 }
