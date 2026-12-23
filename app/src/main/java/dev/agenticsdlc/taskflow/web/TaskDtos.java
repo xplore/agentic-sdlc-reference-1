@@ -2,6 +2,7 @@ package dev.agenticsdlc.taskflow.web;
 
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
+import dev.agenticsdlc.taskflow.domain.TaskStatusHistory;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -43,6 +44,14 @@ final class TaskDtos {
           overdue,
           task.getCreatedAt(),
           task.getUpdatedAt());
+    }
+  }
+
+  record StatusHistoryResponse(TaskStatus fromStatus, TaskStatus toStatus, Instant changedAt) {
+
+    static StatusHistoryResponse from(TaskStatusHistory entry) {
+      return new StatusHistoryResponse(
+          entry.getFromStatus(), entry.getToStatus(), entry.getChangedAt());
     }
   }
 }

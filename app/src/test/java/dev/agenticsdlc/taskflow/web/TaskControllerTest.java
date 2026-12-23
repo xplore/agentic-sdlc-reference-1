@@ -16,6 +16,7 @@ import dev.agenticsdlc.taskflow.application.TaskService;
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
+import dev.agenticsdlc.taskflow.domain.TaskStatusHistory;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -273,5 +274,34 @@ class TaskControllerTest {
     mvc.perform(delete("/api/tasks/" + task.getId()))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.status").value(409));
+  }
+
+  @Test
+  void historyReturnsEntriesOldestFirst() throws Exception {
+    UUID id = UUID.randomUUID();
+    Instant t = Instant.parse("2026-01-01T10:00:00Z");
+    when(service.history(id))
+        .thenReturn(
+            List.of(
+                TaskStatusHistory.created(id, TaskStatus.TODO, t),
+                TaskStatusHistory.changed(id, TaskStatus.TODO, TaskStatus.DONE, t.plusSeconds(5))));
+
+    mvc.perform(get("/api/tasks/" + id + "/history"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].fromStatus").doesNotExist())
+        .andExpect(jsonPath("$[0].toStatus").value("TODO"))
+        .andExpect(jsonPath("$[1].fromStatus").value("TODO"))
+        .andExpect(jsonPath("$[1].toStatus").value("DONE"))
+        .andExpect(jsonPath("$[1].changedAt").value("2026-01-01T10:00:05Z"));
+  }
+
+  @Test
+  void historyUnknownTaskReturns404() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(service.history(id)).thenThrow(new TaskNotFoundException(id));
+
+    mvc.perform(get("/api/tasks/" + id + "/history"))
+        .andExpect(status().isNotFound())
+        .andExpect(header().string("Content-Type", "application/problem+json"));
   }
 }

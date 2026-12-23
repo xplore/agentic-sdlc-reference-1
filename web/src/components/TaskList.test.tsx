@@ -1,0 +1,61 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TaskList } from './TaskList';
+import type { Task } from '../api/tasks';
+
+const task: Task = {
+  id: '3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b',
+  title: 'Write spec',
+  description: null,
+  status: 'IN_PROGRESS',
+  dueDate: null,
+  overdue: false,
+  createdAt: '2026-01-01T10:00:00Z',
+  updatedAt: '2026-01-01T10:00:00Z',
+};
+
+function renderList() {
+  render(<TaskList tasks={[task]} onStatusChange={vi.fn()} onDueDateChange={vi.fn()} onDelete={vi.fn()} />);
+}
+
+describe('TaskList history', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('showsAndHidesHistory', async () => {
+    const entries = [
+      { fromStatus: null, toStatus: 'TODO', changedAt: '2026-01-01T10:00:00Z' },
+      { fromStatus: 'TODO', toStatus: 'IN_PROGRESS', changedAt: '2026-01-02T10:00:00Z' },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(entries), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderList();
+
+    await userEvent.click(screen.getByRole('button', { name: /History for/ }));
+
+    expect(await screen.findByText(/Created as To do/)).toBeInTheDocument();
+    expect(screen.getByText(/To do → In progress/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(`/api/tasks/${task.id}/history`);
+
+    await userEvent.click(screen.getByRole('button', { name: /History for/ }));
+    expect(screen.queryByText(/Created as To do/)).not.toBeInTheDocument();
+  });
+
+  it('showsMessageForEmptyHistory', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('[]', { status: 200 })));
+    renderList();
+
+    await userEvent.click(screen.getByRole('button', { name: /History for/ }));
+
+    expect(await screen.findByText('No history yet.')).toBeInTheDocument();
+  });
+
+  it('showsMessageWhenHistoryFails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 500 })));
+    renderList();
+
+    await userEvent.click(screen.getByRole('button', { name: /History for/ }));
+
+    expect(await screen.findByText('Could not load history.')).toBeInTheDocument();
+  });
+});

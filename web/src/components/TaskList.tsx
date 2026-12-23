@@ -1,4 +1,6 @@
-import type { Task, TaskStatus } from '../api/tasks';
+import { useState } from 'react';
+import { tasksApi } from '../api/tasks';
+import type { StatusHistoryEntry, Task, TaskStatus } from '../api/tasks';
 
 const NEXT: Record<TaskStatus, TaskStatus> = {
   TODO: 'IN_PROGRESS',
@@ -20,7 +22,36 @@ interface Props {
   onDelete: (id: string) => void;
 }
 
+type HistoryState = { entries: StatusHistoryEntry[] } | { error: string };
+
+function describe(entry: StatusHistoryEntry): string {
+  return entry.fromStatus
+    ? `${LABEL[entry.fromStatus]} → ${LABEL[entry.toStatus]}`
+    : `Created as ${LABEL[entry.toStatus]}`;
+}
+
 export function TaskList({ tasks, searching = false, onStatusChange, onDueDateChange, onDelete }: Props) {
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [histories, setHistories] = useState<Record<string, HistoryState>>({});
+
+  async function toggleHistory(id: string) {
+    const wasOpen = open.has(id);
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (wasOpen) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    // Loaded on every expand so a status change made since is not hidden by a stale list.
+    if (wasOpen) return;
+    try {
+      const entries = await tasksApi.history(id);
+      setHistories((prev) => ({ ...prev, [id]: { entries } }));
+    } catch {
+      setHistories((prev) => ({ ...prev, [id]: { error: 'Could not load history.' } }));
+    }
+  }
+
   if (tasks.length === 0 && searching) {
     return <p className="empty">No tasks match your search.</p>;
   }
@@ -72,6 +103,14 @@ export function TaskList({ tasks, searching = false, onStatusChange, onDueDateCh
             </button>
             <button
               type="button"
+              aria-expanded={open.has(task.id)}
+              aria-label={`History for "${task.title}"`}
+              onClick={() => void toggleHistory(task.id)}
+            >
+              History
+            </button>
+            <button
+              type="button"
               className="danger"
               aria-label={`Delete "${task.title}"`}
               onClick={() => onDelete(task.id)}
@@ -79,6 +118,25 @@ export function TaskList({ tasks, searching = false, onStatusChange, onDueDateCh
               Delete
             </button>
           </div>
+          {open.has(task.id) && (
+            <div className="history">
+              {!histories[task.id] ? (
+                <p>Loading history…</p>
+              ) : 'error' in histories[task.id] ? (
+                <p>{(histories[task.id] as { error: string }).error}</p>
+              ) : (histories[task.id] as { entries: StatusHistoryEntry[] }).entries.length === 0 ? (
+                <p>No history yet.</p>
+              ) : (
+                <ul>
+                  {(histories[task.id] as { entries: StatusHistoryEntry[] }).entries.map((e, i) => (
+                    <li key={i}>
+                      {describe(e)} <time dateTime={e.changedAt}>{new Date(e.changedAt).toLocaleString()}</time>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </li>
       ))}
     </ul>

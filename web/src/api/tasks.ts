@@ -11,6 +11,12 @@ export interface Task {
   updatedAt: string;
 }
 
+export interface StatusHistoryEntry {
+  fromStatus: TaskStatus | null;
+  toStatus: TaskStatus;
+  changedAt: string;
+}
+
 export interface NewTask {
   title: string;
   description?: string;
@@ -25,7 +31,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * URL of one task. Ids come from the server, but they end up in a request path, so anything
  * other than a UUID is refused rather than allowed to change which endpoint is called.
  */
-export function taskUrl(id: string, action?: 'status' | 'due-date'): string {
+export function taskUrl(id: string, action?: 'status' | 'due-date' | 'history'): string {
   if (!UUID.test(id)) throw new Error(`Invalid task id: ${id}`);
   const path = `${BASE}/${encodeURIComponent(id)}`;
   return action ? `${path}/${action}` : path;
@@ -85,6 +91,9 @@ export const tasksApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dueDate }),
     }).then((r) => handle<Task>(r)),
+
+  history: async (id: string): Promise<StatusHistoryEntry[]> =>
+    fetch(taskUrl(id, 'history')).then((r) => handle<StatusHistoryEntry[]>(r)),
 
   remove: async (id: string): Promise<void> => fetch(taskUrl(id), { method: 'DELETE' }).then((r) => handle<void>(r)),
 };
