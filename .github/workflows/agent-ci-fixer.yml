@@ -68,6 +68,10 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           allowed_bots: "claude[bot]"
+          # The job only runs for claude/* branches in this repo (see if: above), which only the
+          # Claude App or maintainers can push to. Without this the action denies ./mvnw and npm on
+          # agent PRs (it can't confirm claude[bot]'s write access), so the fixer couldn't build.
+          restrict_untrusted_prs: "false"
           additional_permissions: |
             actions: read
           prompt: |
