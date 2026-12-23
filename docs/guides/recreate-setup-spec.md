@@ -205,6 +205,7 @@ Each rule prevents a problem met in the reference build. The section numbers poi
 | R-APP-5 | The UI lists, creates, changes status, sets due dates and deletes tasks, and shows load and error states. Task ids are validated as UUIDs before building request URLs | Vitest and Testing Library; one Playwright journey |
 | R-APP-6 | Actuator: `health/readiness`, `health/liveness` and `info` with `build.version`. JSON logs. A `Clock` is injected | The smoke test reads `build.version` |
 | R-APP-7 | Layers: web → application → domain ← persistence. Entities never leave web. Constructor injection only. No `System.out` | An ArchUnit test |
+| R-APP-8 | `POST /api/tasks` is limited per client to 30 a minute (`TASKFLOW_CREATE_LIMIT_PER_MINUTE`, minimum 1). Over the limit gives a 429 `ProblemDetail` with a `Retry-After` header; other endpoints are not limited. The client is the remote address. The rightmost `X-Forwarded-For` entry is used only when `TASKFLOW_TRUST_PROXY=true`, which Render needs (set through `infra/`). At most `TASKFLOW_RATE_LIMIT_MAX_CLIENTS` (default 10000) clients are tracked | Filter and limiter unit tests; a Testcontainers integration test |
 
 ## 6. Requirements: the delivery system
 
