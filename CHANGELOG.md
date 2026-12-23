@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.7.0...v0.7.1) (2026-12-23)
+
+
+### Bug fixes
+
+* **api:** count search length in code points ([#46](https://github.com/xplore/agentic-sdlc-reference-1/issues/46)) ([72cd801](https://github.com/xplore/agentic-sdlc-reference-1/commit/72cd801a72ce999435fed01a8459dcffc2c63f93))
+
+
+### Documentation
+
+* describe task status history API and UI ([#41](https://github.com/xplore/agentic-sdlc-reference-1/issues/41)) ([bae5358](https://github.com/xplore/agentic-sdlc-reference-1/commit/bae5358be9b2d2a2fadcf8792a9695e7af36de4b))
+* **linkedin:** describe the AI review accurately ([#44](https://github.com/xplore/agentic-sdlc-reference-1/issues/44)) ([f59eb86](https://github.com/xplore/agentic-sdlc-reference-1/commit/f59eb865a09836f55b347fe6a0b6769ab822cea9))
+* **linkedin:** showcase kit with a 10-slide carousel ([#42](https://github.com/xplore/agentic-sdlc-reference-1/issues/42)) ([3e3cdaf](https://github.com/xplore/agentic-sdlc-reference-1/commit/3e3cdaf37c4b6e19c969ca043e4b8463c0f33428))
+* **spec:** 008 count search length in code points ([#45](https://github.com/xplore/agentic-sdlc-reference-1/issues/45)) ([d1cc5df](https://github.com/xplore/agentic-sdlc-reference-1/commit/d1cc5dfdf41943d8f5533f5ad76430814ae511dc))
+
 ## [0.7.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.6.0...v0.7.0) (2026-12-23)
 
 
