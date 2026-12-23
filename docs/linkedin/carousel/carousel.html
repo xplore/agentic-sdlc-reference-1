@@ -184,7 +184,7 @@
   <div class="kicker">Why the human gates matter</div>
   <h2>What the human gates caught</h2>
   <div class="catch"><div class="t">A rate limit anyone could bypass</div><div class="w">The spec trusted the first <i>X-Forwarded-For</i> address, which the client controls. Every request could claim a new identity.</div><span class="v">Caught at Gate 1 · fixed in the spec</span></div>
-  <div class="catch"><div class="t">A second bypass, through the URL</div><div class="w">The limiter matched the raw path, so <i>/api/tasks;x=1</i> skipped it. The AI reviewer approved the PR.</div><span class="v">Caught at Gate 2 · test first, then fix</span></div>
+  <div class="catch"><div class="t">A second bypass, through the URL</div><div class="w">The limiter matched the raw path, so <i>/api/tasks;x=1</i> skipped it. The AI reviewer had called the PR “looks good”.</div><span class="v">Caught at Gate 2 · test first, then fix</span></div>
   <div class="catch"><div class="t">Tests that would never run</div><div class="w">Integration tests were named <i>*IT</i>, a name this build never runs. They would have “passed” forever.</div><span class="v">Caught at Gate 1 · renamed before any code</span></div>
   <div class="foot"><span>agentic-sdlc-reference-1</span><span>7 / 10</span></div>
 </section>
@@ -211,7 +211,7 @@
   <ul class="lessons">
     <li data-n="1"><b>Agent identity matters.</b><span>Pushes made with the workflow token were held for approval and never triggered the CI-fixer. Give agents their own app identity.</span></li>
     <li data-n="2"><b>Safe defaults can silently block agents.</b><span>A security default stopped agents from running the build on their own PRs, so they pushed untested fixes.</span></li>
-    <li data-n="3"><b>AI review is a second opinion, not a gate.</b><span>It approved a security bypass. Deterministic checks plus a human decision are what block.</span></li>
+    <li data-n="3"><b>AI review is a second opinion, not a gate.</b><span>It called a PR with a security bypass “looks good”. Deterministic checks plus a human decision are what block.</span></li>
     <li data-n="4"><b>Read every line of the infrastructure plan.</b><span>An unrelated change would have made a public repository private again.</span></li>
     <li data-n="5"><b>Write the lessons down as rules.</b><span>Every surprise became a rule in a spec another agent can use to rebuild the whole setup.</span></li>
   </ul>

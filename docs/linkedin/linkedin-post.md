@@ -48,7 +48,7 @@ What it demonstrates:
 • Context as code: CLAUDE.md, architecture decision records, specs and agent definitions are reviewed like code
 • Documentation: 6 colour-coded architecture diagrams, guides, runbooks and a lessons-learned report
 
-Results so far: 9 signed releases and 28 merged pull requests, half of them written by agents. The human gates caught two rate-limit bypasses (one already approved by the AI reviewer) and tests that would never have run.
+Results so far: 9 signed releases and 28 merged pull requests, half of them written by agents. The human gates caught two rate-limit bypasses (one in a PR the AI reviewer had called "looks good") and tests that would never have run.
 
 Stack: Java 21, Spring Boot, React, TypeScript, PostgreSQL, Maven, GitHub Actions, Claude Code, Terraform, Docker, Render. Runs on free tiers plus one Claude subscription.
 ```
@@ -92,7 +92,7 @@ People approve the spec, the merge and the production release. Autonomy is grant
 Every change starts as a written spec with acceptance criteria and a test plan. A clear spec is the best prompt for an agent, and the standard a reviewer checks against.
 
 3. Deterministic gates decide, AI review advises.
-Tests, coverage, architecture rules and security scans fail the build. In this project the AI reviewer approved a pull request that contained a rate-limit bypass. A human caught it.
+Tests, coverage, architecture rules and security scans fail the build. In this project the AI reviewer called a pull request "looks good" although it contained a rate-limit bypass. A human caught it (PR #35).
 
 4. Least privilege for every agent.
 10 agents, each with one job, its own tools and its own permissions. None can push to main, merge, deploy or read secrets, and one switch turns them all off.
@@ -100,7 +100,7 @@ Tests, coverage, architecture rules and security scans fail the build. In this p
 5. Context and infrastructure as code.
 Project rules, decision records, specs, agent definitions and Terraform live in the repository and are reviewed like code.
 
-So far: 9 signed releases, 28 merged pull requests (half written by agents), on free tiers plus one Claude subscription.
+As of December 2026: 9 signed releases, 28 merged pull requests (half written by agents), on free tiers plus one Claude subscription.
 
 The repository has everything: agents and guardrails, workflows, Terraform, 6 architecture diagrams, guides, a lessons-learned report, and a spec your own agent can use to rebuild the whole setup.
 
