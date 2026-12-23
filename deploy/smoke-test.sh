@@ -40,6 +40,12 @@ if [[ -n "${expected_version}" ]]; then
   echo "  version ${actual} OK"
 fi
 
+# Spec 009 (#20): the full health endpoint must answer, and say UP, within 10 s. Render and the
+# readiness check above don't cover it, which is how a hanging /actuator/health went unnoticed.
+full_health=$(curl -sS --max-time 10 "${base_url}/actuator/health" 2>/dev/null || true)
+jq -e '.status == "UP"' >/dev/null 2>&1 <<<"${full_health}" || fail "/actuator/health not UP within 10 s: ${full_health:-no answer}"
+echo "  full health UP"
+
 curl -fsS --max-time 10 "${base_url}/api/tasks" | jq -e 'type == "array"' >/dev/null ||
   fail "GET /api/tasks did not return a JSON array"
 echo "  GET /api/tasks OK"
