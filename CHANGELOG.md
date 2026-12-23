@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+
+### Features
+
+* **api:** search tasks by text ([#29](https://github.com/xplore/agentic-sdlc-reference-1/issues/29)) ([635cbcc](https://github.com/xplore/agentic-sdlc-reference-1/commit/635cbcca06be58852a0a67b73099b204218fd3d2))
+
+
+### Documentation
+
+* **spec:** 005 search tasks by text ([#27](https://github.com/xplore/agentic-sdlc-reference-1/issues/27)) ([c170093](https://github.com/xplore/agentic-sdlc-reference-1/commit/c170093b0cbb214b19867a33768d77373b21d1ff))
+
 ## [0.4.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.3.3...v0.4.0) (2026-12-23)
 
 
