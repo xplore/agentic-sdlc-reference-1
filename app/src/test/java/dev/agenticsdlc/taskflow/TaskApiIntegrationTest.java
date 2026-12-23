@@ -170,9 +170,9 @@ class TaskApiIntegrationTest {
 
     String unfiltered =
         mvc.perform(get("/api/tasks")).andReturn().getResponse().getContentAsString();
-    // "%20" in the query string decodes to a single space
+    // param() encodes the single space itself; a "?q=%20" template would be encoded twice
     String blank =
-        mvc.perform(get("/api/tasks?q=%20"))
+        mvc.perform(get("/api/tasks").param("q", " "))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
