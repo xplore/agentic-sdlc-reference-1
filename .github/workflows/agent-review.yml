@@ -33,6 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The Claude App token must be git's only credential: a persisted GITHUB_TOKEN
+          # makes pushes come from github-actions[bot], whose CI runs are held and never
+          # start workflow_run chains (the CI fixer).
+          persist-credentials: false
           fetch-depth: 0
       - id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
