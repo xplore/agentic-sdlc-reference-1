@@ -38,8 +38,8 @@ When a task's status changes, nobody can tell when it moved or from what, so it 
 | AC1, AC4 | unit | `TaskServiceTest#changeStatus_recordsHistoryEntry`, `#changeStatus_toSameStatus_recordsNothing` |
 | AC2 | unit | `TaskServiceTest#create_recordsCreationEntry` |
 | AC3, AC5 | WebMvc | `TaskControllerTest#history_returnsEntriesOldestFirst`, `#history_unknownTask_returns404` |
-| AC3, AC6, AC9 | Testcontainers | `TaskStatusHistoryRepositoryIT#ordersOldestFirst`, `#deletingTaskDeletesHistory`, `#failedChange_leavesNoEntry` |
-| AC7 | Testcontainers | `StatusHistoryMigrationIT#backfillsExistingTasks` (migrate to V2, insert task, migrate to V3) |
+| AC3, AC6, AC9 | Testcontainers | `TaskStatusHistoryIntegrationTest#ordersOldestFirst`, `#deletingTaskDeletesHistory`, `#failedChange_leavesNoEntry` |
+| AC7 | Testcontainers | `StatusHistoryMigrationIntegrationTest#backfillsExistingTasks` (Flyway with `target("2")`, insert a task with plain SQL (not JPA, since the entity mapping already expects V3), then migrate to the latest version) |
 | AC8 | Vitest | `TaskList.test.tsx#showsAndHidesHistory`, `#showsMessageWhenHistoryFails`; `api/tasks.test.ts#historyUrl` |
 | all | ArchUnit | existing `ArchitectureTest` must stay green |
 
@@ -49,8 +49,13 @@ When a task's status changes, nobody can tell when it moved or from what, so it 
 - Pagination of history, history on the list endpoint, editing or purging entries.
 - Extending the Playwright journey (can follow up).
 
+## Decisions
+
+- **Backfill** (Gate 1, accepted): one creation entry per existing task, as designed (AC7).
+- **Retention** (Gate 1, accepted): none for now.
+- **Test naming** (Gate 1): integration tests are named `*IntegrationTest` because the build has no failsafe plugin and Surefire would never run `*IT` classes.
+
 ## Risks and open questions
 
-- **Backfill** (raised in triage): chosen to create one entry per existing task so AC2 holds universally. Reviewer to confirm.
-- Unbounded growth: one row per change, no retention policy; acceptable for the free database, revisit with #5-style limits if abused.
+- Unbounded growth: one row per change. Decision (Gate 1): no retention policy for now; revisit with #5-style limits if abused.
 - `changedAt` ties: identity `id` is the tiebreaker (AC3) since a fixed test `Clock` gives equal timestamps.
