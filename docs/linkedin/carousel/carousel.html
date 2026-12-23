@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agentic SDLC reference: LinkedIn carousel</title>
+<!-- Source for docs/linkedin/agentic-sdlc-carousel.pdf. Rebuild with tools/docs/build-carousel.sh -->
+<style>
+  @page { size: 1080px 1350px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Inter", "DejaVu Sans", sans-serif; color: #0f172a; }
+  .slide { width: 1080px; height: 1350px; padding: 96px 88px 80px; position: relative;
+           page-break-after: always; overflow: hidden; background: #f8fafc;
+           display: flex; flex-direction: column; }
+  .slide:last-child { page-break-after: auto; }
+  .kicker { font-size: 26px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #6d28d9; }
+  h1 { font-family: "Inter Display", "Inter", sans-serif; font-size: 92px; line-height: 1.04; font-weight: 800; letter-spacing: -.02em; margin-top: 28px; }
+  h2 { font-family: "Inter Display", "Inter", sans-serif; font-size: 66px; line-height: 1.08; font-weight: 800; letter-spacing: -.015em; margin-top: 22px; }
+  p.lead { font-size: 36px; line-height: 1.38; color: #334155; margin-top: 36px; }
+  .foot { position: absolute; left: 88px; right: 88px; bottom: 52px; display: flex; justify-content: space-between;
+          font-size: 22px; color: #64748b; border-top: 2px solid #e2e8f0; padding-top: 20px; }
+  .hl { background: linear-gradient(transparent 62%, #fde68a 62%); }
+  .human { color: #b45309; } .agent { color: #6d28d9; } .gate { color: #047857; } .run { color: #1d4ed8; }
+
+  /* cover */
+  .cover { background: #0f172a; color: #f8fafc; }
+  .cover .kicker { color: #c4b5fd; }
+  .cover p.lead { color: #cbd5e1; }
+  .cover .foot { color: #94a3b8; border-color: #334155; }
+  .chips { display: flex; flex-wrap: wrap; gap: 14px; margin-top: auto; margin-bottom: 70px; }
+  .chip { font-size: 24px; padding: 12px 22px; border-radius: 999px; border: 2px solid #334155; color: #e2e8f0; }
+  .swipe { font-size: 28px; color: #fde68a; font-weight: 700; margin-bottom: 40px; }
+
+  /* flow */
+  .flow { margin-top: 40px; display: flex; flex-direction: column; gap: 12px; }
+  .step { display: flex; align-items: center; gap: 24px; padding: 16px 26px; border-radius: 20px; font-size: 30px; font-weight: 600; }
+  .step .n { width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: #fff; flex: none; }
+  .step small { display: block; font-size: 24px; font-weight: 400; color: #475569; margin-top: 4px; }
+  .s-h { background: #fef3c7; } .s-h .n { background: #b45309; }
+  .s-a { background: #ede9fe; } .s-a .n { background: #6d28d9; }
+  .s-g { background: #d1fae5; } .s-g .n { background: #047857; }
+  .s-r { background: #dbeafe; } .s-r .n { background: #1d4ed8; }
+  .gate-tag { margin-left: auto; font-size: 22px; font-weight: 800; color: #fff; background: #b45309; padding: 8px 16px; border-radius: 10px; letter-spacing: .05em; }
+
+  /* cards */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 52px; }
+  .card { background: #fff; border: 2px solid #e2e8f0; border-radius: 22px; padding: 26px 28px; }
+  .card b { display: block; font-size: 30px; margin-bottom: 8px; }
+  .card span { font-size: 24px; line-height: 1.4; color: #475569; }
+  .card.agentc { border-left: 10px solid #6d28d9; }
+  .card.gatec { border-left: 10px solid #047857; }
+
+  /* gates slide */
+  .gates { margin-top: 52px; display: flex; flex-direction: column; gap: 26px; }
+  .g { background: #fff; border-radius: 24px; padding: 30px 34px; border-left: 14px solid #b45309; }
+  .g .q { font-size: 38px; font-weight: 800; }
+  .g .d { font-size: 27px; color: #475569; margin-top: 10px; line-height: 1.4; }
+
+  /* catches */
+  .catch { background: #fff; border-radius: 22px; padding: 28px 32px; margin-top: 24px; border: 2px solid #e2e8f0; }
+  .catch .t { font-size: 32px; font-weight: 800; }
+  .catch .w { font-size: 25px; color: #475569; margin-top: 10px; line-height: 1.42; }
+  .catch .v { display: inline-block; margin-top: 14px; font-size: 22px; font-weight: 700; padding: 6px 14px; border-radius: 8px; background: #fef3c7; color: #92400e; }
+
+  /* numbers */
+  .nums { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 56px; }
+  .num { background: #fff; border-radius: 24px; padding: 30px; border: 2px solid #e2e8f0; }
+  .num .big { font-family: "Inter Display", "Inter", sans-serif; font-size: 96px; font-weight: 800; line-height: 1; color: #6d28d9; }
+  .num .lbl { font-size: 27px; color: #334155; margin-top: 12px; line-height: 1.3; }
+
+  ul.lessons { list-style: none; margin-top: 48px; }
+  ul.lessons li { font-size: 29px; line-height: 1.4; padding: 22px 0 22px 64px; position: relative; border-bottom: 2px solid #e2e8f0; }
+  ul.lessons li::before { content: attr(data-n); position: absolute; left: 0; top: 22px; width: 44px; height: 44px; border-radius: 50%;
+                          background: #0f172a; color: #fff; font-size: 22px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  ul.lessons li b { display: block; }
+  ul.lessons li span { color: #475569; font-size: 25px; }
+
+  .diagram { margin-top: 40px; background: #fff; border-radius: 22px; border: 2px solid #e2e8f0; padding: 18px; }
+  .diagram img { width: 100%; display: block; }
+  .legend { display: flex; gap: 26px; margin-top: 26px; font-size: 24px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 22px; height: 22px; border-radius: 6px; vertical-align: -3px; margin-right: 8px; }
+
+  .cta { background: #0f172a; color: #f8fafc; }
+  .cta .kicker { color: #c4b5fd; }
+  .cta .foot { color: #94a3b8; border-color: #334155; }
+  .cta p.lead { color: #fde68a; font-weight: 700; }
+  .link { margin-top: 56px; font-size: 38px; font-weight: 700; color: #fde68a; word-break: break-all; }
+  .inside { margin-top: 48px; font-size: 30px; line-height: 1.7; color: #cbd5e1; }
+  .inside b { color: #f8fafc; }
+</style>
+</head>
+<body>
+
+<!-- 1 cover -->
+<section class="slide cover">
+  <div class="kicker">Open reference project</div>
+  <h1>AI agents write the code.<br>Humans own the risk.</h1>
+  <p class="lead">A working, end-to-end software lifecycle where Claude Code agents plan, build, test, review and release a real Java + React app, with three human approval gates.</p>
+  <div class="chips">
+    <span class="chip">Claude Code</span><span class="chip">GitHub Actions</span><span class="chip">Java 21 · Spring Boot</span>
+    <span class="chip">React · TypeScript</span><span class="chip">Terraform</span><span class="chip">Free tiers only</span>
+  </div>
+  <div class="swipe">Swipe for how it works →</div>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>1 / 10</span></div>
+</section>
+
+<!-- 2 problem -->
+<section class="slide">
+  <div class="kicker">The real question</div>
+  <h2>“Can agents write code?” is settled.</h2>
+  <p class="lead">The question for engineering leaders is now: <span class="hl">how do we let agents do it safely, at team scale</span>, without losing control of quality, security and production?</p>
+  <div class="cards">
+    <div class="card"><b>Speed without chaos</b><span>Agents do the repetitive work. Every change is still traceable from issue to release.</span></div>
+    <div class="card"><b>Quality you can prove</b><span>Hard, automated gates decide what is “done”, not an AI’s opinion.</span></div>
+    <div class="card"><b>Least privilege</b><span>Agents can't push to main, merge, deploy or read secrets.</span></div>
+    <div class="card"><b>Humans decide</b><span>People approve intent, the merge and the production release.</span></div>
+  </div>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>2 / 10</span></div>
+</section>
+
+<!-- 3 flow -->
+<section class="slide">
+  <div class="kicker">From issue to production</div>
+  <h2>One change, end to end</h2>
+  <div class="flow">
+    <div class="step s-h"><span class="n">1</span><div>A person opens an issue<small>“Search tasks by text”</small></div></div>
+    <div class="step s-a"><span class="n">2</span><div>Triage + Spec agents<small>Acceptance criteria, design and a test plan, written before any code</small></div></div>
+    <div class="step s-h"><span class="n">3</span><div>Spec approved<small>The spec becomes the contract</small></div><span class="gate-tag">GATE 1</span></div>
+    <div class="step s-a"><span class="n">4</span><div>Implementer agent<small>Java + React code and tests, on its own branch</small></div></div>
+    <div class="step s-g"><span class="n">5</span><div>Deterministic quality gates<small>Build, tests, coverage, architecture rules, security scans</small></div></div>
+    <div class="step s-h"><span class="n">6</span><div>Human review and merge<small>AI review is advisory only</small></div><span class="gate-tag">GATE 2</span></div>
+    <div class="step s-r"><span class="n">7</span><div>Signed release → staging + smoke test</div></div>
+    <div class="step s-h"><span class="n">8</span><div>Production approved<small>Deploys the exact image tested on staging</small></div><span class="gate-tag">GATE 3</span></div>
+  </div>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>3 / 10</span></div>
+</section>
+
+<!-- 4 overview diagram -->
+<section class="slide">
+  <div class="kicker">Architecture</div>
+  <h2>Five stages, three gates</h2>
+  <div class="diagram" style="margin-top:28px;text-align:center;padding:14px"><img style="width:auto;height:900px;margin:0 auto" src="../../architecture/rendered/01-ecosystem-overview.png" alt="Ecosystem overview: five stages, three gates and the foundations"></div>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>4 / 10</span></div>
+</section>
+
+<!-- 5 agents -->
+<section class="slide">
+  <div class="kicker">Least-privilege agents</div>
+  <h2>10 agents, each with one job</h2>
+  <div class="cards">
+    <div class="card agentc"><b>Triage</b><span>Labels, sizes, asks questions</span></div>
+    <div class="card agentc"><b>Spec writer</b><span>Acceptance criteria and test plan</span></div>
+    <div class="card agentc"><b>Implementer</b><span>Code and tests from an approved spec</span></div>
+    <div class="card agentc"><b>Test engineer</b><span>Coverage and edge cases</span></div>
+    <div class="card agentc"><b>Reviewer</b><span>Maps every criterion to a test</span></div>
+    <div class="card agentc"><b>Security reviewer</b><span>Auth, input, dependencies</span></div>
+    <div class="card agentc"><b>CI fixer</b><span>Repairs red builds, 3 tries max</span></div>
+    <div class="card agentc"><b>Docs writer</b><span>Keeps docs in step with code</span></div>
+    <div class="card agentc"><b>Release manager</b><span>Readable release notes</span></div>
+    <div class="card agentc"><b>Ops investigator</b><span>Turns alerts into issues</span></div>
+  </div>
+  <p class="lead" style="font-size:28px;margin-top:30px">Each has its own tool allow-list and file scope. Hooks block edits to guardrail files, and one variable switches every agent off.</p>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>5 / 10</span></div>
+</section>
+
+<!-- 6 gates -->
+<section class="slide">
+  <div class="kicker">Deterministic gates</div>
+  <h2>If a rule matters, make the build fail</h2>
+  <div class="cards">
+    <div class="card gatec"><b>Tests</b><span>JUnit 5, Testcontainers, Vitest, Playwright end-to-end</span></div>
+    <div class="card gatec"><b>Architecture</b><span>ArchUnit enforces layer rules</span></div>
+    <div class="card gatec"><b>Coverage</b><span>JaCoCo, 80% minimum</span></div>
+    <div class="card gatec"><b>Code quality</b><span>SonarCloud, Spotless, oxlint</span></div>
+    <div class="card gatec"><b>Security</b><span>Semgrep, Gitleaks, OSV-Scanner, Trivy</span></div>
+    <div class="card gatec"><b>Supply chain</b><span>SBOM, signed images, deploy by digest</span></div>
+    <div class="card gatec"><b>Infrastructure</b><span>Terraform plan on every PR, approved apply</span></div>
+    <div class="card gatec"><b>Release</b><span>Staging smoke test before production</span></div>
+  </div>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>6 / 10</span></div>
+</section>
+
+<!-- 7 human catches -->
+<section class="slide">
+  <div class="kicker">Why the human gates matter</div>
+  <h2>What the human gates caught</h2>
+  <div class="catch"><div class="t">A rate limit anyone could bypass</div><div class="w">The spec trusted the first <i>X-Forwarded-For</i> address, which the client controls. Every request could claim a new identity.</div><span class="v">Caught at Gate 1 · fixed in the spec</span></div>
+  <div class="catch"><div class="t">A second bypass, through the URL</div><div class="w">The limiter matched the raw path, so <i>/api/tasks;x=1</i> skipped it. The AI reviewer approved the PR.</div><span class="v">Caught at Gate 2 · test first, then fix</span></div>
+  <div class="catch"><div class="t">Tests that would never run</div><div class="w">Integration tests were named <i>*IT</i>, a name this build never runs. They would have “passed” forever.</div><span class="v">Caught at Gate 1 · renamed before any code</span></div>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>7 / 10</span></div>
+</section>
+
+<!-- 8 numbers -->
+<section class="slide">
+  <div class="kicker">By the numbers</div>
+  <h2>A real, running system</h2>
+  <div class="nums">
+    <div class="num"><div class="big">9</div><div class="lbl">signed releases, each smoke-tested on staging before production</div></div>
+    <div class="num"><div class="big">28</div><div class="lbl">merged pull requests, half of them written by agents</div></div>
+    <div class="num"><div class="big">17</div><div class="lbl">GitHub Actions workflows, including 10 agent workflows</div></div>
+    <div class="num"><div class="big">3</div><div class="lbl">human gates: spec, merge, production</div></div>
+    <div class="num"><div class="big">8</div><div class="lbl">architecture decision records, versioned with the code</div></div>
+    <div class="num"><div class="big">$0</div><div class="lbl">hosting: free tiers plus one Claude subscription</div></div>
+  </div>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>8 / 10</span></div>
+</section>
+
+<!-- 9 lessons -->
+<section class="slide">
+  <div class="kicker">Lessons learned</div>
+  <h2>Five surprises worth knowing</h2>
+  <ul class="lessons">
+    <li data-n="1"><b>Agent identity matters.</b><span>Pushes made with the workflow token were held for approval and never triggered the CI-fixer. Give agents their own app identity.</span></li>
+    <li data-n="2"><b>Safe defaults can silently block agents.</b><span>A security default stopped agents from running the build on their own PRs, so they pushed untested fixes.</span></li>
+    <li data-n="3"><b>AI review is a second opinion, not a gate.</b><span>It approved a security bypass. Deterministic checks plus a human decision are what block.</span></li>
+    <li data-n="4"><b>Read every line of the infrastructure plan.</b><span>An unrelated change would have made a public repository private again.</span></li>
+    <li data-n="5"><b>Write the lessons down as rules.</b><span>Every surprise became a rule in a spec another agent can use to rebuild the whole setup.</span></li>
+  </ul>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>9 / 10</span></div>
+</section>
+
+<!-- 10 cta -->
+<section class="slide cta">
+  <div class="kicker">Explore it, copy it, adapt it</div>
+  <h1 style="font-size:80px">The whole system is open.</h1>
+  <div class="link">github.com/xplore/<br>agentic-sdlc-reference-1</div>
+  <div class="inside">
+    <b>Inside:</b> the agents and their guardrails · every workflow · Terraform for GitHub, hosting and monitoring · 6 architecture diagrams · a developer guide, governance and rollout guides · a lessons-learned report · a spec your own agent can use to rebuild the whole setup
+  </div>
+  <p class="lead" style="margin-top:auto;margin-bottom:60px">What would you add to an agentic SDLC?</p>
+  <div class="foot"><span>agentic-sdlc-reference-1</span><span>10 / 10</span></div>
+</section>
+
+</body>
+</html>
