@@ -10,7 +10,9 @@ import static org.mockito.Mockito.when;
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
+import dev.agenticsdlc.taskflow.domain.TaskStatusHistory;
 import dev.agenticsdlc.taskflow.persistence.TaskRepository;
+import dev.agenticsdlc.taskflow.persistence.TaskStatusHistoryRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -21,6 +23,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -30,12 +33,13 @@ class TaskServiceTest {
   private static final Instant NOW = Instant.parse("2026-01-01T10:00:00Z");
 
   @Mock private TaskRepository repository;
+  @Mock private TaskStatusHistoryRepository historyRepository;
   private TaskService service;
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
   @BeforeEach
   void setUp() {
-    service = new TaskService(repository, clock);
+    service = new TaskService(repository, historyRepository, clock);
   }
 
   @Test
@@ -83,6 +87,52 @@ class TaskServiceTest {
   }
 
   @Test
+  void createRecordsCreationEntry() {
+    when(repository.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    Task task = service.create("a", null);
+
+    ArgumentCaptor<TaskStatusHistory> saved = ArgumentCaptor.forClass(TaskStatusHistory.class);
+    verify(historyRepository).save(saved.capture());
+    assertThat(saved.getValue().getTaskId()).isEqualTo(task.getId());
+    assertThat(saved.getValue().getFromStatus()).isNull();
+    assertThat(saved.getValue().getToStatus()).isEqualTo(TaskStatus.TODO);
+    assertThat(saved.getValue().getChangedAt()).isEqualTo(NOW);
+  }
+
+  @Test
+  void changeStatusRecordsHistoryEntry() {
+    Task task = Task.create("a", null, Clock.fixed(NOW.minusSeconds(60), ZoneOffset.UTC));
+    when(repository.findById(task.getId())).thenReturn(Optional.of(task));
+
+    service.changeStatus(task.getId(), TaskStatus.IN_PROGRESS);
+
+    ArgumentCaptor<TaskStatusHistory> saved = ArgumentCaptor.forClass(TaskStatusHistory.class);
+    verify(historyRepository).save(saved.capture());
+    assertThat(saved.getValue().getFromStatus()).isEqualTo(TaskStatus.TODO);
+    assertThat(saved.getValue().getToStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
+    assertThat(saved.getValue().getChangedAt()).isEqualTo(NOW);
+  }
+
+  @Test
+  void changeStatusToSameStatusRecordsNothing() {
+    Task task = Task.create("a", null, clock);
+    when(repository.findById(task.getId())).thenReturn(Optional.of(task));
+
+    service.changeStatus(task.getId(), TaskStatus.TODO);
+
+    verify(historyRepository, never()).save(any());
+  }
+
+  @Test
+  void historyUnknownTaskThrows() {
+    UUID id = UUID.randomUUID();
+    when(repository.existsById(id)).thenReturn(false);
+
+    assertThatThrownBy(() -> service.history(id)).isInstanceOf(TaskNotFoundException.class);
+  }
+
+  @Test
   void getThrowsWhenMissing() {
     UUID id = UUID.randomUUID();
     when(repository.findById(id)).thenReturn(Optional.empty());
@@ -113,7 +163,7 @@ class TaskServiceTest {
 
   @Test
   void overdueUsesInjectedClock() {
-    TaskService svc = new TaskService(repository, june15);
+    TaskService svc = new TaskService(repository, historyRepository, june15);
     Task past = Task.create("a", null, LocalDate.parse("2026-06-14"), june15);
     Task today = Task.create("b", null, LocalDate.parse("2026-06-15"), june15);
     Task none = Task.create("c", null, june15);
@@ -131,7 +181,7 @@ class TaskServiceTest {
 
   @Test
   void rejectsDueDateBeyondFiveYears() {
-    TaskService svc = new TaskService(repository, june15);
+    TaskService svc = new TaskService(repository, historyRepository, june15);
     when(repository.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
 
     assertThat(svc.create("ok", null, LocalDate.parse("2031-06-15")).getDueDate())
@@ -143,7 +193,7 @@ class TaskServiceTest {
 
   @Test
   void changeDueDateSetsClearsAndRejectsTooFar() {
-    TaskService svc = new TaskService(repository, june15);
+    TaskService svc = new TaskService(repository, historyRepository, june15);
     Task task = Task.create("a", null, june15);
     when(repository.findById(task.getId())).thenReturn(Optional.of(task));
 

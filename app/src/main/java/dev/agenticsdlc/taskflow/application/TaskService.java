@@ -3,7 +3,9 @@ package dev.agenticsdlc.taskflow.application;
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
+import dev.agenticsdlc.taskflow.domain.TaskStatusHistory;
 import dev.agenticsdlc.taskflow.persistence.TaskRepository;
+import dev.agenticsdlc.taskflow.persistence.TaskStatusHistoryRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,10 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskService {
 
   private final TaskRepository repository;
+  private final TaskStatusHistoryRepository historyRepository;
   private final Clock clock;
 
-  public TaskService(TaskRepository repository, Clock clock) {
+  public TaskService(
+      TaskRepository repository, TaskStatusHistoryRepository historyRepository, Clock clock) {
     this.repository = repository;
+    this.historyRepository = historyRepository;
     this.clock = clock;
   }
 
@@ -67,7 +72,9 @@ public class TaskService {
   }
 
   public Task create(String title, String description, LocalDate dueDate) {
-    return repository.save(Task.create(title, description, dueDate, clock));
+    Task task = repository.save(Task.create(title, description, dueDate, clock));
+    historyRepository.save(task.creationEntry());
+    return task;
   }
 
   public Task changeDueDate(UUID id, LocalDate dueDate) {
@@ -83,8 +90,17 @@ public class TaskService {
 
   public Task changeStatus(UUID id, TaskStatus status) {
     Task task = get(id);
-    task.changeStatus(status, clock);
+    task.changeStatus(status, clock).ifPresent(historyRepository::save);
     return task;
+  }
+
+  /** Status history of a task, oldest first. */
+  @Transactional(readOnly = true)
+  public List<TaskStatusHistory> history(UUID id) {
+    if (!repository.existsById(id)) {
+      throw new TaskNotFoundException(id);
+    }
+    return historyRepository.findByTaskIdOrderByChangedAtAscIdAsc(id);
   }
 
   public void delete(UUID id) {

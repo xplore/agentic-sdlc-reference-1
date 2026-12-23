@@ -4,6 +4,7 @@ import dev.agenticsdlc.taskflow.application.TaskService;
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.web.TaskDtos.CreateTaskRequest;
+import dev.agenticsdlc.taskflow.web.TaskDtos.StatusHistoryResponse;
 import dev.agenticsdlc.taskflow.web.TaskDtos.TaskResponse;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateDueDateRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateStatusRequest;
@@ -43,6 +44,11 @@ class TaskController {
   @GetMapping("/{id}")
   TaskResponse get(@PathVariable UUID id) {
     return toResponse(service.get(id));
+  }
+
+  @GetMapping("/{id}/history")
+  List<StatusHistoryResponse> history(@PathVariable UUID id) {
+    return service.history(id).stream().map(StatusHistoryResponse::from).toList();
   }
 
   @PostMapping

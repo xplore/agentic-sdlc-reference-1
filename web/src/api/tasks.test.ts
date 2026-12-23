@@ -18,6 +18,12 @@ describe('taskUrl', () => {
   );
 });
 
+describe('historyUrl', () => {
+  it('builds the history URL of a task', () => {
+    expect(taskUrl(id, 'history')).toBe(`/api/tasks/${id}/history`);
+  });
+});
+
 describe('tasksApi with an invalid id', () => {
   afterEach(() => vi.unstubAllGlobals());
 

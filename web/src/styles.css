@@ -86,3 +86,8 @@ button.danger {
   color: #fff;
   font-size: 0.8rem;
 }
+
+.task .history {
+  flex-basis: 100%;
+  font-size: 0.85rem;
+}

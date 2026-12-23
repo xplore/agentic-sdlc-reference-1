@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -103,10 +104,25 @@ public class Task {
     return dueDate;
   }
 
-  /** Moves the task to a new status. */
-  public void changeStatus(TaskStatus newStatus, Clock clock) {
-    this.status = Objects.requireNonNull(newStatus, "status");
-    this.updatedAt = clock.instant();
+  /**
+   * Moves the task to a new status. Returns the history entry to persist, or empty when the task
+   * already has that status.
+   */
+  public Optional<TaskStatusHistory> changeStatus(TaskStatus newStatus, Clock clock) {
+    Objects.requireNonNull(newStatus, "status");
+    if (newStatus == this.status) {
+      return Optional.empty();
+    }
+    Instant now = clock.instant();
+    TaskStatusHistory entry = TaskStatusHistory.changed(id, this.status, newStatus, now);
+    this.status = newStatus;
+    this.updatedAt = now;
+    return Optional.of(entry);
+  }
+
+  /** The history entry that records this task's creation. */
+  public TaskStatusHistory creationEntry() {
+    return TaskStatusHistory.created(id, status, createdAt);
   }
 
   private static String requireTitle(String title) {
