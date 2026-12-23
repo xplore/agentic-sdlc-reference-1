@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { taskUrl } from './tasks';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { tasksApi, taskUrl } from './tasks';
 
 const id = '3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b';
 
@@ -16,4 +16,19 @@ describe('taskUrl', () => {
       expect(() => taskUrl(bad)).toThrow('Invalid task id');
     },
   );
+});
+
+describe('tasksApi with an invalid id', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('rejects without calling the server', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const bad = '../../actuator/env';
+
+    await expect(tasksApi.updateStatus(bad, 'DONE')).rejects.toThrow('Invalid task id');
+    await expect(tasksApi.updateDueDate(bad, null)).rejects.toThrow('Invalid task id');
+    await expect(tasksApi.remove(bad)).rejects.toThrow('Invalid task id');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

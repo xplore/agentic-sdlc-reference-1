@@ -55,19 +55,19 @@ export const tasksApi = {
       body: JSON.stringify(task),
     }).then((r) => handle<Task>(r)),
 
-  updateStatus: (id: string, status: TaskStatus): Promise<Task> =>
+  updateStatus: async (id: string, status: TaskStatus): Promise<Task> =>
     fetch(taskUrl(id, 'status'), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
     }).then((r) => handle<Task>(r)),
 
-  updateDueDate: (id: string, dueDate: string | null): Promise<Task> =>
+  updateDueDate: async (id: string, dueDate: string | null): Promise<Task> =>
     fetch(taskUrl(id, 'due-date'), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dueDate }),
     }).then((r) => handle<Task>(r)),
 
-  remove: (id: string): Promise<void> => fetch(taskUrl(id), { method: 'DELETE' }).then((r) => handle<void>(r)),
+  remove: async (id: string): Promise<void> => fetch(taskUrl(id), { method: 'DELETE' }).then((r) => handle<void>(r)),
 };
