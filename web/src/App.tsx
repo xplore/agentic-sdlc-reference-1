@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { tasksApi, type NewTask, type Task, type TaskStatus } from './api/tasks';
 import { TaskForm } from './components/TaskForm';
 import { TaskList } from './components/TaskList';
+import { TaskSearch } from './components/TaskSearch';
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 const addIfAbsent = (list: Task[], task: Task) => (list.some((t) => t.id === task.id) ? list : [task, ...list]);
 
@@ -15,6 +18,13 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  // The trimmed text the list on screen was last loaded with ('' = unfiltered).
+  const [searched, setSearched] = useState('');
+  const searchedRef = useRef('');
+  const mounted = useRef(false);
+  // Bumped when the initial load, a search or a refetch starts; only the newest response is applied.
+  const requestSeq = useRef(0);
 
   const run = useCallback(async (action: () => Promise<void>) => {
     setError(null);
@@ -27,20 +37,64 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
+    const id = ++requestSeq.current;
     tasksApi
       .list()
-      .then((loaded) => !cancelled && setTasks((prev) => mergeLoaded(loaded, prev)))
-      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => !cancelled && setLoading(false));
+      .then((loaded) => {
+        // A search or refetch that started later owns the list; this slower response is stale.
+        if (cancelled || id !== requestSeq.current) return;
+        setTasks((prev) => mergeLoaded(loaded, prev));
+        setLoading(false);
+      })
+      .catch((e: unknown) => {
+        if (cancelled || id !== requestSeq.current) return;
+        setError(e instanceof Error ? e.message : String(e));
+        setLoading(false);
+      });
     return () => {
-      cancelled = true;
+      cancelled = true; // unmount: ignore the response
     };
   }, []);
+
+  useEffect(() => {
+    // The initial load is handled above; only later changes are debounced searches.
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    const text = query.trim();
+    if (text === searchedRef.current) return;
+    const timer = setTimeout(() => {
+      const id = ++requestSeq.current;
+      tasksApi
+        .list(text)
+        .then((loaded) => {
+          if (id !== requestSeq.current) return;
+          searchedRef.current = text;
+          setTasks(loaded);
+          setSearched(text);
+          setLoading(false);
+        })
+        .catch((e: unknown) => {
+          if (id !== requestSeq.current) return;
+          setError(e instanceof Error ? e.message : String(e));
+          setLoading(false);
+        });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   const create = (task: NewTask) =>
     run(async () => {
       const created = await tasksApi.create(task);
-      setTasks((prev) => addIfAbsent(prev, created));
+      if (searchedRef.current) {
+        // Only the server knows whether the new task matches the active search.
+        const id = ++requestSeq.current;
+        const loaded = await tasksApi.list(searchedRef.current);
+        if (id === requestSeq.current) setTasks(loaded);
+      } else {
+        setTasks((prev) => addIfAbsent(prev, created));
+      }
     });
 
   const changeStatus = (id: string, status: TaskStatus) =>
@@ -70,10 +124,17 @@ export default function App() {
           {error}
         </p>
       )}
+      <TaskSearch value={query} onChange={setQuery} />
       {loading ? (
         <p>Loading…</p>
       ) : (
-        <TaskList tasks={tasks} onStatusChange={changeStatus} onDueDateChange={changeDueDate} onDelete={remove} />
+        <TaskList
+          tasks={tasks}
+          searching={searched !== ''}
+          onStatusChange={changeStatus}
+          onDueDateChange={changeDueDate}
+          onDelete={remove}
+        />
       )}
     </main>
   );

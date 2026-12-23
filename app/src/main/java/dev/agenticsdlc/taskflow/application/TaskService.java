@@ -7,6 +7,7 @@ import dev.agenticsdlc.taskflow.persistence.TaskRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -25,12 +26,35 @@ public class TaskService {
     this.clock = clock;
   }
 
+  private static final int MAX_QUERY_LENGTH = 100;
+
   /** Lists tasks, newest first, optionally filtered by status. */
   @Transactional(readOnly = true)
   public List<Task> list(Optional<TaskStatus> status) {
+    return list(status, Optional.empty());
+  }
+
+  /** Lists tasks, newest first, optionally filtered by status and by title/description text. */
+  @Transactional(readOnly = true)
+  public List<Task> list(Optional<TaskStatus> status, Optional<String> query) {
+    String text = query.map(String::strip).orElse("");
+    if (text.isEmpty()) {
+      return status
+          .map(repository::findByStatusOrderByCreatedAtDesc)
+          .orElseGet(repository::findAllByOrderByCreatedAtDesc);
+    }
+    if (text.length() > MAX_QUERY_LENGTH) {
+      throw new IllegalArgumentException(
+          "Search text must be at most " + MAX_QUERY_LENGTH + " characters");
+    }
+    String pattern = "%" + escapeLike(text.toLowerCase(Locale.ROOT)) + "%";
     return status
-        .map(repository::findByStatusOrderByCreatedAtDesc)
-        .orElseGet(repository::findAllByOrderByCreatedAtDesc);
+        .map(s -> repository.searchByStatus(s, pattern))
+        .orElseGet(() -> repository.search(pattern));
+  }
+
+  private static String escapeLike(String text) {
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 
   @Transactional(readOnly = true)

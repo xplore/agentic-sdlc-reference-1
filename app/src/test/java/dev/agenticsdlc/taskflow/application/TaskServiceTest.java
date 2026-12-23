@@ -154,4 +154,67 @@ class TaskServiceTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(task.getDueDate()).isNull();
   }
+
+  @Test
+  void blankQueryUsesUnfilteredList() {
+    when(repository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
+    when(repository.findByStatusOrderByCreatedAtDesc(TaskStatus.DONE)).thenReturn(List.of());
+
+    assertThat(service.list(Optional.empty(), Optional.of("   "))).isEmpty();
+    assertThat(service.list(Optional.empty(), Optional.of(""))).isEmpty();
+    assertThat(service.list(Optional.of(TaskStatus.DONE), Optional.of(" "))).isEmpty();
+    verify(repository, never()).search(any());
+    verify(repository, never()).searchByStatus(any(), any());
+  }
+
+  @Test
+  void searchTrimsLowerCasesAndWrapsPattern() {
+    Task t = Task.create("Write Report", null, clock);
+    when(repository.search("%report%")).thenReturn(List.of(t));
+    when(repository.searchByStatus(TaskStatus.DONE, "%report%")).thenReturn(List.of());
+
+    assertThat(service.list(Optional.empty(), Optional.of("  REPORT "))).containsExactly(t);
+    assertThat(service.list(Optional.of(TaskStatus.DONE), Optional.of("report"))).isEmpty();
+  }
+
+  @Test
+  void escapesLikeWildcards() {
+    when(repository.search(any())).thenReturn(List.of());
+
+    service.list(Optional.empty(), Optional.of("50%"));
+    verify(repository).search("%50\\%%");
+    service.list(Optional.empty(), Optional.of("a_b"));
+    verify(repository).search("%a\\_b%");
+    service.list(Optional.empty(), Optional.of("a\\b"));
+    verify(repository).search("%a\\\\b%");
+  }
+
+  @Test
+  void rejectsOverlongQuery() {
+    assertThatThrownBy(() -> service.list(Optional.empty(), Optional.of("x".repeat(150))))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void acceptsQueryOfExactlyMaxLength() {
+    when(repository.search(any())).thenReturn(List.of());
+
+    assertThat(service.list(Optional.empty(), Optional.of("x".repeat(100)))).isEmpty();
+  }
+
+  @Test
+  void rejectsQueryOneOverMaxLength() {
+    assertThatThrownBy(() -> service.list(Optional.empty(), Optional.of("x".repeat(101))))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void lengthLimitAppliesAfterTrimming() {
+    when(repository.search(any())).thenReturn(List.of());
+
+    assertThat(service.list(Optional.empty(), Optional.of("  " + "x".repeat(100) + "  ")))
+        .isEmpty();
+    // escape characters do not count towards the limit
+    assertThat(service.list(Optional.empty(), Optional.of("%".repeat(100)))).isEmpty();
+  }
 }

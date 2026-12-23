@@ -14,12 +14,16 @@ const LABEL: Record<TaskStatus, string> = {
 
 interface Props {
   tasks: Task[];
+  searching?: boolean;
   onStatusChange: (id: string, status: TaskStatus) => void;
   onDueDateChange: (id: string, dueDate: string | null) => void;
   onDelete: (id: string) => void;
 }
 
-export function TaskList({ tasks, onStatusChange, onDueDateChange, onDelete }: Props) {
+export function TaskList({ tasks, searching = false, onStatusChange, onDueDateChange, onDelete }: Props) {
+  if (tasks.length === 0 && searching) {
+    return <p className="empty">No tasks match your search.</p>;
+  }
   if (tasks.length === 0) {
     return <p className="empty">No tasks yet. Add one above.</p>;
   }
