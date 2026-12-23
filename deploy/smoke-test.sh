@@ -26,8 +26,17 @@ for ((i = 1; i <= attempts; i++)); do
 done
 
 if [[ -n "${expected_version}" ]]; then
-  actual=$(curl -fsS --max-time 10 "${base_url}/actuator/info" | jq -r '.build.version')
-  [[ "${actual}" == "${expected_version}" ]] || fail "expected version ${expected_version}, got ${actual}"
+  # Render reports a deploy "live" when the new instance passes its health check, but the old
+  # instance can answer for a few more seconds while traffic switches over. Wait for the
+  # expected version; any other version after the wait is still a failure.
+  version_attempts="${SMOKE_VERSION_ATTEMPTS:-18}"
+  for ((i = 1; i <= version_attempts; i++)); do
+    actual=$(curl -fsS --max-time 10 "${base_url}/actuator/info" 2>/dev/null | jq -r '.build.version' 2>/dev/null || true)
+    [[ "${actual}" == "${expected_version}" ]] && break
+    ((i == version_attempts)) && fail "expected version ${expected_version}, got ${actual:-no answer}"
+    echo "  version ${actual:-unknown}, waiting for ${expected_version}..."
+    sleep 10
+  done
   echo "  version ${actual} OK"
 fi
 
