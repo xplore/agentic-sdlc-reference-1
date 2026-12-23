@@ -196,7 +196,7 @@ Each rule prevents a problem met in the reference build. The section numbers poi
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| R-APP-1 | REST API `/api/tasks`: list (optional status filter), get, create, change status, change or clear due date, delete | `@WebMvcTest` per endpoint; OpenAPI at `/v3/api-docs` |
+| R-APP-1 | REST API `/api/tasks`: list (optional `status` filter and `q` text search over title and description: case-insensitive, max 100 characters after trimming, 400 if longer), get, create, change status, change or clear due date, delete | `@WebMvcTest` per endpoint; OpenAPI at `/v3/api-docs` |
 | R-APP-2 | Task: id (UUID), title (1–200 characters), description, status TODO/IN_PROGRESS/DONE, due date, overdue flag, created/updated, `@Version` | Domain unit tests; invalid input gives a 400 ProblemDetail |
 | R-APP-3 | Errors are RFC 9457 `ProblemDetail`: 404 for not found, 400 for invalid input, 409 for an optimistic-lock conflict, with fixed, non-leaking messages | `@WebMvcTest` for each mapping |
 | R-APP-4 | PostgreSQL 16 with a Flyway migration per schema change. Applied migrations are never edited | A Testcontainers integration test per persistence path |
