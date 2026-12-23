@@ -32,10 +32,11 @@ What stops an AI agent, or a person, from shipping something harmful, and who is
 | People | The three gates | above |
 | Kill switch | `AGENTS_ENABLED=false` | repository variable |
 
-## GitHub Free on a private repository
+## GitHub Free on a private repository (fallback)
 
 GitHub Free does not offer branch protection, rulesets or environment reviewers on private
-repositories. Until this repo is public, these compensating controls apply:
+repositories. With `repo_is_public = false` (for example a private copy), these compensating
+controls apply instead:
 
 | Missing platform control | Compensating control |
 |---|---|
@@ -62,6 +63,10 @@ this variable: a visibility change in the GitHub UI is undone by the next `terra
   an admin, so agent PRs still need the code owner's approval and every check. Policy:
   admins don't merge red PRs. Remove the bypass (`bypass_actors` in the ruleset) once a second
   maintainer can review.
+- **Invariant:** no agent workflow holds an admin token. Workflows use the Claude GitHub App or
+  `GITHUB_TOKEN`. A Claude Code session that a maintainer drives with their own token (as in
+  this repo's setup) acts *as* that maintainer: it may merge only what the maintainer asked
+  it to, and never a red PR.
 - **Environment reviewers:** `production` and `infrastructure` wait for someone in
   `PROD_APPROVERS`, in addition to the workflows' own checks.
 - `guard-main.yml` is off (`GUARD_MAIN_ENABLED=false`): the ruleset enforces what it detected.

@@ -11,9 +11,9 @@ variable "repository" {
 
 variable "repo_is_public" {
   description = <<-EOT
-    false while the repo is private on GitHub Free: branch rulesets, environment reviewers and
-    Pages are unavailable, so compensating controls are used instead (see docs/governance).
-    Set to true when the repo goes public to switch on the real platform protections.
+    true (this repo is public): enables the main ruleset, environment reviewers and Pages.
+    Set false only for a private copy on GitHub Free, where those are unavailable and the
+    compensating controls in docs/guides/governance.md apply. Change visibility only here.
   EOT
   type        = bool
   default     = true

@@ -142,7 +142,7 @@ resource "github_repository_ruleset" "main" {
   # the rules only by merging a PR, never by pushing to main. Agents are not admins, so their
   # PRs still need the code owner's review and every required check.
   bypass_actors {
-    actor_id    = 5 # built-in repository role: admin
+    actor_id    = 5 # built-in repository role: admin (role IDs: GitHub REST docs, "rulesets")
     actor_type  = "RepositoryRole"
     bypass_mode = "pull_request"
   }
