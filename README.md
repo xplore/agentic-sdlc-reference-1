@@ -65,6 +65,8 @@ Run `make help` to list all targets.
 | [Observability](docs/guides/observability.md) and [Metrics](docs/guides/metrics.md) | Watch the app and measure the agents |
 | [Rollout guide](docs/guides/rollout-guide.md) | Adopt this in an organisation, in phases |
 | [Demo script](docs/guides/demo-script.md) | Walk through the seeded demo issues (#2 to #8) |
+| [Lessons learned](docs/guides/lessons-learned.md) | Anticipate and avoid the problems we hit building and deploying this |
+| [Recreate-the-setup spec](docs/guides/recreate-setup-spec.md) | Give it to a Claude agent to rebuild this setup with those problems designed out |
 | [Runbooks](docs/runbooks/) | Deploy, roll back, handle incidents, rotate tokens, stop the agents, rebuild |
 | [ADRs](docs/adr/README.md) | See why it is built this way |
 | [Handbook (Word)](docs/word/TaskFlow-Agentic-SDLC-Handbook.docx) | Read all of the above as one document |
