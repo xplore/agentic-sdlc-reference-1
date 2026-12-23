@@ -255,6 +255,50 @@ describe('App', () => {
       expect(screen.queryByText(/no tasks yet/i)).not.toBeInTheDocument();
     });
 
+    it('ignores a slow initial load that resolves after a search response', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const initial = deferred();
+      fetchMock.mockReturnValueOnce(initial.promise).mockReturnValueOnce(json([task({ title: 'Report' })]));
+      render(<App />);
+
+      await type('rep');
+      await advance(300);
+      await screen.findByText('Report');
+
+      initial.resolve(response([task({ title: 'Report' }), task({ id: ID_2, title: 'Book flights' })]));
+      await act(() => initial.promise.then(() => undefined));
+      await advance(50);
+
+      expect(screen.getByText('Report')).toBeInTheDocument();
+      expect(screen.queryByText('Book flights')).not.toBeInTheDocument();
+    });
+
+    it('applies only the newest response when a create refetch is overtaken by a search', async () => {
+      await setup();
+      fetchMock.mockReturnValueOnce(json([task({ title: 'Report' })]));
+      await type('rep');
+      await advance(300);
+      await screen.findByText('Report');
+
+      const refetch = deferred();
+      fetchMock
+        .mockReturnValueOnce(json(task({ id: ID_2, title: 'Other' }), 201))
+        .mockReturnValueOnce(refetch.promise)
+        .mockReturnValueOnce(json([task({ id: ID_9, title: 'Reports 2' })]));
+      await userEvent.type(screen.getByLabelText('Title'), 'Other');
+      await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+
+      await type('s');
+      await advance(300);
+      await screen.findByText('Reports 2');
+
+      refetch.resolve(response([task({ title: 'Report' })]));
+      await advance(50);
+      expect(screen.getByText('Reports 2')).toBeInTheDocument();
+      expect(screen.queryByText('Report')).not.toBeInTheDocument();
+    });
+
     it('refetches after create while searching', async () => {
       await setup();
       fetchMock.mockReturnValueOnce(json([task({ title: 'Report' })]));

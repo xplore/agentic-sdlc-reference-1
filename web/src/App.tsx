@@ -23,6 +23,8 @@ export default function App() {
   const [searched, setSearched] = useState('');
   const searchedRef = useRef('');
   const mounted = useRef(false);
+  // Bumped when the initial load, a search or a refetch starts; only the newest response is applied.
+  const requestSeq = useRef(0);
 
   const run = useCallback(async (action: () => Promise<void>) => {
     setError(null);
@@ -34,14 +36,22 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    const id = ++requestSeq.current;
     tasksApi
       .list()
-      .then((loaded) => !cancelled && setTasks((prev) => mergeLoaded(loaded, prev)))
-      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => !cancelled && setLoading(false));
+      .then((loaded) => {
+        // A search or refetch that started later owns the list; this slower response is stale.
+        if (id !== requestSeq.current) return;
+        setTasks((prev) => mergeLoaded(loaded, prev));
+        setLoading(false);
+      })
+      .catch((e: unknown) => {
+        if (id !== requestSeq.current) return;
+        setError(e instanceof Error ? e.message : String(e));
+        setLoading(false);
+      });
     return () => {
-      cancelled = true;
+      requestSeq.current++; // unmount: ignore the response
     };
   }, []);
 
@@ -53,22 +63,24 @@ export default function App() {
     }
     const text = query.trim();
     if (text === searchedRef.current) return;
-    let cancelled = false;
     const timer = setTimeout(() => {
+      const id = ++requestSeq.current;
       tasksApi
         .list(text)
         .then((loaded) => {
-          if (cancelled) return;
+          if (id !== requestSeq.current) return;
           searchedRef.current = text;
           setTasks(loaded);
           setSearched(text);
+          setLoading(false);
         })
-        .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+        .catch((e: unknown) => {
+          if (id !== requestSeq.current) return;
+          setError(e instanceof Error ? e.message : String(e));
+          setLoading(false);
+        });
     }, SEARCH_DEBOUNCE_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, [query]);
 
   const create = (task: NewTask) =>
@@ -76,7 +88,9 @@ export default function App() {
       const created = await tasksApi.create(task);
       if (searchedRef.current) {
         // Only the server knows whether the new task matches the active search.
-        setTasks(await tasksApi.list(searchedRef.current));
+        const id = ++requestSeq.current;
+        const loaded = await tasksApi.list(searchedRef.current);
+        if (id === requestSeq.current) setTasks(loaded);
       } else {
         setTasks((prev) => addIfAbsent(prev, created));
       }

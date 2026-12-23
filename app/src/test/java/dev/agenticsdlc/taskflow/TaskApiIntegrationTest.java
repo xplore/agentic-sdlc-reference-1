@@ -149,7 +149,7 @@ class TaskApiIntegrationTest {
 
   @Test
   void searchCombinesWithStatusFilter() throws Exception {
-    String open = createTask("Combo open", null);
+    createTask("Combo open", null);
     String done = createTask("Combo done", null);
     mvc.perform(
             put("/api/tasks/" + done + "/status")
@@ -161,7 +161,24 @@ class TaskApiIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(1))
         .andExpect(jsonPath("$[0].id").value(done));
-    assertThat(open).isNotEqualTo(done);
+  }
+
+  @Test
+  void blankSearchReturnsUnfilteredList() throws Exception {
+    String first = createTask("Blank first", null);
+    String second = createTask("Blank second", null);
+
+    String unfiltered =
+        mvc.perform(get("/api/tasks")).andReturn().getResponse().getContentAsString();
+    // "%20" in the query string decodes to a single space
+    String blank =
+        mvc.perform(get("/api/tasks?q=%20"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(blank).isEqualTo(unfiltered).contains(first).contains(second);
   }
 
   @Test

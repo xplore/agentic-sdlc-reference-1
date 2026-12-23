@@ -31,6 +31,19 @@ export function taskUrl(id: string, action?: 'status' | 'due-date'): string {
   return action ? `${path}/${action}` : path;
 }
 
+/** Same limit as the server (TaskService.MAX_QUERY_LENGTH). */
+export const MAX_QUERY_LENGTH = 100;
+
+/**
+ * URL of the task list, optionally filtered by text. The text ends up in the query string, so it is
+ * trimmed, length-limited like the server, and always percent-encoded.
+ */
+export function searchUrl(q?: string): string {
+  const text = (q ?? '').trim();
+  if (text.length > MAX_QUERY_LENGTH) throw new Error(`Search text is longer than ${MAX_QUERY_LENGTH} characters`);
+  return text ? `${BASE}?q=${encodeURIComponent(text)}` : BASE;
+}
+
 async function handle<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let detail = `${response.status} ${response.statusText}`;
@@ -46,12 +59,7 @@ async function handle<T>(response: Response): Promise<T> {
 }
 
 export const tasksApi = {
-  list: (q?: string): Promise<Task[]> => {
-    const params = new URLSearchParams();
-    if (q) params.set('q', q);
-    const query = params.toString();
-    return fetch(query ? `${BASE}?${query}` : BASE).then((r) => handle<Task[]>(r));
-  },
+  list: async (q?: string): Promise<Task[]> => fetch(searchUrl(q)).then((r) => handle<Task[]>(r)),
 
   create: (task: NewTask): Promise<Task> =>
     fetch(BASE, {
