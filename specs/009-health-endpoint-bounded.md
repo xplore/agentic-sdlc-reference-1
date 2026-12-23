@@ -20,10 +20,10 @@ On staging and production `GET /actuator/health` hangs for 90 s or more with an 
 
 ## Design
 
-- **Step 1, reproduce first.** Write the AC1 to AC3 tests before any fix. If AC1 already fails locally, the failing contributor is the cause. Report which one in the PR. If AC1 passes locally, the cause is environmental (pool exhaustion, shared Postgres, network). Then AC3 is the fix target, because a bounded answer is the requirement either way.
+- **Step 1, reproduce first.** Write the AC1 to AC3 tests before any fix. If AC1 already fails locally, the failing contributor is the cause. Report which one in the PR. If AC1 passes locally, the cause is environmental (pool exhaustion, shared Postgres, network). Then AC3 is the fix target, because a bounded answer is the requirement either way. If the hang doesn't reproduce in Testcontainers, that is accepted. The PR must state whether AC1 failed before the fix.
 - **Fix (config only, `app/src/main/resources/application.yml`)**, keeping each part only if the tests need it:
-  - `spring.datasource.hikari.connection-timeout: 3000` and `validation-timeout: 2000`, so a dead DB or an exhausted pool fails the `db` check within seconds instead of the default 30 s. Check the effect on normal request handling in the PR (a request that waits more than 3 s for a connection fails fast).
-  - `management.endpoint.health.show-components: always`, details still hidden.
+  - `spring.datasource.hikari.connection-timeout: 5000` and `validation-timeout: 2000`, so a dead DB or an exhausted pool fails the `db` check within seconds instead of the default 30 s. 5 s (not 3 s) because the free-tier database can be slow right after it wakes up, and this timeout applies to every request, not just the health check. 5 s still keeps AC3 within 10 s.
+  - `management.endpoint.health.show-components: always`, details still hidden. Exposing component names publicly is accepted.
   - If a specific contributor is the hang, disable it (`management.health.<name>.enabled=false`) only when it is not useful here, and name it in the PR.
 - No new Java classes are expected. If config can't bound the check, the fallback is a small `HealthContributor` wrapper in `web` or `application` that runs the DB check with a timeout. Raise that in the issue before building it.
 - No endpoint hiding, no change to exposure, no migration, no API/DTO change.
@@ -36,7 +36,7 @@ On staging and production `GET /actuator/health` hangs for 90 s or more with an 
 | AC | Test type | Where |
 |---|---|---|
 | AC1, AC2 | Testcontainers (`@SpringBootTest` + MockMvc, `assertTimeoutPreemptively` 5 s) | `HealthEndpointIntegrationTest#healthIsUpWithExpectedComponentsWithinTimeLimit` |
-| AC3 | Testcontainers (pause the container with the Docker client, assert 503 within 10 s, unpause in `finally`) | `HealthEndpointIntegrationTest#healthIsDownNotHangingWhenDatabaseIsUnresponsive` |
+| AC3 | Testcontainers (preferred: pause the container through the Testcontainers Docker client, assert 503 within 10 s, unpause in `finally`; acceptable fallback: point the datasource at a closed port) | `HealthEndpointIntegrationTest#healthIsDownNotHangingWhenDatabaseIsUnresponsive` |
 | AC4 | Testcontainers, same class | `HealthEndpointIntegrationTest#probeGroupsAreUnaffectedByDatabaseOutage` |
 | AC5 | manual, maintainer | smoke test run against staging after the fix deploys |
 
@@ -46,9 +46,13 @@ On staging and production `GET /actuator/health` hangs for 90 s or more with an 
 - Adding health details, new indicators, or alerting.
 - Investigating Render logs or the shared free-tier Postgres.
 
+## Decisions (Gate 1)
+
+- Hikari `connection-timeout` is 5000 ms with `validation-timeout` 2000 ms.
+- `show-components: always` is accepted: component names are public, details stay hidden.
+- Not reproducing the hang in Testcontainers is accepted. The AC3 bound is the requirement.
+- AC3 pauses the container via the Testcontainers Docker client. The closed-port fallback is acceptable.
+
 ## Risks and open questions
 
-- The hang may not reproduce in Testcontainers. Then the tests guard the bound (AC3) but don't prove the root cause. A reviewer should accept that, or ask for a staging experiment.
-- Short Hikari timeouts can turn brief DB stalls into request errors. A reviewer should confirm 3 s is acceptable on the free tier, where the DB can be slow after wake-up.
-- `show-components=always` exposes component names publicly (no details). A reviewer should confirm that is acceptable.
-- Pausing a container depends on Docker CLI/API access in CI. If unavailable, AC3 falls back to pointing the datasource at a closed port.
+None open.
