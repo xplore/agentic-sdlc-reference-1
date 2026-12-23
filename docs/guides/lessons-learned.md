@@ -71,20 +71,23 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 - *Avoid:* create that PAT before the first release. Any automation that needs to start other
   workflows needs a PAT or GitHub App token, or must use `workflow_dispatch`.
 
-**1.4 Agent pushes as `github-actions[bot]` wait for approval (`action_required`).**
-- *Symptom:* after the mention agent or the CI fixer pushes a fix to a PR, every workflow run
-  shows "completed / action_required", and CI never runs. This happened on PRs a person opened
-  (#19) and on PRs an agent opened (#24).
-- *Root cause:* those pushes are made as `github-actions[bot]`, and GitHub holds the runs they
-  trigger for a maintainer's approval. Commits and PRs the spec and implement agents create as
-  `claude[bot]` (the Claude GitHub App) are not held.
-- *Fix:* a maintainer approves the runs: the merge box's **Approve and run workflows** button, or
-  `POST /actions/runs/{id}/approve`.
+**1.4 Agent pushes as `github-actions[bot]` waited for approval (`action_required`).**
+- *Symptom:* after the mention agent pushed a fix to a PR, every workflow run showed
+  "completed / action_required", and CI never ran. This happened on PRs a person opened (#19)
+  and on PRs an agent opened (#24, #27, #29).
+- *Root cause:*
+  - `actions/checkout` v7 persists `GITHUB_TOKEN` in a place the pinned `claude-code-action`
+    doesn't clean up. Its log says "No existing authentication headers to remove".
+  - That credential takes precedence over the Claude App token the action puts in the remote
+    URL, so every agent `git push` authenticated as `github-actions[bot]`.
+  - GitHub holds the runs such pushes trigger for a maintainer's approval. It also never starts
+    `workflow_run` chains from them (§5.5b).
+- *Fix (verified):* `persist-credentials: false` on `actions/checkout` in every agent workflow.
+  The next agent push (to #34) came from `claude[bot]`, and its runs started at once.
 - *Avoid:*
-  - Make agents that push to existing branches authenticate as the Claude GitHub App, not with the
-    workflow's `GITHUB_TOKEN`. Likely fix, still to verify: `actions/checkout` with
-    `persist-credentials: false`, so git doesn't keep using `GITHUB_TOKEN`.
-  - Until then, whoever holds Gate 2 checks for held runs after every agent fix.
+  - Set `persist-credentials: false` in agent workflows from day one. Agents should never hold
+    `GITHUB_TOKEN` anyway.
+  - Check the actor on the first agent push's runs.
 
 ## 2. Tokens and secrets
 
@@ -204,8 +207,8 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   activity caused by `GITHUB_TOKEN`. This is the same cause as the held runs in §1.4.
 - *Fix (meanwhile):* whoever holds Gate 2 reads the failure and hands the exact error to the
   mention agent.
-- *Avoid:* make agents push as the Claude App (P-4). Then check the chain once: break CI on an
-  agent branch on purpose and confirm the fixer starts.
+- *Avoid:* make agents push as the Claude App (§1.4: `persist-credentials: false`). Then check the
+  chain once: break CI on an agent branch on purpose and confirm the fixer starts.
 
 **5.5c Agents push without running the full build.**
 - *Symptom:* the mention agent fixed what it was asked and ran the UI tests, but CI then failed on
