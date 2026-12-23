@@ -1,7 +1,7 @@
 # Copy to terraform.tfvars (git-ignored) or export as TF_VAR_<name>. Never commit real values.
 github_owner        = "xplore"
 repository          = "agentic-sdlc-reference-1"
-repo_is_public      = false
+repo_is_public      = true
 prod_approvers      = ["xplore"]
 agents_enabled      = true
 render_region       = "oregon"

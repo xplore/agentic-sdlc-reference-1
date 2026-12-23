@@ -134,6 +134,16 @@ resource "github_repository_ruleset" "main" {
   target      = "branch"
   enforcement = "active"
 
+  # One human maintainer: GitHub never counts an author's own approval, so without this their
+  # own PRs (release PRs included, which use their token) could never merge. Admins may bypass
+  # the rules only by merging a PR, never by pushing to main. Agents are not admins, so their
+  # PRs still need the code owner's review and every required check.
+  bypass_actors {
+    actor_id    = 5 # built-in repository role: admin
+    actor_type  = "RepositoryRole"
+    bypass_mode = "pull_request"
+  }
+
   conditions {
     ref_name {
       include = ["~DEFAULT_BRANCH"]

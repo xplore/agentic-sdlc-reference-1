@@ -16,7 +16,7 @@ variable "repo_is_public" {
     Set to true when the repo goes public to switch on the real platform protections.
   EOT
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "prod_approvers" {
