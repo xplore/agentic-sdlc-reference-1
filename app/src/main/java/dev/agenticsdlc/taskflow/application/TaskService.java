@@ -48,7 +48,7 @@ public class TaskService {
           .map(repository::findByStatusOrderByCreatedAtDesc)
           .orElseGet(repository::findAllByOrderByCreatedAtDesc);
     }
-    if (text.length() > MAX_QUERY_LENGTH) {
+    if (text.codePointCount(0, text.length()) > MAX_QUERY_LENGTH) {
       throw new IllegalArgumentException(
           "Search text must be at most " + MAX_QUERY_LENGTH + " characters");
     }

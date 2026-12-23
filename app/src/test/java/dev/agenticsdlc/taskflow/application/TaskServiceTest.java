@@ -267,4 +267,17 @@ class TaskServiceTest {
     // escape characters do not count towards the limit
     assertThat(service.list(Optional.empty(), Optional.of("%".repeat(100)))).isEmpty();
   }
+
+  @Test
+  void acceptsQueryOf100Emoji() {
+    when(repository.search(any())).thenReturn(List.of());
+
+    assertThat(service.list(Optional.empty(), Optional.of("😀".repeat(100)))).isEmpty();
+  }
+
+  @Test
+  void rejectsQueryOf101CodePoints() {
+    assertThatThrownBy(() -> service.list(Optional.empty(), Optional.of("😀".repeat(101))))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }

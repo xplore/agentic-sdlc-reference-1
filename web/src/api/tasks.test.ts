@@ -81,6 +81,11 @@ describe('searchUrl', () => {
     expect(() => searchUrl('x'.repeat(101))).toThrow('Invalid search text');
   });
 
+  it('counts emoji as one character each: 100 accepted, 101 refused', () => {
+    expect(() => searchUrl('😀'.repeat(100))).not.toThrow();
+    expect(() => searchUrl('😀'.repeat(101))).toThrow('Invalid search text');
+  });
+
   it('refuses control characters', () => {
     expect(() => searchUrl('a\u0007b')).toThrow('Invalid search text');
     expect(() => searchUrl('a\nb')).toThrow('Invalid search text');
