@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.3](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.7.2...v0.7.3) (2026-12-23)
+
+
+### Bug fixes
+
+* **deploy:** smoke test checks the full /actuator/health ([#50](https://github.com/xplore/agentic-sdlc-reference-1/issues/50)) ([a0719cf](https://github.com/xplore/agentic-sdlc-reference-1/commit/a0719cf4e91ed11e9eedf96b6f1fcbe5f6fc2581))
+
+
+### Documentation
+
+* **spec:** tags on tasks (API) ([#57](https://github.com/xplore/agentic-sdlc-reference-1/issues/57)) ([4423286](https://github.com/xplore/agentic-sdlc-reference-1/commit/4423286fb7d07ded80a09387d80d00376c1b3d19))
+
 ## [0.7.2](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.7.1...v0.7.2) (2026-12-23)
 
 
