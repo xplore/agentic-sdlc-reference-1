@@ -70,6 +70,17 @@ class TaskControllerTest {
   }
 
   @Test
+  void overlongEmojiSearchReturns400() throws Exception {
+    String query = "😀".repeat(101);
+    when(service.list(Optional.empty(), Optional.of(query)))
+        .thenThrow(new IllegalArgumentException("too long"));
+
+    mvc.perform(get("/api/tasks").param("q", query))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400));
+  }
+
+  @Test
   void createsTaskAndReturnsLocation() throws Exception {
     when(service.create(eq("Write spec"), any(), any())).thenReturn(task);
 

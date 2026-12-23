@@ -203,4 +203,9 @@ class TaskApiIntegrationTest {
   void overlongSearchIsRejected() throws Exception {
     mvc.perform(get("/api/tasks").param("q", "x".repeat(101))).andExpect(status().isBadRequest());
   }
+
+  @Test
+  void searchWith100EmojiReturns200() throws Exception {
+    mvc.perform(get("/api/tasks").param("q", "😀".repeat(100))).andExpect(status().isOk());
+  }
 }
