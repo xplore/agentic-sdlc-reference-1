@@ -53,7 +53,7 @@ describe('tasksApi.list', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(tasksApi.list('x'.repeat(101))).rejects.toThrow('longer than 100');
+    await expect(tasksApi.list('x'.repeat(101))).rejects.toThrow('Invalid search text');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -72,6 +72,11 @@ describe('searchUrl', () => {
 
   it('accepts exactly 100 characters after trimming and refuses 101', () => {
     expect(searchUrl(` ${'x'.repeat(100)} `)).toBe(`/api/tasks?q=${'x'.repeat(100)}`);
-    expect(() => searchUrl('x'.repeat(101))).toThrow('longer than 100');
+    expect(() => searchUrl('x'.repeat(101))).toThrow('Invalid search text');
+  });
+
+  it('refuses control characters', () => {
+    expect(() => searchUrl('a\u0007b')).toThrow('Invalid search text');
+    expect(() => searchUrl('a\nb')).toThrow('Invalid search text');
   });
 });

@@ -36,22 +36,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const id = ++requestSeq.current;
     tasksApi
       .list()
       .then((loaded) => {
         // A search or refetch that started later owns the list; this slower response is stale.
-        if (id !== requestSeq.current) return;
+        if (cancelled || id !== requestSeq.current) return;
         setTasks((prev) => mergeLoaded(loaded, prev));
         setLoading(false);
       })
       .catch((e: unknown) => {
-        if (id !== requestSeq.current) return;
+        if (cancelled || id !== requestSeq.current) return;
         setError(e instanceof Error ? e.message : String(e));
         setLoading(false);
       });
     return () => {
-      requestSeq.current++; // unmount: ignore the response
+      cancelled = true; // unmount: ignore the response
     };
   }, []);
 

@@ -34,14 +34,18 @@ export function taskUrl(id: string, action?: 'status' | 'due-date'): string {
 /** Same limit as the server (TaskService.MAX_QUERY_LENGTH). */
 export const MAX_QUERY_LENGTH = 100;
 
+// No control characters, 1-100 characters (keep the 100 in step with MAX_QUERY_LENGTH).
+const SEARCH_TEXT = /^[^\p{Cc}]{1,100}$/u;
+
 /**
  * URL of the task list, optionally filtered by text. The text ends up in the query string, so it is
  * trimmed, length-limited like the server, and always percent-encoded.
  */
 export function searchUrl(q?: string): string {
   const text = (q ?? '').trim();
-  if (text.length > MAX_QUERY_LENGTH) throw new Error(`Search text is longer than ${MAX_QUERY_LENGTH} characters`);
-  return text ? `${BASE}?q=${encodeURIComponent(text)}` : BASE;
+  if (!text) return BASE;
+  if (!SEARCH_TEXT.test(text)) throw new Error('Invalid search text');
+  return `${BASE}?q=${encodeURIComponent(text)}`;
 }
 
 async function handle<T>(response: Response): Promise<T> {
