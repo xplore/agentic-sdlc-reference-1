@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Renders docs/linkedin/carousel/carousel.html to a LinkedIn document carousel (PDF, 1080x1350
-# pages) plus PNG previews of each slide. Needs Node with Playwright and Chromium.
+# pages) plus PNG previews of each slide. Needs Node and the playwright package with Chromium:
+# for example `npm i playwright && npx playwright install chromium` in a scratch directory, then
+# NODE_PATH=<that dir>/node_modules bash tools/docs/build-carousel.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 node - <<'JS'
