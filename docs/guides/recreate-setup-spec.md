@@ -200,11 +200,11 @@ Each rule prevents a problem met in the reference build. The section numbers poi
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| R-APP-1 | REST API `/api/tasks`: list (optional `status` filter and `q` text search over title and description: case-insensitive, max 100 characters after trimming, 400 if longer), get, create, change status, change or clear due date, delete | `@WebMvcTest` per endpoint; OpenAPI at `/v3/api-docs` |
-| R-APP-2 | Task: id (UUID), title (1–200 characters), description, status TODO/IN_PROGRESS/DONE, due date, overdue flag, created/updated, `@Version` | Domain unit tests; invalid input gives a 400 ProblemDetail |
+| R-APP-1 | REST API `/api/tasks`: list (optional `status` filter and `q` text search over title and description: case-insensitive, max 100 characters after trimming, 400 if longer), get, create, change status, change or clear due date, delete, and `GET /api/tasks/{id}/history` (status history, oldest first; each entry has `fromStatus` (null on creation), `toStatus` and `changedAt`; 404 for an unknown task) | `@WebMvcTest` per endpoint; OpenAPI at `/v3/api-docs` |
+| R-APP-2 | Task: id (UUID), title (1–200 characters), description, status TODO/IN_PROGRESS/DONE, due date, overdue flag, created/updated, `@Version`. Every creation and real status change is recorded as a history entry; setting the current status again records nothing, and deleting a task deletes its history | Domain unit tests; invalid input gives a 400 ProblemDetail |
 | R-APP-3 | Errors are RFC 9457 `ProblemDetail`: 404 for not found, 400 for invalid input, 409 for an optimistic-lock conflict, with fixed, non-leaking messages | `@WebMvcTest` for each mapping |
 | R-APP-4 | PostgreSQL 16 with a Flyway migration per schema change. Applied migrations are never edited | A Testcontainers integration test per persistence path |
-| R-APP-5 | The UI lists, creates, changes status, sets due dates and deletes tasks, and shows load and error states. Task ids are validated as UUIDs before building request URLs | Vitest and Testing Library; one Playwright journey |
+| R-APP-5 | The UI lists, creates, changes status, sets due dates and deletes tasks, shows a task's status history (History button), and shows load and error states. Task ids are validated as UUIDs before building request URLs | Vitest and Testing Library; one Playwright journey |
 | R-APP-6 | Actuator: `health/readiness`, `health/liveness` and `info` with `build.version`. JSON logs. A `Clock` is injected | The smoke test reads `build.version` |
 | R-APP-7 | Layers: web → application → domain ← persistence. Entities never leave web. Constructor injection only. No `System.out` | An ArchUnit test |
 
