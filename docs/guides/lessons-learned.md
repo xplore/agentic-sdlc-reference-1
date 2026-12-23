@@ -89,6 +89,30 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
     `GITHUB_TOKEN` anyway.
   - Check the actor on the first agent push's runs.
 
+**1.5 Agents couldn't run the build on their own PRs.**
+- *Symptom:* the mention agent pushed a fix to an agent PR and reported "./mvnw is denied", even
+  though `--allowedTools` allows `Bash(./mvnw *)`.
+- *Root cause:* `restrict_untrusted_prs` is on by default in `claude-code-action`. The action
+  can't confirm that `claude[bot]` (the author of every agent PR) has write access, so it denies
+  every command that runs code from the checkout. The only sign is a warning in the job log.
+- *Fix:* `restrict_untrusted_prs: false` only where the PR author is `claude[bot]` (mention
+  agent) or the branch is a `claude/*` branch in this repo (CI fixer). Every other PR stays
+  restricted.
+- *Avoid:* after the first agent fix on an agent PR, read its reply for "could not run".
+
+**1.6 A release image build failed with 429 from public.ecr.aws.**
+- *Symptom:* "Build, sign and publish image" failed when pulling the base image.
+- *Root cause:* the anonymous pull rate limit of public.ecr.aws, which is transient.
+- *Fix:* re-run the failed jobs. The tag already exists, so release-please doesn't need to run again.
+- *Avoid:* re-run once before debugging. If it keeps happening, mirror the base image to GHCR.
+
+**1.7 Terraform would make a public repo private again.**
+- *Symptom:* the plan for an unrelated infra change showed `visibility = "public" -> "private"`.
+- *Root cause:* the repo was made public in the GitHub UI, while Terraform's `repo_is_public`
+  was still `false`.
+- *Avoid:* change visibility only through `repo_is_public`, and read every IaC plan line before
+  approving the apply, not just the resources you meant to change.
+
 ## 2. Tokens and secrets
 
 **2.1 Every secret held a literal "-".**

@@ -90,6 +90,8 @@ Each rule prevents a problem met in the reference build. The section numbers poi
   trigger further workflows. Remember that `GITHUB_TOKEN` events don't trigger workflows, except
   `workflow_dispatch` and `repository_dispatch`.
 - **P-4 (§1.4):** every agent workflow checks out with `persist-credentials: false`, so the Claude GitHub App token is git's only credential and agent pushes come from `claude[bot]`, not `github-actions[bot]`. Phase 4 verification includes one agent fix push whose CI runs start without approval, and one deliberately broken agent branch on which the CI fixer starts (`GITHUB_TOKEN` activity never starts `workflow_run`).
+- **P-4b (§1.5):** the mention and CI-fixer agents set `restrict_untrusted_prs: false` only for PRs authored by `claude[bot]` or `claude/*` branches in the repo, so they can run `./mvnw` and `npm` on agent PRs. Every other PR keeps the default.
+- **P-4c (§1.7):** repository visibility is changed only through Terraform's `repo_is_public`, never in the GitHub UI.
 
 **Secrets and bootstrap**
 - **P-5 (§2.1):** write secrets as `printf '%s' "$value" | gh secret set NAME`. Never use
