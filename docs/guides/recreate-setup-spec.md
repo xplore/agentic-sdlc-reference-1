@@ -89,7 +89,7 @@ Each rule prevents a problem met in the reference build. The section numbers poi
 - **P-3 (§1.3):** use `RELEASE_PLEASE_TOKEN` for release-please and for any automation that must
   trigger further workflows. Remember that `GITHUB_TOKEN` events don't trigger workflows, except
   `workflow_dispatch` and `repository_dispatch`.
-- **P-4 (§1.4):** agents that push to existing branches (mention, CI fixer) push as the Claude GitHub App, not with `GITHUB_TOKEN`: check out with `persist-credentials: false`. Phase 4 verification includes one agent fix push whose CI runs start without approval.
+- **P-4 (§1.4):** agents that push to existing branches (mention, CI fixer) push as the Claude GitHub App, not with `GITHUB_TOKEN`: check out with `persist-credentials: false`. Phase 4 verification includes one agent fix push whose CI runs start without approval, and one deliberately broken agent branch on which the CI fixer starts (`GITHUB_TOKEN` activity never starts `workflow_run`).
 
 **Secrets and bootstrap**
 - **P-5 (§2.1):** write secrets as `printf '%s' "$value" | gh secret set NAME`. Never use
@@ -146,6 +146,8 @@ Each rule prevents a problem met in the reference build. The section numbers poi
   `BASE_IMAGE` build argument for local overrides. CI allows one re-run for registry rate limits.
 - **P-24 (§4):** UI tests wait on conditions (`waitFor`, `findBy…`), never on sleeps. Flaky tests
   are filed as bugs.
+- **P-24b (§4):** MockMvc tests pass query values with `.param(...)`, never pre-encoded in the URL string. User text that reaches a request URL in the UI is guarded by a validating regex that throws, then encoded (SonarCloud's request-forgery rule).
+- **P-24c (§5.5c):** every agent that pushes runs the full checks for what it changed before pushing (lint, tests, at least the affected module's `verify`).
 
 **Hosting and deploy**
 - **P-25 (§6.1):** first-run order is:

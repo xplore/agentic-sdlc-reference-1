@@ -22,7 +22,7 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 | 6 | On Windows, run bootstrap from Git Bash with `bash infra/bootstrap.sh` (there is no `make`), check every tool first, and commit `.gitattributes` | [Laptop bootstrap](#3-laptop-bootstrap-windows) |
 | 7 | Never set `track_progress` on agent workflows that trigger on issue labels | [Agents](#5-claude-code-agents-in-github-actions) |
 | 8 | Report every denied tool call as a workflow warning, and keep the agent transcript as an artifact | [Agents](#5-claude-code-agents-in-github-actions) |
-| 9 | List bots in `allowed_bots`, make every agent end with a comment, and make agents push as the Claude App, not `github-actions[bot]`, so their runs aren't held | [Agents](#5-claude-code-agents-in-github-actions) |
+| 9 | List bots in `allowed_bots`, make every agent end with a comment, and make agents push as the Claude App, not `github-actions[bot]`, so their runs aren't held and the CI fixer can start | [Agents](#5-claude-code-agents-in-github-actions) |
 | 10 | Order the first deploy: release an image, then create the hosting services, then deploy | [Render](#6-render-free-tier) |
 | 11 | On Render's free tier, replace services on config change instead of updating them in place | [Render](#6-render-free-tier) |
 | 12 | Read the database name and user from the provider's connection string; never assume them | [Render](#6-render-free-tier) |
@@ -150,6 +150,8 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 | Docker Hub 429, then "Data limit exceeded" from `public.ecr.aws` | Anonymous pull limits on CI runners | Use ECR Public for base images. Allow one re-run for registry limits; it is an infrastructure fault, not a code fault |
 | OTel agent unreadable in the image | `ADD --chmod` left the directory unreadable | Create the directory with `mkdir -m 755` first |
 | A test named `*IT` would never run | There is no failsafe plugin; Surefire runs only `*Test` | Name integration tests `*IntegrationTest`, or add failsafe deliberately |
+| An HTTP-level test of `?q=%20` got `[]` | MockMvc's `get(String)` treats the string as a URI template and encodes it again, so `%20` arrives as the text `%20` | Pass query values with `.param("q", " ")`, never pre-encoded in the URL string |
+| SonarCloud flagged `fetch()` with user text as request forgery, even after `encodeURIComponent` and a length check | Its taint analysis accepts a regular-expression test that throws as a sanitizer, not encoding | Guard user text that reaches a URL with a validating regex (here: no control characters, 1–100 characters), then encode. If it's a true false positive, mark it "safe" in SonarCloud with a reason |
 | Flaky e2e: a created task shown twice | A real race between the initial list load and a create (issue #14) | Treat flakes as bugs: find the race, fix it, and make the test deterministic with `waitFor` on a condition, not a sleep |
 
 ## 5. Claude Code agents in GitHub Actions
@@ -193,6 +195,23 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   outage), the fixer changes nothing, comments the cause and the log line, and suggests a re-run.
   Every run ends with exactly one PR comment.
 - *Avoid:* give every agent an explicit "always finish with one comment" rule.
+
+**5.5b The CI fixer never ran on an agent branch.**
+- *Symptom:* CI failed three times on PR #29, and the CI fixer (`workflow_run` on CI) never
+  started. It never ran on PR #12 either.
+- *Root cause:* every failing run was triggered by a mention-agent push made as
+  `github-actions[bot]`. GitHub doesn't start further workflows, `workflow_run` included, from
+  activity caused by `GITHUB_TOKEN`. This is the same cause as the held runs in §1.4.
+- *Fix (meanwhile):* whoever holds Gate 2 reads the failure and hands the exact error to the
+  mention agent.
+- *Avoid:* make agents push as the Claude App (P-4). Then check the chain once: break CI on an
+  agent branch on purpose and confirm the fixer starts.
+
+**5.5c Agents push without running the full build.**
+- *Symptom:* the mention agent fixed what it was asked and ran the UI tests, but CI then failed on
+  lint (`--deny-warnings`), and later on a backend test it had added itself.
+- *Avoid:* every pushing agent runs `./mvnw verify` (or at least `npm run lint && npm test` plus
+  the affected module's tests) before pushing. Make "run X before you push" part of each request.
 
 **5.6 Agents didn't pick up issues.**
 - *Root cause:*
