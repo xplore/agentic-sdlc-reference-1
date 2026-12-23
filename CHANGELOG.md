@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.2](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.7.1...v0.7.2) (2026-12-23)
+
+
+### Bug fixes
+
+* **api:** bound /actuator/health response time ([#49](https://github.com/xplore/agentic-sdlc-reference-1/issues/49)) ([7054891](https://github.com/xplore/agentic-sdlc-reference-1/commit/70548911973216374297ca6df5314911a59ca70e))
+
+
+### Documentation
+
+* **spec:** 009 bounded /actuator/health response ([#47](https://github.com/xplore/agentic-sdlc-reference-1/issues/47)) ([5efd023](https://github.com/xplore/agentic-sdlc-reference-1/commit/5efd02357ac248a0db9a397fb1165e4311696345))
+
 ## [0.7.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.7.0...v0.7.1) (2026-12-23)
 
 
