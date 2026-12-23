@@ -3,7 +3,7 @@
 | Signal | Tool | On by default | Configured by |
 |---|---|---|---|
 | Errors | Sentry (Spring Boot starter) | Yes, once Sentry is provisioned | `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (Terraform), `SENTRY_RELEASE` (image) |
-| Health | Spring Boot Actuator `/actuator/health/{liveness,readiness}` | Yes | Render health check, smoke tests |
+| Health | Spring Boot Actuator `/actuator/health/{liveness,readiness}`; full `/actuator/health` (component names only) answers UP or DOWN within 10 s even if the database is unresponsive (Hikari `connection-timeout` 5 s) | Yes | Render health check, smoke tests |
 | Version | `/actuator/info` (build info) | Yes | Maven `build-info` |
 | Metrics | Actuator `/actuator/prometheus` | Yes | scrape it, or export with OpenTelemetry |
 | Traces + metrics | OpenTelemetry Java agent, in the image | No (opt-in) | `otlp_endpoint`, `otlp_headers` (Terraform) |
