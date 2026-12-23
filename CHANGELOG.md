@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* **api:** record and show task status history ([#40](https://github.com/xplore/agentic-sdlc-reference-1/issues/40)) ([0e6f4af](https://github.com/xplore/agentic-sdlc-reference-1/commit/0e6f4af682ecea4a0626e2cdbd93da3e0254b43a))
+* **infra:** trust Render proxy and match Terraform to the public repo ([#36](https://github.com/xplore/agentic-sdlc-reference-1/issues/36)) ([7db25b4](https://github.com/xplore/agentic-sdlc-reference-1/commit/7db25b4f9a035ebc58e61303c45791abe650893b))
+
+
+### Documentation
+
+* describe task creation rate limit ([#37](https://github.com/xplore/agentic-sdlc-reference-1/issues/37)) ([0c6c382](https://github.com/xplore/agentic-sdlc-reference-1/commit/0c6c382b935ed3b27f27b1fee9174c53aab651a9))
+* **governance:** state the no-admin-token invariant and mark the private-repo section as fallback ([b56ba3e](https://github.com/xplore/agentic-sdlc-reference-1/commit/b56ba3e84f6aa4d45eeacb7d812a8aa5185a46cd))
+* lessons on restrict_untrusted_prs, ECR rate limits and repo visibility drift ([09039f6](https://github.com/xplore/agentic-sdlc-reference-1/commit/09039f62213a76866251d77ad020576d2f4aa807))
+* **spec:** 007 status change history ([#39](https://github.com/xplore/agentic-sdlc-reference-1/issues/39)) ([1431bce](https://github.com/xplore/agentic-sdlc-reference-1/commit/1431bceaa4aef773252feaf9b651e1cef07c1bcd))
+
 ## [0.6.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 
