@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.6.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* **api:** rate-limit task creation per client ([#35](https://github.com/xplore/agentic-sdlc-reference-1/issues/35)) ([292ee91](https://github.com/xplore/agentic-sdlc-reference-1/commit/292ee9173b356037a2b11a943a8f7fc32faddd38))
+
+
+### Bug fixes
+
+* **agents:** check out without persisting GITHUB_TOKEN ([443a3d7](https://github.com/xplore/agentic-sdlc-reference-1/commit/443a3d7603e351f50352c3e3dbfd7b99c53604d8))
+* **agents:** let the mention agent and CI fixer build agent PRs ([f145ee1](https://github.com/xplore/agentic-sdlc-reference-1/commit/f145ee104391bc66fca34fcc86210fbcad4ef362))
+
+
+### Documentation
+
+* document task search query parameter ([#32](https://github.com/xplore/agentic-sdlc-reference-1/issues/32)) ([33b7251](https://github.com/xplore/agentic-sdlc-reference-1/commit/33b7251bbbbd91a93548969ca009f5b45ad7fb5d))
+* lessons from the search loop (CI fixer never fires, MockMvc, Sonar) ([fdb8a76](https://github.com/xplore/agentic-sdlc-reference-1/commit/fdb8a76fd1207271037b737ee04039d53ac3eff6))
+* record the verified fix for held agent runs ([d6e8e07](https://github.com/xplore/agentic-sdlc-reference-1/commit/d6e8e073515fe8b2f9b47d9d311bf3a48e54bb70))
+* **spec:** 006 rate-limit task creation per client ([#34](https://github.com/xplore/agentic-sdlc-reference-1/issues/34)) ([03eabd4](https://github.com/xplore/agentic-sdlc-reference-1/commit/03eabd4e126ada3ce6f81c546283eae91f20dde0))
+
 ## [0.5.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 
