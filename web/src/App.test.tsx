@@ -4,8 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import type { Task } from './api/tasks';
 
+// Task ids are UUIDs, as the API returns them; the client refuses anything else.
+const ID_1 = '00000000-0000-4000-8000-000000000001';
+const ID_2 = '00000000-0000-4000-8000-000000000002';
+const ID_9 = '00000000-0000-4000-8000-000000000009';
+
 const task = (overrides: Partial<Task> = {}): Task => ({
-  id: '1',
+  id: ID_1,
   title: 'Write spec',
   description: null,
   status: 'TODO',
@@ -44,7 +49,7 @@ describe('App', () => {
   });
 
   it('creates a task', async () => {
-    fetchMock.mockReturnValueOnce(json([])).mockReturnValueOnce(json(task({ id: '2', title: 'Ship it' }), 201));
+    fetchMock.mockReturnValueOnce(json([])).mockReturnValueOnce(json(task({ id: ID_2, title: 'Ship it' }), 201));
     render(<App />);
     await screen.findByText(/no tasks yet/i);
 
@@ -121,7 +126,7 @@ describe('App', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await userEvent.tab();
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith('/api/tasks/1/due-date', expect.objectContaining({ method: 'PUT' })),
+      expect(fetchMock).toHaveBeenCalledWith(`/api/tasks/${ID_1}/due-date`, expect.objectContaining({ method: 'PUT' })),
     );
     const [, init] = fetchMock.mock.calls.at(-1)!;
     expect(JSON.parse(init.body as string)).toEqual({ dueDate: '2026-07-01' });
@@ -168,7 +173,7 @@ describe('App', () => {
     render(<App />);
     await submitWhileLoading();
 
-    const created = task({ id: '9', title: 'Race' });
+    const created = task({ id: ID_9, title: 'Race' });
     list.resolve(response([created]));
     await screen.findByText('Race');
     create.resolve(response(created, 201));
@@ -184,7 +189,7 @@ describe('App', () => {
     render(<App />);
     await submitWhileLoading();
 
-    const created = task({ id: '9', title: 'Race' });
+    const created = task({ id: ID_9, title: 'Race' });
     create.resolve(response(created, 201));
     await createSettled();
     list.resolve(response([created]));
