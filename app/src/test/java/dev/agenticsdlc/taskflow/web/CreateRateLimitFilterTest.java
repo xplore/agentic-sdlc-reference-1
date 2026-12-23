@@ -114,6 +114,28 @@ class CreateRateLimitFilterTest {
     }
 
     @Test
+    void pathParametersAndTrailingSlashShareTheSameLimit() throws Exception {
+      stubCreate();
+      create("8.8.8.8", null, VALID).andExpect(status().isCreated());
+      createAt("/api/tasks;x=1", "8.8.8.8").andExpect(status().isCreated());
+      createAt("/api/tasks;x=2", "8.8.8.8").andExpect(status().isTooManyRequests());
+      createAt("/api/tasks/", "8.8.8.8").andExpect(status().isTooManyRequests());
+      create("8.8.8.8", null, VALID).andExpect(status().isTooManyRequests());
+      verify(service, org.mockito.Mockito.times(2)).create(any(), any(), any());
+    }
+
+    private ResultActions createAt(String path, String remote) throws Exception {
+      return mvc.perform(
+          post(path)
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(VALID)
+              .with(r -> {
+                r.setRemoteAddr(remote);
+                return r;
+              }));
+    }
+
+    @Test
     void forwardedHeaderIsIgnoredWhenProxyNotTrusted() throws Exception {
       stubCreate();
       create("6.6.6.6", "9.9.9.1", VALID);

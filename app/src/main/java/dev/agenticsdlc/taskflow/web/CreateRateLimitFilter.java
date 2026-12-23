@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 import tools.jackson.databind.ObjectMapper;
 
 /** Limits {@code POST /api/tasks} per client. Runs before the controller, so 400s count too. */
@@ -38,7 +39,14 @@ class CreateRateLimitFilter extends OncePerRequestFilter {
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
-    return !("POST".equals(request.getMethod()) && "/api/tasks".equals(request.getRequestURI()));
+    if (!"POST".equals(request.getMethod())) {
+      return true;
+    }
+    // Match on the path Spring MVC routes on: decoded, with ";x=1" path parameters removed.
+    // The raw request URI would let "/api/tasks;x=1" skip the limiter yet still reach the
+    // controller.
+    String path = UrlPathHelper.defaultInstance.getLookupPathForRequest(request);
+    return !("/api/tasks".equals(path) || "/api/tasks/".equals(path));
   }
 
   @Override

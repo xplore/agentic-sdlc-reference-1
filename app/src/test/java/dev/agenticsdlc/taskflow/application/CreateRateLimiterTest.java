@@ -78,12 +78,15 @@ class CreateRateLimiterTest {
 
   @Test
   void evictsOldestWhenNothingExpired() {
-    var limiter = new CreateRateLimiter(5, 2, clock);
+    var limiter = new CreateRateLimiter(1, 2, clock);
     limiter.tryAcquire("a");
     clock.now = clock.now.plusSeconds(1);
     limiter.tryAcquire("b");
     clock.now = clock.now.plusSeconds(1);
     limiter.tryAcquire("c");
     assertThat(limiter.trackedClients()).isEqualTo(2);
+    // "b" kept its count, so it is still limited; "a" was evicted, so it starts fresh.
+    assertThat(limiter.tryAcquire("b").allowed()).isFalse();
+    assertThat(limiter.tryAcquire("a").allowed()).isTrue();
   }
 }
