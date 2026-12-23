@@ -55,3 +55,9 @@ sentry:
   traces-sample-rate: 0.0
   logging:
     minimum-event-level: error
+
+taskflow:
+  rate-limit:
+    create-per-minute: ${TASKFLOW_CREATE_LIMIT_PER_MINUTE:30}
+    trust-proxy: ${TASKFLOW_TRUST_PROXY:false}
+    max-clients: ${TASKFLOW_RATE_LIMIT_MAX_CLIENTS:10000}
