@@ -22,7 +22,7 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 | 6 | On Windows, run bootstrap from Git Bash with `bash infra/bootstrap.sh` (there is no `make`), check every tool first, and commit `.gitattributes` | [Laptop bootstrap](#3-laptop-bootstrap-windows) |
 | 7 | Never set `track_progress` on agent workflows that trigger on issue labels | [Agents](#5-claude-code-agents-in-github-actions) |
 | 8 | Report every denied tool call as a workflow warning, and keep the agent transcript as an artifact | [Agents](#5-claude-code-agents-in-github-actions) |
-| 9 | List bots in `allowed_bots`, and make every agent end with a comment, even when it changed nothing | [Agents](#5-claude-code-agents-in-github-actions) |
+| 9 | List bots in `allowed_bots`, make every agent end with a comment, and make agents push as the Claude App, not `github-actions[bot]`, so their runs aren't held | [Agents](#5-claude-code-agents-in-github-actions) |
 | 10 | Order the first deploy: release an image, then create the hosting services, then deploy | [Render](#6-render-free-tier) |
 | 11 | On Render's free tier, replace services on config change instead of updating them in place | [Render](#6-render-free-tier) |
 | 12 | Read the database name and user from the provider's connection string; never assume them | [Render](#6-render-free-tier) |
@@ -71,14 +71,20 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 - *Avoid:* create that PAT before the first release. Any automation that needs to start other
   workflows needs a PAT or GitHub App token, or must use `workflow_dispatch`.
 
-**1.4 Bot pushes to a human-opened PR wait for approval (`action_required`).**
-- *Symptom:* after an agent pushes to a PR that a person opened, every workflow run shows
-  "completed / action_required", and CI never runs.
-- *Root cause:* GitHub's approval rule for workflow runs started by outside actors, here the
-  `github-actions` bot pushing to a PR it didn't open.
+**1.4 Agent pushes as `github-actions[bot]` wait for approval (`action_required`).**
+- *Symptom:* after the mention agent or the CI fixer pushes a fix to a PR, every workflow run
+  shows "completed / action_required", and CI never runs. This happened on PRs a person opened
+  (#19) and on PRs an agent opened (#24).
+- *Root cause:* those pushes are made as `github-actions[bot]`, and GitHub holds the runs they
+  trigger for a maintainer's approval. Commits and PRs the spec and implement agents create as
+  `claude[bot]` (the Claude GitHub App) are not held.
 - *Fix:* a maintainer approves the runs: the merge box's **Approve and run workflows** button, or
   `POST /actions/runs/{id}/approve`.
-- *Avoid:* let agents open their own PRs. Their pushes to their own PRs weren't held.
+- *Avoid:*
+  - Make agents that push to existing branches authenticate as the Claude GitHub App, not with the
+    workflow's `GITHUB_TOKEN`. Likely fix, still to verify: `actions/checkout` with
+    `persist-credentials: false`, so git doesn't keep using `GITHUB_TOKEN`.
+  - Until then, whoever holds Gate 2 checks for held runs after every agent fix.
 
 ## 2. Tokens and secrets
 

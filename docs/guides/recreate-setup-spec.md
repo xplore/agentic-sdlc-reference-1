@@ -89,7 +89,7 @@ Each rule prevents a problem met in the reference build. The section numbers poi
 - **P-3 (§1.3):** use `RELEASE_PLEASE_TOKEN` for release-please and for any automation that must
   trigger further workflows. Remember that `GITHUB_TOKEN` events don't trigger workflows, except
   `workflow_dispatch` and `repository_dispatch`.
-- **P-4 (§1.4):** agents open their own PRs. Agents don't push to a PR a person opened.
+- **P-4 (§1.4):** agents that push to existing branches (mention, CI fixer) push as the Claude GitHub App, not with `GITHUB_TOKEN`: check out with `persist-credentials: false`. Phase 4 verification includes one agent fix push whose CI runs start without approval.
 
 **Secrets and bootstrap**
 - **P-5 (§2.1):** write secrets as `printf '%s' "$value" | gh secret set NAME`. Never use
