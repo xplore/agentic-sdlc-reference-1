@@ -4,6 +4,9 @@
 # Trivy GIT-0003 only recognises the deprecated `vulnerability_alerts` argument. Alerts are
 # enabled by the github_repository_vulnerability_alerts resource below, which replaces it.
 #trivy:ignore:GIT-0003
+# GIT-0001 flags every public repository. This one is public on purpose: it is a reference
+# project, and only public repos on GitHub Free get rulesets and environment reviewers.
+#trivy:ignore:GIT-0001
 resource "github_repository" "this" {
   name        = var.repository
   description = "Reference platform for an AI-agent-driven SDLC: Claude Code agents, quality gates, IaC, human approval gates."
