@@ -1,9 +1,13 @@
 package dev.agenticsdlc.taskflow.application;
 
-/** Two requests created the same new tag at once and the loser could not find it on retry. */
+/** A tag name clashed with another tag, or two requests created the same new tag at once. */
 public class TagConflictException extends RuntimeException {
 
   public TagConflictException() {
     super("A tag was being created by another request. Try again.");
+  }
+
+  public TagConflictException(String message) {
+    super(message);
   }
 }

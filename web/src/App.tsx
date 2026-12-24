@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tasksApi, type NewTask, type Task, type TaskStatus } from './api/tasks';
+import { TagManager } from './components/TagManager';
 import { TagFilterBar } from './components/TagFilterBar';
 import { TaskForm } from './components/TaskForm';
 import { TaskList } from './components/TaskList';
@@ -25,6 +26,9 @@ export default function App() {
   const searchedRef = useRef('');
   const [activeTags, setActiveTags] = useState<string[]>([]);
   const activeTagsRef = useRef<string[]>([]);
+  const [managingTags, setManagingTags] = useState(false);
+  // Renames and deletions made in Manage tags, applied to the filter when the user returns.
+  const tagChanges = useRef<{ renames: Map<string, string>; deleted: Set<string> } | null>(null);
   const mounted = useRef(false);
   // Bumped when the initial load, a search or a refetch starts; only the newest response is applied.
   const requestSeq = useRef(0);
@@ -112,6 +116,23 @@ export default function App() {
     );
   };
 
+  const recordTagChange = (change: (c: { renames: Map<string, string>; deleted: Set<string> }) => void) => {
+    tagChanges.current ??= { renames: new Map(), deleted: new Set() };
+    change(tagChanges.current);
+  };
+
+  const leaveTagManager = () => {
+    const changes = tagChanges.current;
+    tagChanges.current = null;
+    setManagingTags(false);
+    if (!changes) return;
+    const next = activeTagsRef.current
+      .filter((t) => !changes.deleted.has(t.toLowerCase()))
+      .map((t) => changes.renames.get(t.toLowerCase()) ?? t);
+    // Refetch even when the filter is unchanged: task tags on screen may be stale.
+    applyTags(next);
+  };
+
   const create = (task: NewTask) =>
     run(async () => {
       const created = await tasksApi.create(task);
@@ -143,9 +164,39 @@ export default function App() {
       setTasks((prev) => prev.filter((t) => t.id !== id));
     });
 
+  if (managingTags) {
+    return (
+      <main>
+        <h1>TaskFlow</h1>
+        <TagManager
+          onRenamed={(from, to) =>
+            recordTagChange((c) => {
+              const key = from.toLowerCase();
+              // A tag renamed twice ends at its last name; chains of renames keep the original key.
+              const origin = [...c.renames.entries()].find(([, v]) => v.toLowerCase() === key)?.[0] ?? key;
+              c.renames.set(origin, to);
+            })
+          }
+          onDeleted={(name) =>
+            recordTagChange((c) => {
+              const key = name.toLowerCase();
+              const origin = [...c.renames.entries()].find(([, v]) => v.toLowerCase() === key)?.[0] ?? key;
+              c.renames.delete(origin);
+              c.deleted.add(origin);
+            })
+          }
+          onBack={leaveTagManager}
+        />
+      </main>
+    );
+  }
+
   return (
     <main>
       <h1>TaskFlow</h1>
+      <button type="button" onClick={() => setManagingTags(true)}>
+        Manage tags
+      </button>
       <TaskForm onCreate={create} />
       {error && (
         <p role="alert" className="error">

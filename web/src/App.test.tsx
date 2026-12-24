@@ -416,4 +416,73 @@ describe('App', () => {
       expect(screen.queryByText('New')).not.toBeInTheDocument();
     });
   });
+  describe('manage tags', () => {
+    const tagged = (name: string) => task({ title: `T ${name}`, tags: [{ id: 1, name }] });
+    const noContent = () => Promise.resolve(new Response(null, { status: 204 }));
+
+    it('activeFilterFollowsRenamedTag', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')])) // filter by a
+        .mockReturnValueOnce(json([{ id: 1, name: 'a', taskCount: 1 }]))
+        .mockReturnValueOnce(json({ id: 1, name: 'Server', taskCount: 1 }))
+        .mockReturnValueOnce(json([tagged('Server')]));
+      render(<App />);
+      await userEvent.click(await screen.findByRole('button', { name: 'a' }));
+      await screen.findByRole('group', { name: 'Tag filter' });
+      await userEvent.click(screen.getByRole('button', { name: 'Manage tags' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Rename a' }));
+      const input = screen.getByLabelText('New name for a');
+      await userEvent.clear(input);
+      await userEvent.type(input, 'Server');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('Server');
+      await userEvent.click(screen.getByRole('button', { name: 'Back to tasks' }));
+
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?tag=Server'));
+      expect(await screen.findByText('T Server')).toBeInTheDocument();
+    });
+
+    it('activeFilterDroppedWhenTagDeleted', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([{ id: 1, name: 'a', taskCount: 1 }]))
+        .mockReturnValueOnce(noContent())
+        .mockReturnValueOnce(json([task({ title: 'Untagged' })]));
+      render(<App />);
+      await userEvent.click(await screen.findByRole('button', { name: 'a' }));
+      await screen.findByRole('group', { name: 'Tag filter' });
+      await userEvent.click(screen.getByRole('button', { name: 'Manage tags' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete a' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+      await screen.findByText('No tags yet.');
+      await userEvent.click(screen.getByRole('button', { name: 'Back to tasks' }));
+
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks'));
+      expect(await screen.findByText('Untagged')).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Tag filter' })).not.toBeInTheDocument();
+    });
+
+    it('refetchesTasksAfterManagingTags', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([{ id: 1, name: 'a', taskCount: 1 }]))
+        .mockReturnValueOnce(json({ id: 1, name: 'b', taskCount: 1 }))
+        .mockReturnValueOnce(json([tagged('b')]));
+      render(<App />);
+      await screen.findByText('T a');
+      await userEvent.click(screen.getByRole('button', { name: 'Manage tags' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Rename a' }));
+      const input = screen.getByLabelText('New name for a');
+      await userEvent.clear(input);
+      await userEvent.type(input, 'b');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('b');
+      await userEvent.click(screen.getByRole('button', { name: 'Back to tasks' }));
+
+      expect(await screen.findByText('T b')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks');
+    });
+  });
 });
