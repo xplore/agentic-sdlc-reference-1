@@ -4,16 +4,23 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * A unit of work tracked by TaskFlow.
@@ -27,6 +34,7 @@ public class Task {
 
   public static final int MAX_TITLE_LENGTH = 200;
   public static final int MAX_DESCRIPTION_LENGTH = 2000;
+  public static final int MAX_TAGS = 10;
 
   @Id private UUID id;
 
@@ -48,6 +56,15 @@ public class Task {
 
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
+
+  // Eager + batch: open-in-view is off and list responses must not trigger N+1 selects.
+  @ManyToMany(fetch = FetchType.EAGER)
+  @JoinTable(
+      name = "task_tag",
+      joinColumns = @JoinColumn(name = "task_id"),
+      inverseJoinColumns = @JoinColumn(name = "tag_id"))
+  @BatchSize(size = 50)
+  private Set<Tag> tags = new HashSet<>();
 
   @Version private long version;
 
@@ -120,6 +137,16 @@ public class Task {
     return Optional.of(entry);
   }
 
+  /** Replaces all tags of this task. At most {@link #MAX_TAGS} are allowed. */
+  public void replaceTags(Set<Tag> newTags, Clock clock) {
+    if (newTags.size() > MAX_TAGS) {
+      throw new IllegalArgumentException("a task can have at most " + MAX_TAGS + " tags");
+    }
+    this.tags.clear();
+    this.tags.addAll(newTags);
+    this.updatedAt = clock.instant();
+  }
+
   /** The history entry that records this task's creation. */
   public TaskStatusHistory creationEntry() {
     return TaskStatusHistory.created(id, status, createdAt);
@@ -150,6 +177,10 @@ public class Task {
 
   public LocalDate getDueDate() {
     return dueDate;
+  }
+
+  public Set<Tag> getTags() {
+    return Set.copyOf(tags);
   }
 
   public Instant getCreatedAt() {

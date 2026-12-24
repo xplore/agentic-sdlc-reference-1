@@ -1,5 +1,6 @@
 package dev.agenticsdlc.taskflow.web;
 
+import dev.agenticsdlc.taskflow.domain.Tag;
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.domain.TaskStatusHistory;
@@ -8,6 +9,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 
 /** Request and response bodies for the task API. Entities never leave the web layer. */
@@ -18,7 +21,17 @@ final class TaskDtos {
   record CreateTaskRequest(
       @NotBlank @Size(max = Task.MAX_TITLE_LENGTH) String title,
       @Size(max = Task.MAX_DESCRIPTION_LENGTH) String description,
-      LocalDate dueDate) {}
+      LocalDate dueDate,
+      List<String> tags) {}
+
+  record UpdateTagsRequest(@NotNull List<String> tags) {}
+
+  record TagResponse(long id, String name) {
+
+    static TagResponse from(Tag tag) {
+      return new TagResponse(tag.getId(), tag.getName());
+    }
+  }
 
   record UpdateDueDateRequest(LocalDate dueDate) {}
 
@@ -31,6 +44,7 @@ final class TaskDtos {
       TaskStatus status,
       LocalDate dueDate,
       boolean overdue,
+      List<TagResponse> tags,
       Instant createdAt,
       Instant updatedAt) {
 
@@ -42,6 +56,12 @@ final class TaskDtos {
           task.getStatus(),
           task.getDueDate(),
           overdue,
+          task.getTags().stream()
+              .sorted(
+                  Comparator.comparing((Tag t) -> t.getName().toLowerCase(java.util.Locale.ROOT))
+                      .thenComparing(Tag::getName))
+              .map(TagResponse::from)
+              .toList(),
           task.getCreatedAt(),
           task.getUpdatedAt());
     }

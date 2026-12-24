@@ -1,16 +1,23 @@
 package dev.agenticsdlc.taskflow.application;
 
+import dev.agenticsdlc.taskflow.domain.Tag;
+import dev.agenticsdlc.taskflow.domain.TagName;
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.domain.TaskStatusHistory;
+import dev.agenticsdlc.taskflow.persistence.TagRepository;
 import dev.agenticsdlc.taskflow.persistence.TaskRepository;
 import dev.agenticsdlc.taskflow.persistence.TaskStatusHistoryRepository;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,12 +29,17 @@ public class TaskService {
 
   private final TaskRepository repository;
   private final TaskStatusHistoryRepository historyRepository;
+  private final TagRepository tagRepository;
   private final Clock clock;
 
   public TaskService(
-      TaskRepository repository, TaskStatusHistoryRepository historyRepository, Clock clock) {
+      TaskRepository repository,
+      TaskStatusHistoryRepository historyRepository,
+      TagRepository tagRepository,
+      Clock clock) {
     this.repository = repository;
     this.historyRepository = historyRepository;
+    this.tagRepository = tagRepository;
     this.clock = clock;
   }
 
@@ -72,9 +84,54 @@ public class TaskService {
   }
 
   public Task create(String title, String description, LocalDate dueDate) {
-    Task task = repository.save(Task.create(title, description, dueDate, clock));
+    return create(title, description, dueDate, null);
+  }
+
+  public Task create(String title, String description, LocalDate dueDate, List<String> tagNames) {
+    Task newTask = Task.create(title, description, dueDate, clock);
+    // Validate every tag before touching the database so a bad request leaves nothing behind.
+    Map<String, String> names = normalizeAll(tagNames);
+    newTask.replaceTags(resolveTags(names), clock);
+    Task task = repository.save(newTask);
     historyRepository.save(task.creationEntry());
     return task;
+  }
+
+  public Task replaceTags(UUID id, List<String> tagNames) {
+    Task task = get(id);
+    task.replaceTags(resolveTags(normalizeAll(tagNames)), clock);
+    return task;
+  }
+
+  /** Normalises names and collapses case-insensitive duplicates; the first spelling wins. */
+  private static Map<String, String> normalizeAll(List<String> tagNames) {
+    Map<String, String> byKey = new LinkedHashMap<>();
+    if (tagNames != null) {
+      for (String raw : tagNames) {
+        String name = TagName.normalize(raw);
+        byKey.putIfAbsent(TagName.key(name), name);
+      }
+    }
+    if (byKey.size() > Task.MAX_TAGS) {
+      throw new IllegalArgumentException("a task can have at most " + Task.MAX_TAGS + " tags");
+    }
+    return byKey;
+  }
+
+  private Set<Tag> resolveTags(Map<String, String> namesByKey) {
+    Set<Tag> result = new HashSet<>();
+    if (namesByKey.isEmpty()) {
+      return result;
+    }
+    Map<String, Tag> existing = new LinkedHashMap<>();
+    for (Tag tag : tagRepository.findByNameLowerIn(namesByKey.keySet())) {
+      existing.put(TagName.key(tag.getName()), tag);
+    }
+    namesByKey.forEach((key, name) -> {
+      Tag tag = existing.get(key);
+      result.add(tag != null ? tag : tagRepository.save(Tag.create(name)));
+    });
+    return result;
   }
 
   public Task changeDueDate(UUID id, LocalDate dueDate) {

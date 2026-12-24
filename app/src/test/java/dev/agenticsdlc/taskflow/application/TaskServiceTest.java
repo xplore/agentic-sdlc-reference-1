@@ -7,10 +7,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.agenticsdlc.taskflow.domain.Tag;
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.domain.TaskStatusHistory;
+import dev.agenticsdlc.taskflow.persistence.TagRepository;
 import dev.agenticsdlc.taskflow.persistence.TaskRepository;
 import dev.agenticsdlc.taskflow.persistence.TaskStatusHistoryRepository;
 import java.time.Clock;
@@ -34,12 +36,13 @@ class TaskServiceTest {
 
   @Mock private TaskRepository repository;
   @Mock private TaskStatusHistoryRepository historyRepository;
+  @Mock private TagRepository tagRepository;
   private TaskService service;
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
   @BeforeEach
   void setUp() {
-    service = new TaskService(repository, historyRepository, clock);
+    service = new TaskService(repository, historyRepository, tagRepository, clock);
   }
 
   @Test
@@ -163,7 +166,7 @@ class TaskServiceTest {
 
   @Test
   void overdueUsesInjectedClock() {
-    TaskService svc = new TaskService(repository, historyRepository, june15);
+    TaskService svc = new TaskService(repository, historyRepository, tagRepository, june15);
     Task past = Task.create("a", null, LocalDate.parse("2026-06-14"), june15);
     Task today = Task.create("b", null, LocalDate.parse("2026-06-15"), june15);
     Task none = Task.create("c", null, june15);
@@ -181,7 +184,7 @@ class TaskServiceTest {
 
   @Test
   void rejectsDueDateBeyondFiveYears() {
-    TaskService svc = new TaskService(repository, historyRepository, june15);
+    TaskService svc = new TaskService(repository, historyRepository, tagRepository, june15);
     when(repository.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
 
     assertThat(svc.create("ok", null, LocalDate.parse("2031-06-15")).getDueDate())
@@ -193,7 +196,7 @@ class TaskServiceTest {
 
   @Test
   void changeDueDateSetsClearsAndRejectsTooFar() {
-    TaskService svc = new TaskService(repository, historyRepository, june15);
+    TaskService svc = new TaskService(repository, historyRepository, tagRepository, june15);
     Task task = Task.create("a", null, june15);
     when(repository.findById(task.getId())).thenReturn(Optional.of(task));
 
@@ -279,5 +282,58 @@ class TaskServiceTest {
   void rejectsQueryOf101CodePoints() {
     assertThatThrownBy(() -> service.list(Optional.empty(), Optional.of("😀".repeat(101))))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void reusesExistingTagIgnoringCase() {
+    Tag backend = Tag.create("Backend");
+    when(tagRepository.findByNameLowerIn(any())).thenReturn(List.of(backend));
+    when(repository.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    Task task = service.create("t", null, null, List.of("backend"));
+
+    assertThat(task.getTags()).containsExactly(backend);
+    verify(tagRepository, never()).save(any());
+  }
+
+  @Test
+  void removingTagKeepsIt() {
+    Task task = Task.create("t", null, clock);
+    Tag tag = Tag.create("x");
+    task.replaceTags(java.util.Set.of(tag), clock);
+    when(repository.findById(task.getId())).thenReturn(Optional.of(task));
+
+    service.replaceTags(task.getId(), List.of());
+
+    assertThat(task.getTags()).isEmpty();
+    verify(tagRepository, never()).delete(any());
+    verify(tagRepository, never()).deleteById(any());
+  }
+
+  @Test
+  void duplicatesInRequestCollapse() {
+    when(tagRepository.findByNameLowerIn(any())).thenReturn(List.of());
+    when(tagRepository.save(any(Tag.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(repository.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    Task task = service.create("t", null, null, List.of("a", " A "));
+
+    assertThat(task.getTags()).extracting(Tag::getName).containsExactly("a");
+  }
+
+  @Test
+  void invalidTagTouchesNothing() {
+    assertThatThrownBy(() -> service.create("t", null, null, List.of("ok", " ")))
+        .isInstanceOf(IllegalArgumentException.class);
+    verify(repository, never()).save(any());
+    verify(tagRepository, never()).save(any());
+  }
+
+  @Test
+  void moreThanTenDistinctTagsRejectedButDuplicatesDoNotCount() {
+    List<String> eleven = java.util.stream.IntStream.range(0, 11).mapToObj(i -> "t" + i).toList();
+    assertThatThrownBy(() -> service.create("t", null, null, eleven))
+        .isInstanceOf(IllegalArgumentException.class);
+    verify(repository, never()).save(any());
   }
 }

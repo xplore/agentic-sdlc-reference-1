@@ -55,4 +55,15 @@ class TaskTest {
     task.changeDueDate(null, clock);
     assertThat(task.getDueDate()).isNull();
   }
+
+  @Test
+  void replaceTagsRejectsMoreThan10() {
+    Task task = Task.create("t", null, clock);
+    java.util.Set<Tag> eleven = new java.util.HashSet<>();
+    for (int i = 0; i < 11; i++) {
+      eleven.add(Tag.create("t" + i));
+    }
+    assertThatThrownBy(() -> task.replaceTags(eleven, clock))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }

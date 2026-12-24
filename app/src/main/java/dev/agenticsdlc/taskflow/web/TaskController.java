@@ -8,6 +8,7 @@ import dev.agenticsdlc.taskflow.web.TaskDtos.StatusHistoryResponse;
 import dev.agenticsdlc.taskflow.web.TaskDtos.TaskResponse;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateDueDateRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateStatusRequest;
+import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateTagsRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -54,7 +55,9 @@ class TaskController {
   @PostMapping
   ResponseEntity<TaskResponse> create(@Valid @RequestBody CreateTaskRequest request) {
     TaskResponse created =
-        toResponse(service.create(request.title(), request.description(), request.dueDate()));
+        toResponse(
+            service.create(
+                request.title(), request.description(), request.dueDate(), request.tags()));
     return ResponseEntity.created(URI.create("/api/tasks/" + created.id())).body(created);
   }
 
@@ -67,6 +70,11 @@ class TaskController {
   @PutMapping("/{id}/due-date")
   TaskResponse changeDueDate(@PathVariable UUID id, @RequestBody UpdateDueDateRequest request) {
     return toResponse(service.changeDueDate(id, request.dueDate()));
+  }
+
+  @PutMapping("/{id}/tags")
+  TaskResponse replaceTags(@PathVariable UUID id, @Valid @RequestBody UpdateTagsRequest request) {
+    return toResponse(service.replaceTags(id, request.tags()));
   }
 
   private TaskResponse toResponse(Task task) {
