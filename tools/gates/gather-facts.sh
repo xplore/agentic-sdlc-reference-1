@@ -46,12 +46,13 @@ done < <(jq -r '.[] | select(.filename | test("db/migration/.*\\.sql$")) | selec
 # forged and is ignored. The latest such review wins. Its machine-readable marker
 #   <!-- review-verdict: approve|changes|block; blocking: N; sha: <sha> -->
 # is parsed first; without one, the emoji applies (anything but ✅ counts as blocking). A malformed
-# marker is no verdict. The SHA is the commit GitHub records for the review, and a marker naming
+# marker is no verdict. If the latest review was dismissed, there is no verdict: an older
+# review never takes its place. The SHA is the commit GitHub records for the review, and a marker naming
 # a different commit is no verdict. Only approve with blocking 0 is clean.
 review=$(jq '
   def marker: capture("<!--\\s*review-verdict:\\s*(?<v>approve|changes|block);\\s*blocking:\\s*(?<n>[0-9]+);\\s*sha:\\s*(?<s>[0-9A-Za-z]+)\\s*-->"; "");
-  [.[] | select(.user.login == "claude[bot]" and (.state | IN("PENDING", "DISMISSED") | not) and (.body // "") != "")] | sort_by(.submitted_at) | last
-  | if . == null then null
+  [.[] | select(.user.login == "claude[bot]" and .state != "PENDING" and (.body // "") != "")] | sort_by(.submitted_at) | last
+  | if . == null or .state == "DISMISSED" then null
     elif (.body | test("review-verdict")) then
       ((.body | [marker] | first) as $m
        | if $m == null or $m.s != .commit_id then null

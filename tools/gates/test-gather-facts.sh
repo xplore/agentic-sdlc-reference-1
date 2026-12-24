@@ -74,6 +74,8 @@ check "a review by anyone but claude[bot] is ignored" \
   '[[ "$(review_for "<!-- review-verdict: approve; blocking: 0; sha: abc -->" abc someone)" == null ]]'
 check "a dismissed review is no verdict" \
   '[[ "$(jq -n "[{user:{login:\"claude[bot]\"},state:\"DISMISSED\",body:\"✅ <!-- review-verdict: approve; blocking: 0; sha: abc -->\",commit_id:\"abc\",submitted_at:\"2026-12-24T12:00:00Z\"}]" >"${GH_REVIEWS}"; PATH="${tmp}/bin:${PATH}" REQUIRED_CHECKS=build "${script}" o/r 7 2>/dev/null | jq -c .review)" == null ]]'
+check "a dismissed newer review does not revive an older approve" \
+  '[[ "$(jq -n "[{user:{login:\"claude[bot]\"},state:\"COMMENTED\",body:\"✅\",commit_id:\"abc\",submitted_at:\"2026-12-24T12:00:00Z\"},{user:{login:\"claude[bot]\"},state:\"DISMISSED\",body:\"❌\",commit_id:\"abc\",submitted_at:\"2026-12-24T13:00:00Z\"}]" >"${GH_REVIEWS}"; PATH="${tmp}/bin:${PATH}" REQUIRED_CHECKS=build "${script}" o/r 7 2>/dev/null | jq -c .review)" == null ]]'
 check "the latest claude[bot] review wins" \
   '[[ "$(jq -n "[{user:{login:\"claude[bot]\"},body:\"✅\",commit_id:\"abc\",submitted_at:\"2026-12-24T13:00:00Z\"},{user:{login:\"claude[bot]\"},body:\"⚠️\",commit_id:\"abc\",submitted_at:\"2026-12-24T12:00:00Z\"}]" >"${GH_REVIEWS}"; PATH="${tmp}/bin:${PATH}" REQUIRED_CHECKS=build "${script}" o/r 7 2>/dev/null | jq -c .review)" == "{\"sha\":\"abc\",\"blocking\":0}" ]]'
 

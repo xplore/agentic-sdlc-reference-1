@@ -21,16 +21,18 @@ if grep -nE '^ +(contents|actions|checks|issues|deployments|statuses|packages): 
 # job <name>: that job's block. perms <name>: its permissions as a sorted list.
 job() { awk -v j="  $1:" '$0 == j {on=1; print; next} on && /^  [a-z]/ {exit} on' "${wf}"; }
 perms() { job "$1" | sed -n '/^    permissions:/,/^    [a-z]/p' | grep -E '^      [a-z-]+:' | tr -d ' ' | sort | paste -sd,; }
-job policy | grep -q "needs.mode.outputs.mode == 'shadow'" || fail "the decision job must run in shadow mode only (agent mode acts from #77)"
+[[ "$(job policy)" == *"needs.mode.outputs.mode == 'shadow'"* ]] || fail "the decision job must run in shadow mode only (agent mode acts from #77)"
 [[ "$(perms policy)" == "checks:read,contents:read,pull-requests:read" ]] || fail "policy job permissions changed: $(perms policy)"
 [[ "$(perms gatekeeper)" == "contents:read,issues:read,pull-requests:read" ]] || fail "gatekeeper job must be read-only: $(perms gatekeeper)"
 [[ "$(perms post)" == "contents:read,pull-requests:write" ]] || fail "post job permissions changed: $(perms post)"
 grep -q "id-token" <<<"${code}" && fail "no job may hold id-token: it would let the action mint the write-capable app token"
-# shellcheck disable=SC2016  # literal ${{ }} expressions, not shell expansions
-job gatekeeper | grep -q 'github_token: \${{ github.token }}' || fail "the gatekeeper must get the read-only GITHUB_TOKEN explicitly"
-job gatekeeper | grep -q 'GH_TOKEN' && fail "the gatekeeper job may not set GH_TOKEN"
-job gatekeeper | grep -qE 'claude-code-action' || fail "the agent must run in the gatekeeper job"
-for j in policy post mode; do job "${j}" | grep -q 'claude-code-action' && fail "the agent may run only in the gatekeeper job, not ${j}"; done
+# Job text is captured first, so no early-exiting grep can hit SIGPIPE under pipefail.
+gk=$(job gatekeeper)
+# shellcheck disable=SC2016  # a literal ${{ }} expression, not a shell expansion
+[[ "${gk}" == *'github_token: ${{ github.token }}'* ]] || fail "the gatekeeper must get the read-only GITHUB_TOKEN explicitly"
+[[ "${gk}" == *GH_TOKEN* ]] && fail "the gatekeeper job may not set GH_TOKEN"
+[[ "${gk}" == *claude-code-action* ]] || fail "the agent must run in the gatekeeper job"
+for j in policy post mode; do [[ "$(job "${j}")" == *claude-code-action* ]] && fail "the agent may run only in the gatekeeper job, not ${j}"; done
 
 # The agent's tools in the workflow: read-only gh only, no git, no edits, no MCP writers.
 tools=$(grep -oE -- '--allowedTools "[^"]*"' "${wf}")
