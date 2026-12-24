@@ -30,6 +30,36 @@ variable "agents_enabled" {
   default     = true
 }
 
+variable "gate_mode" {
+  description = "Who decides at the three gates: human (people), shadow (people decide, the gatekeeper app records what it would do) or agent (the gatekeeper app decides). See docs/proposal/gate-mode-flag-analysis.md."
+  type        = string
+  default     = "human"
+  validation {
+    condition     = contains(["human", "shadow", "agent"], var.gate_mode)
+    error_message = "gate_mode must be human, shadow or agent."
+  }
+}
+
+variable "gate_mode_overrides" {
+  description = "Optional per-gate overrides of gate_mode, keyed by gate (spec, merge, deploy). Leave a gate out to use gate_mode."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition     = alltrue([for g, m in var.gate_mode_overrides : contains(["spec", "merge", "deploy"], g) && contains(["human", "shadow", "agent"], m)])
+    error_message = "gate_mode_overrides keys must be spec, merge or deploy, and values human, shadow or agent."
+  }
+}
+
+variable "gatekeeper_app_id" {
+  description = "App ID of the taskflow-gatekeeper GitHub App, the identity that decides at gates in agent mode. Not secret; the private key is the GATEKEEPER_PRIVATE_KEY Actions secret."
+  type        = string
+  default     = "6378100"
+  validation {
+    condition     = can(regex("^[0-9]+$", var.gatekeeper_app_id))
+    error_message = "gatekeeper_app_id must be numeric."
+  }
+}
+
 variable "render_region" {
   description = "Render region for all services."
   type        = string

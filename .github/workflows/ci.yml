@@ -53,8 +53,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Proves the Claude Code hooks still block pushes to main, merges, secrets, guardrail edits...
       - run: .claude/hooks/test-hooks.sh
-      - name: Lint shell scripts (hooks, deploy, bootstrap)
-        run: shellcheck .claude/hooks/*.sh deploy/*.sh infra/bootstrap.sh tools/docs/*.sh tools/metrics/*.sh tools/ops/*.sh
+      # Gate modes (spec 015): the resolver's table test and the gatekeeper check's read-only test.
+      - run: tools/gates/test-resolve-mode.sh
+      - run: tools/gates/test-gatekeeper-check-readonly.sh
+      - name: Lint shell scripts (hooks, deploy, bootstrap, gates)
+        run: shellcheck .claude/hooks/*.sh deploy/*.sh infra/bootstrap.sh tools/docs/*.sh tools/metrics/*.sh tools/ops/*.sh tools/gates/*.sh
 
   e2e:
     name: End-to-end (Playwright for Java)

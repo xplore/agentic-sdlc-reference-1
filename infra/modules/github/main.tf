@@ -68,11 +68,17 @@ locals {
     "size:L"          = { color = "94A3B8", description = "Large change: consider splitting" }
   }
 
-  variables = merge(var.deploy_variables, {
+  # Per-gate overrides become GATE_MODE_<GATE>; a gate without one simply has no variable,
+  # which .github/actions/gate-mode reads as "use GATE_MODE".
+  gate_mode_overrides = { for g, m in var.gate_mode_overrides : "GATE_MODE_${upper(g)}" => m }
+
+  variables = merge(var.deploy_variables, local.gate_mode_overrides, {
     AGENTS_ENABLED     = tostring(var.agents_enabled)
     PROD_APPROVERS     = join(",", var.prod_approvers)
     GUARD_MAIN_ENABLED = tostring(!var.repo_is_public)
     IAC_ENABLED        = "true"
+    GATE_MODE          = var.gate_mode
+    GATEKEEPER_APP_ID  = var.gatekeeper_app_id
   })
 }
 

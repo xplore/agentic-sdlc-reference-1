@@ -41,6 +41,10 @@ module "github" {
   prod_approvers = var.prod_approvers
   agents_enabled = var.agents_enabled
 
+  gate_mode           = var.gate_mode
+  gate_mode_overrides = var.gate_mode_overrides
+  gatekeeper_app_id   = var.gatekeeper_app_id
+
   # Deploy targets published to workflows as repository variables
   deploy_variables = {
     RENDER_STAGING_SERVICE_ID    = module.render.service_ids["staging"]
