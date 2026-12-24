@@ -58,9 +58,9 @@ result=$(jq -c '
     ( [$f.changed_paths[] | select(test("^(\\.github/|\\.claude/|infra/|config/|deploy/)") or . == "CLAUDE.md" or . == "AGENTS.md" or . == "CODEOWNERS" or test("(^|/)CODEOWNERS$"))] as $p
       | item("human_owned_paths"; ($p | length) == 0;
           if ($p | length) > 0 then "human-owned path(s): \($p | join(", "))" else "no human-owned paths changed" end)),
-    ( [$f.migrations[] | select(test("\\b(DROP|RENAME)\\b"; "i"))] | length) as $d
+    ( [$f.migrations[] | select(test("\\b(DROP|RENAME|TRUNCATE)\\b|DELETE\\s+FROM|ALTER\\s+COLUMN\\b[^;]*\\bTYPE\\b"; "i"))] | length) as $d
       | item("destructive_migration"; $d == 0;
-          if $d > 0 then "\($d) migration(s) contain DROP or RENAME" else "no destructive migration" end),
+          if $d > 0 then "\($d) migration(s) contain DROP, RENAME, TRUNCATE, DELETE FROM or ALTER COLUMN TYPE" else "no destructive migration" end),
     ( item("daily_cap"; $f.autonomous_merges_today < 5; "\($f.autonomous_merges_today) autonomous merge(s) today (cap 5)"))
   ] as $items
   | {result: (if all($items[]; .ok) then "pass" else "escalate" end), head_sha: $f.head_sha, items: $items}' "${facts}") || {

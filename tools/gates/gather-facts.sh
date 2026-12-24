@@ -42,10 +42,20 @@ done < <(jq -r '.[] | select(.filename | test("db/migration/.*\\.sql$")) | selec
   | [.filename, "repos/'"${repo}"'/contents/\(.filename)?ref='"${head_sha}"'"] | @tsv' <<<"${files}")
 
 head_date=$(jq -r 'last | .commit.committer.date // ""' <<<"${commits}")
-# The reviewer posts "✅ / ⚠️ / ❌" in a summary comment; anything but ✅ counts as blocking.
+# Verdict: the latest reviewer comment wins. A machine-readable marker
+#   <!-- review-verdict: approve|changes|block; blocking: N; sha: <sha> -->
+# is parsed first; only without any marker does the emoji (✅ / ⚠️ / ❌) apply, and anything but ✅
+# counts as blocking. A malformed marker is no verdict. Only approve with blocking 0 is clean.
 review=$(jq --arg d "${head_date}" --arg sha "${head_sha}" '
-  [.[] | select(.body | test("^\\s*(#+\\s*)?(✅|⚠️|❌)|Verdict.*(✅|⚠️|❌)"))] | last
+  def marker: capture("<!--\\s*review-verdict:\\s*(?<v>approve|changes|block);\\s*blocking:\\s*(?<n>[0-9]+);\\s*sha:\\s*(?<s>[0-9A-Za-z]+)\\s*-->"; "");
+  [.[] | select(.body | test("review-verdict|^\\s*(#+\\s*)?(✅|⚠️|❌)|Verdict.*(✅|⚠️|❌)"))] | last
   | if . == null then null
+    elif (.body | test("review-verdict")) then
+      ((.body | [marker] | first) as $m
+       | if $m == null then null
+         else {sha: $m.s,
+               blocking: (if $m.v == "approve" then ($m.n | tonumber)
+                          else ([($m.n | tonumber), 1] | max) end)} end)
     else {sha: (if .created_at >= $d then $sha else "stale" end),
           blocking: (if (.body | test("^\\s*(#+\\s*)?✅|Verdict.*✅")) then 0 else 1 end)} end' <<<"${comments}")
 

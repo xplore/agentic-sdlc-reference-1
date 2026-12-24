@@ -47,14 +47,17 @@ expect_fail "3 ci-fix attempts (AC2)" ci_fixer_attempts '.ci_fixer_attempts = 3'
 for l in security needs-human governance; do
   expect_fail "label ${l} (AC2)" blocking_labels ".labels += [\"${l}\"]"
 done
-for p in .github/workflows/x.yml .claude/agents/a.md infra/main.tf config/x.xml deploy/a.yml CLAUDE.md AGENTS.md CODEOWNERS .github/CODEOWNERS; do
+for p in .github/workflows/x.yml .claude/settings.json infra/main.tf config/x.xml deploy/smoke-test.sh CLAUDE.md AGENTS.md .github/CODEOWNERS CODEOWNERS; do
   expect_fail "path ${p} (AC2)" human_owned_paths ".changed_paths += [\"${p}\"]"
 done
 expect_fail "DROP migration (AC2)" destructive_migration '.migrations += ["ALTER TABLE t DROP COLUMN c;"]'
 expect_fail "RENAME migration (AC2)" destructive_migration '.migrations += ["ALTER TABLE t RENAME TO u;"]'
+expect_fail "TRUNCATE migration (AC2)" destructive_migration '.migrations += ["TRUNCATE TABLE t;"]'
+expect_fail "DELETE FROM migration (AC2)" destructive_migration '.migrations += ["delete from t where id = 1;"]'
+expect_fail "ALTER COLUMN TYPE migration (AC2)" destructive_migration '.migrations += ["ALTER TABLE t ALTER COLUMN c TYPE bigint;"]'
 expect_fail "5 merges today (AC2)" daily_cap '.autonomous_merges_today = 5'
 
-variant additive '.migrations = ["CREATE TABLE a (id int);", "ALTER TABLE a ADD COLUMN b int;", "CREATE INDEX i ON a (b);"]'
+variant additive '.migrations = ["CREATE TABLE a (id int);", "ALTER TABLE a ADD COLUMN b int;", "CREATE INDEX i ON a (b);", "ALTER TABLE a ADD COLUMN c text NOT NULL DEFAULT '"'"''"'"';", "CREATE UNIQUE INDEX u ON a (c);"]'
 out=$("${script}" "${tmp}/additive.json" 2>/dev/null)
 if [[ "$(jq -r '.items[] | select(.id == "destructive_migration") | .ok' <<<"${out}")" == true ]]; then
   pass "additive migration is fine (AC3)"; else fail "additive migration is fine (AC3)"; fi

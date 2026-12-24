@@ -25,7 +25,7 @@ case "${args}" in
   "api repos/o/r/pulls/7/commits"*) echo '[{"commit":{"message":"feat: x","committer":{"date":"2026-12-24T10:00:00Z"}}},{"commit":{"message":"fix: y [ci-fix]","committer":{"date":"2026-12-24T11:00:00Z"}}}]' ;;
   "api repos/o/r/pulls/7") echo '{"head":{"sha":"abc","ref":"claude/75-x"},"body":"Closes #75","additions":100,"deletions":20,"labels":[{"name":"agent-authored"}]}' ;;
   "api repos/o/r/commits/abc/check-runs"*) echo '{"check_runs":[{"name":"build","conclusion":"success","head_sha":"abc"}]}' ;;
-  "api repos/o/r/issues/7/comments"*) echo '[{"body":"✅ looks good","created_at":"2026-12-24T12:00:00Z"}]' ;;
+  "api repos/o/r/issues/7/comments"*) cat "${GH_COMMENTS}" ;;
   "api repos/o/r/contents/specs?ref=main"*) echo '[{"name":"016-x.md"}]' ;;
   "api repos/o/r/contents/specs/016-x.md"*) b64 'Issue | #75' ;;
   "api repos/o/r/contents/app/src/main/resources/db/migration/V9__x.sql"*) b64 'CREATE TABLE a (id int);' ;;
@@ -34,7 +34,8 @@ esac
 STUB
 chmod +x "${tmp}/bin/gh"
 
-export GH_LOG="${tmp}/log"
+export GH_LOG="${tmp}/log" GH_COMMENTS="${tmp}/comments.json"
+echo '[{"body":"✅ looks good","created_at":"2026-12-24T12:00:00Z"}]' >"${GH_COMMENTS}"
 out=$(PATH="${tmp}/bin:${PATH}" REQUIRED_CHECKS="build|lint" "${script}" o/r 7 2>"${tmp}/err")
 code=$?
 check "exits 0 (AC5)" '[[ ${code} == 0 ]] || { cat "${tmp}/err"; false; }'
@@ -44,6 +45,26 @@ check "changed lines and ci-fix count" '[[ "$(jq -c "[.changed_lines, .ci_fixer_
 check "missing required check is reported as missing" '[[ "$(jq -r ".required_checks[] | select(.name==\"lint\") | .conclusion" <<<"${out}")" == missing ]]'
 check "review parsed as clean on head sha" '[[ "$(jq -c .review <<<"${out}")" == "{\"sha\":\"abc\",\"blocking\":0}" ]]'
 check "migration content captured" '[[ "$(jq -r ".migrations[0]" <<<"${out}")" == "CREATE TABLE a (id int);" ]]'
+
+# Verdict marker (Gate 1 decision on #75). Prints the review fact for a given comment body.
+review_for() {
+  jq -n --arg b "$1" '[{body: $b, created_at: "2026-12-24T12:00:00Z"}]' >"${GH_COMMENTS}"
+  PATH="${tmp}/bin:${PATH}" REQUIRED_CHECKS="build" "${script}" o/r 7 2>/dev/null | jq -c .review
+}
+check "valid marker: approve, blocking 0, head sha" \
+  '[[ "$(review_for "<!-- review-verdict: approve; blocking: 0; sha: abc -->")" == "{\"sha\":\"abc\",\"blocking\":0}" ]]'
+check "marker for an old sha keeps the old sha" \
+  '[[ "$(review_for "✅ fine <!-- review-verdict: approve; blocking: 0; sha: old1 -->")" == "{\"sha\":\"old1\",\"blocking\":0}" ]]'
+check "approve with blocking items is blocking" \
+  '[[ "$(review_for "<!-- review-verdict: approve; blocking: 2; sha: abc -->")" == "{\"sha\":\"abc\",\"blocking\":2}" ]]'
+check "changes and block verdicts are blocking even with blocking 0" \
+  '[[ "$(review_for "<!-- review-verdict: changes; blocking: 0; sha: abc -->")" == "{\"sha\":\"abc\",\"blocking\":1}" && "$(review_for "<!-- review-verdict: block; blocking: 0; sha: abc -->")" == "{\"sha\":\"abc\",\"blocking\":1}" ]]'
+check "malformed marker is no verdict, even with a ✅" \
+  '[[ "$(review_for "✅ <!-- review-verdict: approve; blocking: x; sha: abc -->")" == null ]]'
+check "marker wins over a contradicting emoji" \
+  '[[ "$(review_for "✅ <!-- review-verdict: changes; blocking: 1; sha: abc -->")" == "{\"sha\":\"abc\",\"blocking\":1}" ]]'
+check "no marker falls back to the emoji" \
+  '[[ "$(review_for "✅ looks good")" == "{\"sha\":\"abc\",\"blocking\":0}" && "$(review_for "⚠️ changes suggested")" == "{\"sha\":\"abc\",\"blocking\":1}" ]]'
 
 if ((failures > 0)); then
   echo "${failures} case(s) failed"
