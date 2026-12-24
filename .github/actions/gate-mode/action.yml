@@ -1,12 +1,20 @@
 name: Gate mode
 description: >-
   Resolve the effective mode (human, shadow or agent) for one gate from the repository
-  variables. An invalid value resolves to human with a warning: a typo can only make a
+  variables, which the caller passes in: a composite action cannot read the vars context. An invalid value resolves to human with a warning: a typo can only make a
   gate more human (spec 015, #74).
 inputs:
   gate:
     description: "spec, merge or deploy"
     required: true
+  global:
+    description: "vars.GATE_MODE"
+    required: false
+    default: ""
+  override:
+    description: "vars.GATE_MODE_<GATE> for this gate (for example vars.GATE_MODE_MERGE)"
+    required: false
+    default: ""
 outputs:
   mode:
     description: "human, shadow or agent"
@@ -18,12 +26,10 @@ runs:
       shell: bash
       env:
         GATE: ${{ inputs.gate }}
-        GATE_MODE: ${{ vars.GATE_MODE }}
-        GATE_MODE_SPEC: ${{ vars.GATE_MODE_SPEC }}
-        GATE_MODE_MERGE: ${{ vars.GATE_MODE_MERGE }}
-        GATE_MODE_DEPLOY: ${{ vars.GATE_MODE_DEPLOY }}
+        GATE_MODE: ${{ inputs.global }}
+        OVERRIDE: ${{ inputs.override }}
       run: |
-        if mode=$("${GITHUB_ACTION_PATH}/../../../tools/gates/resolve-mode.sh" "${GATE}"); then
+        if mode=$(env "GATE_MODE_${GATE^^}=${OVERRIDE}" "${GITHUB_ACTION_PATH}/../../../tools/gates/resolve-mode.sh" "${GATE}"); then
           echo "Gate ${GATE}: ${mode}"
         else
           echo "::warning title=Gate mode invalid::Gate ${GATE} has an invalid mode setting, so it stays human. Fix gate_mode in infra/."
