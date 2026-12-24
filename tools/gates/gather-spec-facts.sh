@@ -16,8 +16,8 @@ spec_file=$(jq -r '[.changed_paths[] | select(test("^specs/[^/]+\\.md$"))] | fir
 
 jq --arg spec "${spec_file}" --argjson files "${files}" '
   {head_sha, required_checks, review, linked_issue, changed_paths, labels, autonomous_merges_today,
-   spec_files: [$files[] | select(.filename | startswith("specs/"))
+   spec_files: ([$files[] | select(.filename | startswith("specs/"))
      | {path: .filename, status, previous_filename: (.previous_filename // null)}]
      + [$files[] | select((.filename | startswith("specs/") | not) and ((.previous_filename // "") | startswith("specs/")))
-     | {path: .filename, status, previous_filename}],
+     | {path: .filename, status, previous_filename}]),
    spec_file: (if $spec == "" then null else $spec end)}' <<<"${base}"
