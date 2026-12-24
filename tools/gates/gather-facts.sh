@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Builds the facts JSON for check-merge-policy.sh. Read-only: only `gh api` GET calls.
+# Usage: GH_TOKEN=... tools/gates/gather-facts.sh <owner/repo> <pr>
+# REQUIRED_CHECKS: '|'-separated check-run names (default: the CI and Security gates).
+set -euo pipefail
+
+repo="${1:?owner/repo required}"
+pr="${2:?pr number required}"
+required="${REQUIRED_CHECKS:-Build & test (./mvnw verify)|Guardrail hook tests|Secrets (Gitleaks)|SAST (Semgrep)|Dependency CVEs (OSV-Scanner)|Filesystem & IaC (Trivy)}"
+
+get() { gh api "$@"; }
+
+pull=$(get "repos/${repo}/pulls/${pr}")
+head_sha=$(jq -r .head.sha <<<"${pull}")
+files=$(get "repos/${repo}/pulls/${pr}/files?per_page=100" --paginate | jq -s 'add // []')
+commits=$(get "repos/${repo}/pulls/${pr}/commits?per_page=100" --paginate | jq -s 'add // []')
+checks=$(get "repos/${repo}/commits/${head_sha}/check-runs?per_page=100" | jq '.check_runs // []')
+comments=$(get "repos/${repo}/issues/${pr}/comments?per_page=100" --paginate | jq -s 'add // []')
+
+# Linked issue: "Closes/Fixes/Resolves #n" in the PR body, else the number in the branch name.
+issue=$(jq -r '((.body // "") | capture("(?i)(closes|fixes|resolves) #(?<n>[0-9]+)").n)
+  // (.head.ref | capture("^claude/(?<n>[0-9]+)-").n) // empty' <<<"${pull}" 2>/dev/null || true)
+
+spec_merged=false
+if [[ -n "${issue}" ]]; then
+  specs=$(get "repos/${repo}/contents/specs?ref=main" | jq -r '.[].name')
+  for s in ${specs}; do
+    [[ "${s}" == 000-* || "${s}" == README* ]] && continue
+    if get "repos/${repo}/contents/specs/${s}?ref=main" --jq .content | base64 -d | grep -Eq "#${issue}\b"; then
+      spec_merged=true
+      break
+    fi
+  done
+fi
+
+migrations='[]'
+while IFS=$'\t' read -r name raw; do
+  [[ -z "${name}" ]] && continue
+  body=$(get "${raw}" --jq .content | base64 -d)
+  migrations=$(jq --arg b "${body}" '. + [$b]' <<<"${migrations}")
+done < <(jq -r '.[] | select(.filename | test("db/migration/.*\\.sql$")) | select(.status != "removed")
+  | [.filename, "repos/'"${repo}"'/contents/\(.filename)?ref='"${head_sha}"'"] | @tsv' <<<"${files}")
+
+head_date=$(jq -r 'last | .commit.committer.date // ""' <<<"${commits}")
+# The reviewer posts "✅ / ⚠️ / ❌" in a summary comment; anything but ✅ counts as blocking.
+review=$(jq --arg d "${head_date}" --arg sha "${head_sha}" '
+  [.[] | select(.body | test("^\\s*(#+\\s*)?(✅|⚠️|❌)|Verdict.*(✅|⚠️|❌)"))] | last
+  | if . == null then null
+    else {sha: (if .created_at >= $d then $sha else "stale" end),
+          blocking: (if (.body | test("^\\s*(#+\\s*)?✅|Verdict.*✅")) then 0 else 1 end)} end' <<<"${comments}")
+
+jq -n --argjson pull "${pull}" --argjson files "${files}" --argjson commits "${commits}" \
+  --argjson checks "${checks}" --argjson review "${review}" --argjson migrations "${migrations}" \
+  --arg required "${required}" --arg issue "${issue}" --argjson spec_merged "${spec_merged}" '
+  {
+    head_sha: $pull.head.sha,
+    required_checks: [($required | split("|"))[] as $n
+      | ([$checks[] | select(.name == $n)] | last) as $c
+      | {name: $n, conclusion: ($c.conclusion // "missing"), sha: ($c.head_sha // "missing")}],
+    review: $review,
+    linked_issue: (if $issue == "" then null else ($issue | tonumber) end),
+    spec_merged: $spec_merged,
+    changed_lines: ($pull.additions + $pull.deletions),
+    changed_paths: [$files[] | .filename, (.previous_filename // empty)],
+    migrations: $migrations,
+    labels: [$pull.labels[].name],
+    ci_fixer_attempts: ([$commits[] | select(.commit.message | contains("[ci-fix]"))] | length),
+    autonomous_merges_today: 0
+  }'

@@ -1,0 +1,16 @@
+{
+  "head_sha": "abc123",
+  "required_checks": [
+    {"name": "build", "conclusion": "success", "sha": "abc123"},
+    {"name": "security", "conclusion": "success", "sha": "abc123"}
+  ],
+  "review": {"sha": "abc123", "blocking": 0},
+  "linked_issue": 75,
+  "spec_merged": true,
+  "changed_lines": 120,
+  "changed_paths": ["app/src/main/java/Foo.java", "app/src/main/resources/db/migration/V9__add_col.sql"],
+  "migrations": ["ALTER TABLE task ADD COLUMN note text;", "CREATE TABLE t (id int);", "CREATE INDEX i ON t (id);"],
+  "labels": ["agent-authored"],
+  "ci_fixer_attempts": 0,
+  "autonomous_merges_today": 0
+}
