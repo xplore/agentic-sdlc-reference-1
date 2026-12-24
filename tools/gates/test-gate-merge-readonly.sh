@@ -23,6 +23,11 @@ if grep -nE '^ +(contents|actions|checks|issues|deployments|statuses|packages): 
 perms=$(sed -n '/^  shadow:/,/^    env:/p' "${wf}" | sed -n '/^    permissions:/,/^    [a-z]/p' | grep -E '^      [a-z-]+:' | tr -d ' ' | sort | paste -sd,)
 [[ "${perms}" == "contents:read,id-token:write,pull-requests:write" ]] || fail "shadow job permissions must be exactly contents: read, id-token: write, pull-requests: write (got ${perms})"
 
+# GITHUB_TOKEN only in the steps that need it, never at job level where the agent step inherits it.
+if sed -n '/^  shadow:/,/^    steps:/p' "${wf}" | grep -q 'GH_TOKEN'; then fail "GH_TOKEN must be set per step, not on the shadow job"; fi
+# shellcheck disable=SC2016  # a literal ${{ }} expression, not a shell expansion
+[[ "$(grep -c 'GH_TOKEN: \${{ github.token }}' "${wf}")" == 2 ]] || fail "GH_TOKEN must be set on exactly the policy and post steps"
+
 # The agent's tools in the workflow: read-only gh and git only.
 tools=$(grep -oE -- '--allowedTools "[^"]*"' "${wf}")
 for t in Edit Write "gh pr comment" "gh pr review" "gh pr merge" "gh api" "git push" mcp__; do

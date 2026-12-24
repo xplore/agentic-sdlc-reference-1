@@ -36,6 +36,7 @@ agent "{\"decision\":\"merge it\",\"head_sha\":\"${sha}\"}"
 check "unknown decision escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"unknown decision"* ]]'
 agent '{"decision":"approve","head_sha":"0ld","reasons":[]}'
 check "reasons with a non-object item escalate" 'agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":[1]}"; [[ "$(run 0 exec.json)" == *"malformed"* ]]'
+# Re-set: the check above wrote its own transcript.
 agent '{"decision":"approve","head_sha":"0ld","reasons":[]}'
 check "decision for another commit escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"another commit"* ]]'
 agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":[{\"item\":\"security\",\"ok\":false,\"detail\":\"x\"}]}"
@@ -57,6 +58,26 @@ check "requested_changes that is not a list is ignored" '[[ "${out}" != *"Change
 check "no transcript escalates" '[[ "$(run 0 "")" == *"Decision: \`escalate\`"*"no answer"* ]]'
 check "a failed policy escalates without the agent" '[[ "$(run 1 "")" == *"Decision: \`escalate\`"*"merge policy failed"* ]]'
 check "unevaluable facts escalate" '[[ "$(run 2 "")" == *"Decision: \`escalate\`"*"could not be evaluated"* ]]'
+
+# Posting (not DRY_RUN) with a stubbed gh: first run creates the comment, a later run updates it,
+# and comments by anyone else, or without the marker, are never touched.
+mkdir bin
+cat >bin/gh <<'STUB'
+#!/usr/bin/env bash
+echo "$*" | cut -c1-80 >>gh.log
+case "$*" in
+  *"/comments?per_page=100 --paginate") cat comments.json ;;
+  *) ;;
+esac
+STUB
+chmod +x bin/gh
+post() { PATH="${PWD}/bin:${PATH}" GITHUB_REPOSITORY=o/r PR=7 HEAD_SHA="${sha}" CODE=1 EXEC_FILE='' "${script}" >/dev/null; }
+printf '%s\n' '[{"id":5,"user":{"login":"someone"},"body":"<!-- gate-decision-shadow --> fake"}]' '[]' >comments.json
+: >gh.log; post
+check "first run creates one comment" '[[ "$(grep -c -- "-X POST repos/o/r/issues/7/comments" gh.log)" == 1 && "$(grep -c -- "-X PATCH" gh.log)" == 0 ]]'
+printf '%s\n' '[{"id":5,"user":{"login":"someone"},"body":"<!-- gate-decision-shadow --> fake"}]' '[{"id":9,"user":{"login":"github-actions[bot]"},"body":"<!-- gate-decision-shadow -->\nold"}]' >comments.json
+: >gh.log; post
+check "later run updates its own comment on page 2 and posts none" '[[ "$(grep -c -- "-X PATCH repos/o/r/issues/comments/9" gh.log)" == 1 && "$(grep -c -- "-X POST" gh.log)" == 0 ]]'
 
 if ((failures > 0)); then
   echo "${failures} case(s) failed"

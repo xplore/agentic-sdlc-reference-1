@@ -46,7 +46,6 @@ jobs:
       pull-requests: write
       id-token: write
     env:
-      GH_TOKEN: ${{ github.token }}
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
     steps:
@@ -54,8 +53,13 @@ jobs:
         with:
           persist-credentials: false
 
+      # Not ready means no comment: the run for the last workflow to finish on this head decides.
+      # A PR whose required checks never report gets no shadow comment, which is the safe side;
+      # a person still merges it as today.
       - name: Gather facts and run the merge policy
         id: policy
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" \
             | jq -r --arg ref "${HEAD_BRANCH}" '[.[] | select(.state == "open" and .head.ref == $ref)][0].number // empty')
@@ -93,6 +97,7 @@ jobs:
       - name: Post the shadow decision
         if: ${{ !cancelled() && steps.policy.outputs.ready == 'true' }}
         env:
+          GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.policy.outputs.pr }}
           CODE: ${{ steps.policy.outputs.code }}
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
