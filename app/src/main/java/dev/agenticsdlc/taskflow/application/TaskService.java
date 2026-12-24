@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,16 +31,19 @@ public class TaskService {
   private final TaskRepository repository;
   private final TaskStatusHistoryRepository historyRepository;
   private final TagRepository tagRepository;
+  private final TagCreator tagCreator;
   private final Clock clock;
 
   public TaskService(
       TaskRepository repository,
       TaskStatusHistoryRepository historyRepository,
       TagRepository tagRepository,
+      TagCreator tagCreator,
       Clock clock) {
     this.repository = repository;
     this.historyRepository = historyRepository;
     this.tagRepository = tagRepository;
+    this.tagCreator = tagCreator;
     this.clock = clock;
   }
 
@@ -123,15 +127,38 @@ public class TaskService {
     if (namesByKey.isEmpty()) {
       return result;
     }
-    Map<String, Tag> existing = new LinkedHashMap<>();
-    for (Tag tag : tagRepository.findByNameLowerIn(namesByKey.keySet())) {
-      existing.put(TagName.key(tag.getName()), tag);
+    Map<String, Tag> existing = lookup(namesByKey);
+    boolean raced = false;
+    for (Map.Entry<String, String> entry : namesByKey.entrySet()) {
+      if (existing.containsKey(entry.getKey())) {
+        continue;
+      }
+      try {
+        tagCreator.create(entry.getValue());
+      } catch (DataIntegrityViolationException e) {
+        // Another request created the same tag first; pick it up on the single retry below.
+        raced = true;
+      }
     }
-    namesByKey.forEach((key, name) -> {
+    if (raced || existing.size() < namesByKey.size()) {
+      existing = lookup(namesByKey);
+    }
+    for (String key : namesByKey.keySet()) {
       Tag tag = existing.get(key);
-      result.add(tag != null ? tag : tagRepository.save(Tag.create(name)));
-    });
+      if (tag == null) {
+        throw new TagConflictException();
+      }
+      result.add(tag);
+    }
     return result;
+  }
+
+  private Map<String, Tag> lookup(Map<String, String> namesByKey) {
+    Map<String, Tag> found = new LinkedHashMap<>();
+    for (Tag tag : tagRepository.findByNameLowerIn(namesByKey.keySet())) {
+      found.put(TagName.key(tag.getName()), tag);
+    }
+    return found;
   }
 
   public Task changeDueDate(UUID id, LocalDate dueDate) {

@@ -1,5 +1,6 @@
 package dev.agenticsdlc.taskflow.web;
 
+import dev.agenticsdlc.taskflow.application.TagConflictException;
 import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +25,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(IllegalArgumentException.class)
   ProblemDetail badRequest(IllegalArgumentException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+  }
+
+  @ExceptionHandler(TagConflictException.class)
+  ProblemDetail tagConflict(TagConflictException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
   }
 
   /** A lost optimistic-lock race is a client situation, not a server fault. */

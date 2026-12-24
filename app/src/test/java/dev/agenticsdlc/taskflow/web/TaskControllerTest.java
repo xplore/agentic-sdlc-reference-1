@@ -380,6 +380,22 @@ class TaskControllerTest {
   }
 
   @Test
+  void replaceTagsRaceOnNewTagReturns409ProblemDetail() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(service.replaceTags(eq(id), any()))
+        .thenThrow(new dev.agenticsdlc.taskflow.application.TagConflictException());
+
+    mvc.perform(
+            put("/api/tasks/" + id + "/tags")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tags\":[\"new\"]}"))
+        .andExpect(status().isConflict())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
   void replaceTagsUnknownTaskReturns404() throws Exception {
     UUID id = UUID.randomUUID();
     when(service.replaceTags(eq(id), any())).thenThrow(new TaskNotFoundException(id));

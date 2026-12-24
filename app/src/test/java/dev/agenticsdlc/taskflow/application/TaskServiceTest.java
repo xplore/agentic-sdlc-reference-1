@@ -3,6 +3,7 @@ package dev.agenticsdlc.taskflow.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 class TaskServiceTest {
@@ -37,12 +39,13 @@ class TaskServiceTest {
   @Mock private TaskRepository repository;
   @Mock private TaskStatusHistoryRepository historyRepository;
   @Mock private TagRepository tagRepository;
+  @Mock private TagCreator tagCreator;
   private TaskService service;
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
   @BeforeEach
   void setUp() {
-    service = new TaskService(repository, historyRepository, tagRepository, clock);
+    service = new TaskService(repository, historyRepository, tagRepository, tagCreator, clock);
   }
 
   @Test
@@ -166,7 +169,8 @@ class TaskServiceTest {
 
   @Test
   void overdueUsesInjectedClock() {
-    TaskService svc = new TaskService(repository, historyRepository, tagRepository, june15);
+    TaskService svc =
+        new TaskService(repository, historyRepository, tagRepository, tagCreator, june15);
     Task past = Task.create("a", null, LocalDate.parse("2026-06-14"), june15);
     Task today = Task.create("b", null, LocalDate.parse("2026-06-15"), june15);
     Task none = Task.create("c", null, june15);
@@ -184,7 +188,8 @@ class TaskServiceTest {
 
   @Test
   void rejectsDueDateBeyondFiveYears() {
-    TaskService svc = new TaskService(repository, historyRepository, tagRepository, june15);
+    TaskService svc =
+        new TaskService(repository, historyRepository, tagRepository, tagCreator, june15);
     when(repository.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
 
     assertThat(svc.create("ok", null, LocalDate.parse("2031-06-15")).getDueDate())
@@ -196,7 +201,8 @@ class TaskServiceTest {
 
   @Test
   void changeDueDateSetsClearsAndRejectsTooFar() {
-    TaskService svc = new TaskService(repository, historyRepository, tagRepository, june15);
+    TaskService svc =
+        new TaskService(repository, historyRepository, tagRepository, tagCreator, june15);
     Task task = Task.create("a", null, june15);
     when(repository.findById(task.getId())).thenReturn(Optional.of(task));
 
@@ -293,7 +299,7 @@ class TaskServiceTest {
     Task task = service.create("t", null, null, List.of("backend"));
 
     assertThat(task.getTags()).containsExactly(backend);
-    verify(tagRepository, never()).save(any());
+    verify(tagCreator, never()).create(any());
   }
 
   @Test
@@ -312,8 +318,9 @@ class TaskServiceTest {
 
   @Test
   void duplicatesInRequestCollapse() {
-    when(tagRepository.findByNameLowerIn(any())).thenReturn(List.of());
-    when(tagRepository.save(any(Tag.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(tagRepository.findByNameLowerIn(any()))
+        .thenReturn(List.of())
+        .thenReturn(List.of(Tag.create("a")));
     when(repository.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
 
     Task task = service.create("t", null, null, List.of("a", " A "));
@@ -326,7 +333,7 @@ class TaskServiceTest {
     assertThatThrownBy(() -> service.create("t", null, null, List.of("ok", " ")))
         .isInstanceOf(IllegalArgumentException.class);
     verify(repository, never()).save(any());
-    verify(tagRepository, never()).save(any());
+    verify(tagCreator, never()).create(any());
   }
 
   @Test
@@ -334,6 +341,34 @@ class TaskServiceTest {
     List<String> eleven = java.util.stream.IntStream.range(0, 11).mapToObj(i -> "t" + i).toList();
     assertThatThrownBy(() -> service.create("t", null, null, eleven))
         .isInstanceOf(IllegalArgumentException.class);
+    verify(repository, never()).save(any());
+  }
+
+  @Test
+  void concurrentFirstUseRetriesLookupOnceAndReusesWinnersTag() {
+    Tag winner = Tag.create("New");
+    when(tagRepository.findByNameLowerIn(any())).thenReturn(List.of()).thenReturn(List.of(winner));
+    doThrow(new DataIntegrityViolationException("uq_tag_name_lower"))
+        .when(tagCreator)
+        .create("New");
+    when(repository.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    Task task = service.create("t", null, null, List.of("New"));
+
+    assertThat(task.getTags()).containsExactly(winner);
+    verify(tagRepository, org.mockito.Mockito.times(2)).findByNameLowerIn(any());
+  }
+
+  @Test
+  void concurrentFirstUseStillMissingAfterRetryThrowsConflict() {
+    when(tagRepository.findByNameLowerIn(any())).thenReturn(List.of());
+    doThrow(new DataIntegrityViolationException("uq_tag_name_lower"))
+        .when(tagCreator)
+        .create("New");
+
+    assertThatThrownBy(() -> service.create("t", null, null, List.of("New")))
+        .isInstanceOf(TagConflictException.class);
+    verify(tagRepository, org.mockito.Mockito.times(2)).findByNameLowerIn(any());
     verify(repository, never()).save(any());
   }
 }
