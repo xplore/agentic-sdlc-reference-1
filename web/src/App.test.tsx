@@ -319,6 +319,8 @@ describe('App', () => {
   });
 
   describe('tag filter', () => {
+    afterEach(() => vi.useRealTimers());
+
     const tagged = (name: string, id = ID_1) => task({ id, title: `T ${name}`, tags: [{ id: 1, name }] });
 
     it('clicking a tag filters, second tag adds, clicking active tag removes', async () => {
@@ -360,16 +362,35 @@ describe('App', () => {
     });
 
     it('clear tag filter reloads keeping search text', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
       fetchMock
+        .mockReturnValueOnce(json([tagged('a')]))
         .mockReturnValueOnce(json([tagged('a')]))
         .mockReturnValueOnce(json([tagged('a')]))
         .mockReturnValueOnce(json([tagged('a')]));
       render(<App />);
       await userEvent.click(await screen.findByRole('button', { name: 'a' }));
       await screen.findByRole('group', { name: 'Tag filter' });
+      await userEvent.type(screen.getByLabelText('Search tasks'), 'rep');
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep&tag=a'));
       await userEvent.click(screen.getByRole('button', { name: 'Clear tag filter' }));
       await waitFor(() => expect(screen.queryByRole('group', { name: 'Tag filter' })).not.toBeInTheDocument());
-      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks');
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep');
+    });
+
+    it('refetches with q and tags when search text changes', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      fetchMock
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')]));
+      render(<App />);
+      await userEvent.click(await screen.findByRole('button', { name: 'a' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?tag=a'));
+      await userEvent.type(screen.getByLabelText('Search tasks'), 'rep');
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep&tag=a'));
     });
 
     it('shows no-tag-match message and keeps the filter bar', async () => {

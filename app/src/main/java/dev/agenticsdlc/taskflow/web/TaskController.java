@@ -10,6 +10,9 @@ import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateDueDateRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateStatusRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateTagsRequest;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -39,12 +42,17 @@ class TaskController {
     this.service = service;
   }
 
+  // "tag" is read from the raw request (see below), so springdoc cannot discover it; declare it.
+  @Parameter(
+      name = "tag",
+      in = ParameterIn.QUERY,
+      description = "Tag name; repeat for several (any match). Case-insensitive.",
+      array = @ArraySchema(schema = @Schema(type = "string")))
   @GetMapping
   List<TaskResponse> list(
       @RequestParam Optional<TaskStatus> status,
       @RequestParam Optional<String> q,
-      @Parameter(description = "Tag name; repeat for several (any match). Case-insensitive.")
-          HttpServletRequest request) {
+      @Parameter(hidden = true) HttpServletRequest request) {
     // Read raw values so a comma inside a tag name is not treated as a separator.
     String[] values = request.getParameterValues("tag");
     List<String> tags = values == null ? List.of() : Arrays.asList(values);

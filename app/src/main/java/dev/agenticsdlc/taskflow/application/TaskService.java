@@ -85,7 +85,8 @@ public class TaskService {
       if (!text.isEmpty()) {
         spec = spec.and(TaskSpecifications.matchesText(likePattern(text)));
       }
-      return repository.findAll(spec, Sort.by(Sort.Direction.DESC, "createdAt"));
+      // id breaks ties so tasks created in the same instant keep a stable order.
+      return repository.findAll(spec, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
     }
     if (text.isEmpty()) {
       return status
