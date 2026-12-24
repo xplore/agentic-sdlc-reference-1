@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.12.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.11.0...v0.12.0) (2026-12-24)
+
+
+### Features
+
+* **gates:** gate mode flag and gatekeeper identity check ([#81](https://github.com/xplore/agentic-sdlc-reference-1/issues/81)) ([001efcb](https://github.com/xplore/agentic-sdlc-reference-1/commit/001efcbd5982b5157ec8c395dcf87462e24a8184))
+* **tags:** add tag autocomplete API and input ([#73](https://github.com/xplore/agentic-sdlc-reference-1/issues/73)) ([cdb057d](https://github.com/xplore/agentic-sdlc-reference-1/commit/cdb057d8b369af803d6e71f4a7c5aa2895517208))
+
+
+### Documentation
+
+* analysis of a gate-mode flag ([#58](https://github.com/xplore/agentic-sdlc-reference-1/issues/58)) ([fb80109](https://github.com/xplore/agentic-sdlc-reference-1/commit/fb8010979233eeffca7e88197ca657e722334f76))
+* **spec:** 014 tag autocomplete ([#71](https://github.com/xplore/agentic-sdlc-reference-1/issues/71)) ([a747676](https://github.com/xplore/agentic-sdlc-reference-1/commit/a747676c02eba605e9b4d8cdb1ba928277766916))
+* **spec:** 015 gate mode flag and gatekeeper identity ([#80](https://github.com/xplore/agentic-sdlc-reference-1/issues/80)) ([537d87c](https://github.com/xplore/agentic-sdlc-reference-1/commit/537d87c30c5006d898f6a8e8371464e4726854cf))
+
 ## [0.11.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.10.0...v0.11.0) (2026-12-24)
 
 
