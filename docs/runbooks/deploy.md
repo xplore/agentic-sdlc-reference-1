@@ -10,10 +10,14 @@ SBOM, deploy to staging, smoke test. Check the run summary for the image digest.
 Prerequisites: you are in `PROD_APPROVERS`; the version deployed to staging successfully.
 
 1. *Actions, Deploy, Run workflow.* Environment `production`, version `vX.Y.Z`.
-2. The workflow checks, in order: you are an approver, the version passed staging, the image
-   is signed by this repo's release workflow. Then it deploys **by digest** and runs the
-   read-only smoke test.
-3. Confirm: the run is green, *Deployments, production* shows the version, and
+2. A *preflight* job runs first, before any approval is requested. It checks the environment
+   name, that the version looks like `v1.2.3` (with the `v`), that you are an approver, that
+   the release tag exists, that the version passed staging (production only), and that the
+   image exists. If it fails, fix the request and run again; no approval is wasted.
+3. After the approval, the deploy job repeats its checks, in order: you are an approver, the
+   version passed staging, the image is signed by this repo's release workflow. Then it
+   deploys **by digest** and runs the read-only smoke test.
+4. Confirm: the run is green, *Deployments, production* shows the version, and
    `<PRODUCTION_URL>/actuator/info` reports it.
 
 From a terminal: `gh workflow run deploy.yml -f environment=production -f version=vX.Y.Z`
@@ -22,6 +26,7 @@ From a terminal: `gh workflow run deploy.yml -f environment=production -f versio
 
 | Failed step | Meaning | Action |
 |---|---|---|
+| Preflight (`Check <version> for <environment>`) | The request is invalid, for example version `0.13.0` instead of `v0.13.0`, no such release tag, or no successful staging deploy | Read the error, fix the input, run Deploy again |
 | Gate: production approver | You are not in `PROD_APPROVERS` | Ask an approver; change the list via Terraform |
 | Gate: production only after staging | This version never passed staging | Deploy it to staging first |
 | Gate: image signed | Signature missing or not from this repo's release workflow | **Stop.** Treat as a security incident ([incident.md](incident.md)) |
