@@ -79,7 +79,7 @@ class TagManagementIntegrationTest {
 
     TagSummary renamed = tagService.rename(id, " Server ");
 
-    assertThat(renamed).isEqualTo(new TagSummary(id, "Server", 2));
+    assertThat(renamed).isEqualTo(new TagSummary(id, "Server", 2, "orange"));
     assertThat(tagNames(a)).containsExactly("Server");
     assertThat(tagNames(b)).containsExactly("Server");
     Task afterA = taskService.get(a.getId());

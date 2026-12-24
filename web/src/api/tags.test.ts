@@ -29,6 +29,21 @@ describe('tagsApi', () => {
     });
   });
 
+  it('changeColourRequestShape', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValue(
+      new Response('{"id":3,"name":"x","taskCount":0,"color":"teal"}', {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    await tagsApi.changeColor(3, 'teal');
+    expect(fetchMock).toHaveBeenCalledWith('/api/tags/3/color', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"color":"teal"}',
+    });
+  });
+
   it('deletes with DELETE', async () => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));

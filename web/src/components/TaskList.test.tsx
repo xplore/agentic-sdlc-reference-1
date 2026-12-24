@@ -62,9 +62,18 @@ describe('TaskList history', () => {
 });
 
 describe('TaskList tags', () => {
+  it('showsTagsAsColouredChips', () => {
+    const tagged = { ...task, tags: [{ id: 1, name: 'Backend', color: 'orange' }] };
+    render(<TaskList tasks={[tagged]} onStatusChange={vi.fn()} onDueDateChange={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Backend' })).toHaveStyle({
+      backgroundColor: '#C2410C',
+      color: '#FFFFFF',
+    });
+  });
+
   it('shows tags as buttons', async () => {
     const onTagClick = vi.fn();
-    const tagged = { ...task, tags: [{ id: 1, name: 'Backend' }] };
+    const tagged = { ...task, tags: [{ id: 1, name: 'Backend', color: 'blue' }] };
     render(
       <TaskList
         tasks={[tagged, { ...task, id: 'x', title: 'Plain' }]}

@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import dev.agenticsdlc.taskflow.domain.Tag;
+import dev.agenticsdlc.taskflow.domain.TagColor;
 import dev.agenticsdlc.taskflow.domain.TagNotFoundException;
 import dev.agenticsdlc.taskflow.persistence.TagRepository;
 import dev.agenticsdlc.taskflow.persistence.TagRepository.TagUsage;
@@ -51,13 +53,17 @@ class TagServiceTest {
       public Long getTaskCount() {
         return count;
       }
+
+      public TagColor getColor() {
+        return TagColor.BLUE;
+      }
     };
   }
 
   @Test
   void listMapsUsage() {
     when(tagRepository.findAllWithTaskCount()).thenReturn(List.of(usage(1, "api", 2)));
-    assertThat(service.list()).containsExactly(new TagSummary(1, "api", 2));
+    assertThat(service.list()).containsExactly(new TagSummary(1, "api", 2, "blue"));
   }
 
   @Test
@@ -70,7 +76,7 @@ class TagServiceTest {
     TagSummary result = service.rename(1, " Server ");
 
     assertThat(tag.getName()).isEqualTo("Server");
-    assertThat(result).isEqualTo(new TagSummary(1, "Server", 3));
+    assertThat(result).isEqualTo(new TagSummary(1, "Server", 3, "blue"));
     verify(tagRepository).saveAndFlush(tag);
   }
 
@@ -84,6 +90,45 @@ class TagServiceTest {
     service.rename(1, "Backend");
 
     assertThat(tag.getName()).isEqualTo("Backend");
+  }
+
+  @Test
+  void renameKeepsColour() {
+    Tag tag = tag(1, "api");
+    TagColor before = tag.getColor();
+    when(tagRepository.findById(1L)).thenReturn(Optional.of(tag));
+    when(tagRepository.findByNameIgnoreCase("zzz")).thenReturn(Optional.empty());
+    when(tagRepository.findUsageById(1L)).thenReturn(Optional.of(usage(1, "zzz", 0)));
+
+    service.rename(1, "zzz");
+
+    assertThat(tag.getColor()).isEqualTo(before);
+  }
+
+  @Test
+  void changeColorStoresColour() {
+    Tag tag = tag(1, "api");
+    when(tagRepository.findById(1L)).thenReturn(Optional.of(tag));
+    when(tagRepository.findUsageById(1L)).thenReturn(Optional.of(usage(1, "api", 0)));
+
+    service.changeColor(1, "teal");
+
+    assertThat(tag.getColor()).isEqualTo(TagColor.TEAL);
+    verify(tagRepository).saveAndFlush(tag);
+  }
+
+  @Test
+  void changeColorRejectsInvalidBeforeLoading() {
+    assertThatThrownBy(() -> service.changeColor(1, "Blue"))
+        .isInstanceOf(IllegalArgumentException.class);
+    verifyNoInteractions(tagRepository);
+  }
+
+  @Test
+  void changeColorUnknownTagThrows() {
+    when(tagRepository.findById(9L)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.changeColor(9, "teal"))
+        .isInstanceOf(TagNotFoundException.class);
   }
 
   @Test

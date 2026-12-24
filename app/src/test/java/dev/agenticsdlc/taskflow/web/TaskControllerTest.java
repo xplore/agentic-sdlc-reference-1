@@ -344,7 +344,9 @@ class TaskControllerTest {
         .andExpect(jsonPath("$.tags.length()").value(2))
         .andExpect(jsonPath("$.tags[0].name").value("Backend"))
         .andExpect(jsonPath("$.tags[1].name").value("urgent"))
-        .andExpect(jsonPath("$.tags[0].id").isNumber());
+        .andExpect(jsonPath("$.tags[0].id").isNumber())
+        .andExpect(jsonPath("$.tags[0].color").value("orange"))
+        .andExpect(jsonPath("$.tags[1].color").value("slate"));
   }
 
   @Test

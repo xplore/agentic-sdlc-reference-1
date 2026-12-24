@@ -2,6 +2,7 @@ export interface TagSummary {
   id: number;
   name: string;
   taskCount: number;
+  color: string;
 }
 
 /** An error whose message is safe to show: the server's problem `detail`. */
@@ -38,6 +39,13 @@ export const tagsApi = {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
+    }).then((r) => handle<TagSummary>(r)),
+
+  changeColor: async (id: number, color: string): Promise<TagSummary> =>
+    fetch(`${tagUrl(id)}/color`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ color }),
     }).then((r) => handle<TagSummary>(r)),
 
   remove: async (id: number): Promise<void> => fetch(tagUrl(id), { method: 'DELETE' }).then((r) => handle<void>(r)),

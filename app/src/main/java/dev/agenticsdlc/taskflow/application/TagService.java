@@ -1,6 +1,7 @@
 package dev.agenticsdlc.taskflow.application;
 
 import dev.agenticsdlc.taskflow.domain.Tag;
+import dev.agenticsdlc.taskflow.domain.TagColor;
 import dev.agenticsdlc.taskflow.domain.TagName;
 import dev.agenticsdlc.taskflow.domain.TagNotFoundException;
 import dev.agenticsdlc.taskflow.persistence.TagRepository;
@@ -51,8 +52,20 @@ public class TagService {
         .orElseThrow(() -> new TagNotFoundException(id));
   }
 
+  public TagSummary changeColor(long id, String color) {
+    TagColor parsed = TagColor.forName(color);
+    Tag tag = tagRepository.findById(id).orElseThrow(() -> new TagNotFoundException(id));
+    tag.changeColor(parsed);
+    tagRepository.saveAndFlush(tag);
+    return tagRepository
+        .findUsageById(id)
+        .map(TagService::toSummary)
+        .orElseThrow(() -> new TagNotFoundException(id));
+  }
+
   private static TagSummary toSummary(TagUsage usage) {
-    return new TagSummary(usage.getId(), usage.getName(), usage.getTaskCount());
+    return new TagSummary(
+        usage.getId(), usage.getName(), usage.getTaskCount(), usage.getColor().key());
   }
 
   public void delete(long id) {

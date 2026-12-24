@@ -8,12 +8,14 @@ final class TagDtos {
 
   private TagDtos() {}
 
-  record TagSummaryResponse(long id, String name, long taskCount) {
+  record TagSummaryResponse(long id, String name, long taskCount, String color) {
 
     static TagSummaryResponse from(TagSummary usage) {
-      return new TagSummaryResponse(usage.id(), usage.name(), usage.taskCount());
+      return new TagSummaryResponse(usage.id(), usage.name(), usage.taskCount(), usage.color());
     }
   }
 
   record RenameTagRequest(@NotNull String name) {}
+
+  record ChangeTagColorRequest(@NotNull String color) {}
 }

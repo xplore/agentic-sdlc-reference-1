@@ -3,6 +3,7 @@ export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
 export interface Tag {
   id: number;
   name: string;
+  color: string;
 }
 
 export interface Task {

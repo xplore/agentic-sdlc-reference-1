@@ -26,10 +26,10 @@ final class TaskDtos {
 
   record UpdateTagsRequest(@NotNull List<String> tags) {}
 
-  record TagResponse(long id, String name) {
+  record TagResponse(long id, String name, String color) {
 
     static TagResponse from(Tag tag) {
-      return new TagResponse(tag.getId(), tag.getName());
+      return new TagResponse(tag.getId(), tag.getName(), tag.getColor().key());
     }
   }
 
