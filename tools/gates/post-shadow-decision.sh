@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Posts or updates the single "Gate decision (shadow)" comment on a pull request (spec 016 AC7).
+# Inputs (env): PR, HEAD_SHA, CODE (check-merge-policy exit code), EXEC_FILE (gatekeeper agent
+# transcript, empty when the agent was not asked), policy.json in the working directory.
+# DRY_RUN=1 prints the comment instead of posting it. Its only write is that one PR comment.
+set -euo pipefail
+
+marker="<!-- gate-decision-shadow -->"
+
+# The decision: the policy escalates on its own; otherwise the agent's JSON, validated.
+# Anything unusable (no output, bad JSON, unknown decision, another head SHA) becomes escalate.
+agent_decision() {
+  [[ -n "${EXEC_FILE:-}" && -s "${EXEC_FILE}" ]] || { echo '{"decision":"escalate","why":"the gatekeeper gave no answer"}'; return; }
+  jq -c --arg sha "${HEAD_SHA}" '
+    ([.[] | select(.type == "result") | .result] | last // "")
+    | sub("^\\s*```(json)?\\s*"; "") | sub("\\s*```\\s*$"; "")
+    | (try fromjson catch null) as $d
+    | if $d == null then {decision: "escalate", why: "the gatekeeper answer was not valid JSON"}
+      elif ($d.decision | IN("approve", "request-changes", "escalate")) | not then {decision: "escalate", why: "unknown decision"}
+      elif $d.head_sha != $sha then {decision: "escalate", why: "the gatekeeper reviewed another commit"}
+      elif $d.decision == "approve" and ([$d.reasons[]? | select(.ok != true)] | length) > 0 then {decision: "escalate", why: "approve with a failing reason"}
+      else $d end' "${EXEC_FILE}"
+}
+
+case "${CODE:-}" in
+  0) decision=$(agent_decision) ;;
+  1) decision='{"decision":"escalate","why":"the merge policy failed, so the gatekeeper was not asked"}' ;;
+  *) decision='{"decision":"escalate","why":"the merge policy could not be evaluated (bad or missing facts)"}' ;;
+esac
+
+body=$(jq -rn --argjson d "${decision}" --slurpfile p <(cat policy.json 2>/dev/null || echo '{"items":[]}') \
+  --arg sha "${HEAD_SHA}" --arg marker "${marker}" '
+  ($p[0].items // []) as $items
+  | [ $marker,
+      "### Gate decision (shadow)",
+      "",
+      "Shadow mode: this records what the gatekeeper **would** decide. A person still decides and merges.",
+      "",
+      "**Decision: `\($d.decision)`** for head `\($sha[0:7])`" + (if $d.why then ", because \($d.why)." else "" end),
+      "",
+      "| Policy item | OK | Detail |", "|---|---|---|",
+      ($items[] | "| `\(.id)` | \(if .ok then "✅" else "❌" end) | \(.detail | gsub("\\|"; "\\\\|")) |"),
+      (if ($d.reasons // []) | length > 0 then
+        ("", "| Gatekeeper check | OK | Detail |", "|---|---|---|",
+         ($d.reasons[] | "| \(.item) | \(if .ok then "✅" else "❌" end) | \(.detail | gsub("\\|"; "\\\\|")) |"))
+       else empty end),
+      (if ($d.requested_changes // []) | length > 0 then
+        ("", "Changes it would ask for:", ($d.requested_changes[] | "- \(.)")) else empty end)
+    ] | join("\n")')
+
+if [[ "${DRY_RUN:-}" == 1 ]]; then
+  printf '%s\n' "${body}"
+  exit 0
+fi
+
+existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments?per_page=100" --paginate \
+  --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\")))][0].id // empty")
+if [[ -n "${existing}" ]]; then
+  gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -f body="${body}" >/dev/null
+else
+  gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" -f body="${body}" >/dev/null
+fi
+echo "Shadow decision: $(jq -r .decision <<<"${decision}")"

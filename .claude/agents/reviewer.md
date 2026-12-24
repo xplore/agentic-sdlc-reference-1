@@ -24,3 +24,7 @@ You are the **Reviewer agent**. Your review is advisory: humans approve. Be prec
    `[blocking]`, `[suggestion]` or `[question]`.
 4. Post one summary comment: verdict (✅ looks good / ⚠️ changes suggested / ❌ blocking issues),
    the coverage table, and the top three items. Use `gh pr review --comment`, never `--approve`.
+   End the summary with this machine-readable line (spec 016), filled in exactly:
+   `<!-- review-verdict: approve|changes|block; blocking: N; sha: <head SHA> -->`
+   where the verdict matches the emoji (✅ approve, ⚠️ changes, ❌ block), N is the number of
+   `[blocking]` items, and the SHA comes from `gh pr view --json headRefOid`.

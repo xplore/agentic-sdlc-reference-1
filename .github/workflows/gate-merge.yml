@@ -1,0 +1,98 @@
+# Gate 2 (merge) in shadow mode (spec 016, #75). After CI, Security and the AI review finish on a
+# claude/* pull request, this records what the gatekeeper WOULD decide, as one comment. A person
+# still merges. It never merges, labels, approves or dispatches, in any mode; agent mode acts only
+# from slice 4/5 (#77). It runs the base branch's code only, never the pull request's.
+name: Gate - merge
+
+on:
+  workflow_run:
+    workflows: ["CI", "Security", "Agent - review"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  mode:
+    if: >-
+      vars.AGENTS_ENABLED == 'true' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'claude/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      mode: ${{ steps.gate.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        uses: ./.github/actions/gate-mode
+        with:
+          gate: merge
+
+  shadow:
+    needs: mode
+    if: needs.mode.outputs.mode == 'shadow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Gather facts and run the merge policy
+        id: policy
+        run: |
+          pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" \
+            --jq "[.[] | select(.state == \"open\" and .head.ref == \"${HEAD_BRANCH}\")][0].number // empty")
+          if [[ -z "${pr}" ]]; then echo "No open PR for ${HEAD_BRANCH} at ${HEAD_SHA}."; echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "pr=${pr}" >> "$GITHUB_OUTPUT"
+          tools/gates/gather-facts.sh "${GITHUB_REPOSITORY}" "${pr}" > facts.json
+          # Decide only once every required check and the review have finished on this head.
+          current=$(jq -r .head_sha facts.json)
+          waiting=$(jq '[.required_checks[] | select(.conclusion == "missing" or .conclusion == null)] | length' facts.json)
+          if [[ "${current}" != "${HEAD_SHA}" || "${waiting}" != 0 || "$(jq -r '.review.sha // ""' facts.json)" != "${current}" ]]; then
+            echo "Not ready: head ${current}, ${waiting} required check(s) pending, review on $(jq -r '.review.sha // "none"' facts.json)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          set +e; tools/gates/check-merge-policy.sh facts.json > policy.json; code=$?; set -e
+          echo "code=${code}" >> "$GITHUB_OUTPUT"
+          cat policy.json
+
+      - name: Ask the gatekeeper (only when the policy passed)
+        id: claude
+        if: steps.policy.outputs.ready == 'true' && steps.policy.outputs.code == '0'
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Decide Gate 2 for pull request #${{ steps.policy.outputs.pr }} in ${{ github.repository }}
+            at head ${{ env.HEAD_SHA }}. The deterministic merge policy passed; its result is in
+            policy.json in the working directory. Reply with only the JSON object your instructions
+            define.
+          claude_args: >-
+            --agent gatekeeper
+            --allowedTools "Read,Grep,Glob,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh issue view *),Bash(git log*),Bash(git show *)"
+
+      - name: Post the shadow decision
+        if: steps.policy.outputs.ready == 'true'
+        env:
+          PR: ${{ steps.policy.outputs.pr }}
+          CODE: ${{ steps.policy.outputs.code }}
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: tools/gates/post-shadow-decision.sh
