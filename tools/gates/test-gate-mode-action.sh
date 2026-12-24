@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The gate-mode composite action and its callers (spec 015). Composite actions cannot read the
-# shellcheck disable=SC2016  # literal ${{ }} and ${VAR} text matched in files, not expansions
 # vars context, so callers pass the variables in; each gate must get its own override.
+# shellcheck disable=SC2016  # literal ${{ }} and ${VAR} text matched in files, not expansions
 set -euo pipefail
 
 action=".github/actions/gate-mode/action.yml"
@@ -24,7 +24,8 @@ while IFS= read -r wf; do
       on && /gate:/ {g=$2} on && /global:/ {gl=$0} on && /override:/ {o=$0}
       on && g != "" && gl != "" && o != "" {print g "\t" gl "\t" o; on=0}' "${wf}")
 done < <(grep -l 'actions/gate-mode' .github/workflows/*.yml)
-((callers > 0)) || fail "no callers found"
+uses=$(grep -c 'uses: \./\.github/actions/gate-mode' .github/workflows/*.yml | awk -F: '{n+=$2} END {print n}')
+((callers > 0 && callers == uses)) || fail "parsed ${callers} of ${uses} gate-mode uses: each needs gate, global and override inputs"
 
 # The action resolves each gate from its own override (run the action's script body locally).
 run_action() {
@@ -34,6 +35,7 @@ run_action() {
 [[ "$(run_action merge shadow "")" == shadow ]] || fail "global value is used when there is no override"
 [[ "$(run_action merge shadow agent)" == agent ]] || fail "the override wins"
 [[ "$(run_action deploy "" "")" == human ]] || fail "unset resolves to human"
+run_action merge bogus "" >/dev/null 2>&1 && fail "an invalid value must fail resolution (the action then uses human)"
 grep -q 'env "GATE_MODE_${GATE^^}=${OVERRIDE}"' "${action}" || fail "the action's resolve line changed; update this test"
 
 echo "gate-mode action and its ${callers} callers are wired correctly"
