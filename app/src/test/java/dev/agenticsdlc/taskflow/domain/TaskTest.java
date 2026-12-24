@@ -66,4 +66,23 @@ class TaskTest {
     assertThatThrownBy(() -> task.replaceTags(eleven, clock))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void replaceTagsAcceptsExactly10() {
+    Task task = Task.create("t", null, clock);
+    java.util.Set<Tag> ten = new java.util.HashSet<>();
+    for (int i = 0; i < 10; i++) {
+      ten.add(Tag.create("t" + i));
+    }
+    task.replaceTags(ten, clock);
+    assertThat(task.getTags()).hasSize(10);
+  }
+
+  @Test
+  void initialTagsDoNotMoveUpdatedAt() {
+    Task task = Task.create("t", null, clock);
+    task.setInitialTags(java.util.Set.of(Tag.create("x")));
+    assertThat(task.getTags()).hasSize(1);
+    assertThat(task.getUpdatedAt()).isEqualTo(task.getCreatedAt());
+  }
 }

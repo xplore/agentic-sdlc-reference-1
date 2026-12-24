@@ -93,5 +93,9 @@ cd web && npm run format        # fix UI formatting
 make up && make e2e             # full stack + browser tests
 ```
 
+Database reads are bounded by the PostgreSQL `socketTimeout` (8 s, `application.yml`), and
+Flyway shares that DataSource: a migration step over 8 s needs a raised socketTimeout or a
+separate Flyway connection.
+
 Commits use Conventional Commits (`feat(api): ...`, `fix(ui): ...`), because release-please
 builds the changelog and the version from them.

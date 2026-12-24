@@ -139,12 +139,21 @@ public class Task {
 
   /** Replaces all tags of this task. At most {@link #MAX_TAGS} are allowed. */
   public void replaceTags(Set<Tag> newTags, Clock clock) {
+    setTags(newTags);
+    this.updatedAt = clock.instant();
+  }
+
+  /** Sets the tags of a task being created; unlike replaceTags it leaves updatedAt alone. */
+  public void setInitialTags(Set<Tag> initialTags) {
+    setTags(initialTags);
+  }
+
+  private void setTags(Set<Tag> newTags) {
     if (newTags.size() > MAX_TAGS) {
       throw new IllegalArgumentException("a task can have at most " + MAX_TAGS + " tags");
     }
     this.tags.clear();
     this.tags.addAll(newTags);
-    this.updatedAt = clock.instant();
   }
 
   /** The history entry that records this task's creation. */

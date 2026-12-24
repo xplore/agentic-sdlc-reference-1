@@ -95,7 +95,7 @@ public class TaskService {
     Task newTask = Task.create(title, description, dueDate, clock);
     // Validate every tag before touching the database so a bad request leaves nothing behind.
     Map<String, String> names = normalizeAll(tagNames);
-    newTask.replaceTags(resolveTags(names), clock);
+    newTask.setInitialTags(resolveTags(names));
     Task task = repository.save(newTask);
     historyRepository.save(task.creationEntry());
     return task;
