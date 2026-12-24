@@ -15,10 +15,15 @@ agent_decision() {
     ([.[] | select(.type == "result") | .result] | last // "")
     | sub("^\\s*```(json)?\\s*"; "") | sub("\\s*```\\s*$"; "")
     | (try fromjson catch null) as $d
+    | ["spec_match", "tests_real", "security", "review_findings"] as $needed
     | if $d == null then {decision: "escalate", why: "the gatekeeper answer was not valid JSON"}
+      elif ($d | type) != "object" then {decision: "escalate", why: "the gatekeeper answer was not a JSON object"}
       elif ($d.decision | IN("approve", "request-changes", "escalate")) | not then {decision: "escalate", why: "unknown decision"}
       elif $d.head_sha != $sha then {decision: "escalate", why: "the gatekeeper reviewed another commit"}
-      elif $d.decision == "approve" and ([$d.reasons[]? | select(.ok != true)] | length) > 0 then {decision: "escalate", why: "approve with a failing reason"}
+      elif ($d.reasons | type) != "array" then {decision: "escalate", why: "the gatekeeper reasons were malformed"}
+      elif ($d.reasons | all(type == "object")) | not then {decision: "escalate", why: "the gatekeeper reasons were malformed"}
+      elif $d.decision == "approve" and ($needed | all(. as $n | any($d.reasons[]; .item == $n and .ok == true)) | not)
+        then {decision: "escalate", why: "approve without every check passing"}
       else $d end' "${EXEC_FILE}"
 }
 
@@ -28,24 +33,26 @@ case "${CODE:-}" in
   *) decision='{"decision":"escalate","why":"the merge policy could not be evaluated (bad or missing facts)"}' ;;
 esac
 
+# Agent-written text may echo an injected PR: break @mentions and render it as plain text.
 body=$(jq -rn --argjson d "${decision}" --slurpfile p <(cat policy.json 2>/dev/null || echo '{"items":[]}') \
   --arg sha "${HEAD_SHA}" --arg marker "${marker}" '
+  def plain: tostring | gsub("@"; "@\u200b") | gsub("[\\[\\]<>`|]"; "") | gsub("\n"; " ");
   ($p[0].items // []) as $items
   | [ $marker,
       "### Gate decision (shadow)",
       "",
       "Shadow mode: this records what the gatekeeper **would** decide. A person still decides and merges.",
       "",
-      "**Decision: `\($d.decision)`** for head `\($sha[0:7])`" + (if $d.why then ", because \($d.why)." else "" end),
+      "**Decision: `\($d.decision)`** for head `\($sha[0:7])`" + (if $d.why then ", because \($d.why | plain)." else "" end),
       "",
       "| Policy item | OK | Detail |", "|---|---|---|",
       ($items[] | "| `\(.id)` | \(if .ok then "✅" else "❌" end) | \(.detail | gsub("\\|"; "\\\\|")) |"),
       (if ($d.reasons // []) | length > 0 then
         ("", "| Gatekeeper check | OK | Detail |", "|---|---|---|",
-         ($d.reasons[] | "| \(.item) | \(if .ok then "✅" else "❌" end) | \(.detail | gsub("\\|"; "\\\\|")) |"))
+         ($d.reasons[] | "| \(.item | plain) | \(if .ok == true then "✅" else "❌" end) | \(.detail | plain) |"))
        else empty end),
-      (if ($d.requested_changes // []) | length > 0 then
-        ("", "Changes it would ask for:", ($d.requested_changes[] | "- \(.)")) else empty end)
+      (if ($d.requested_changes | type) == "array" and ($d.requested_changes | length) > 0 then
+        ("", "Changes it would ask for:", ($d.requested_changes[] | "- \(. | plain)")) else empty end)
     ] | join("\n")')
 
 if [[ "${DRY_RUN:-}" == 1 ]]; then

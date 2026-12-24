@@ -19,6 +19,10 @@ grep -q "needs.mode.outputs.mode == 'shadow'" "${wf}" || fail "the decision job 
 [[ "$(sed -n '/^permissions:/,/^[a-z]/p' "${wf}" | grep -cE '^  [a-z-]+:')" == 1 ]] || fail "top-level permissions must be contents: read only"
 if grep -nE '^ +(contents|actions|checks|issues|deployments|statuses|packages): *write' "${wf}"; then fail "only pull-requests: write is allowed"; fi
 
+# The shadow job's permissions, exactly: read code, write its one comment, OIDC for the action.
+perms=$(sed -n '/^  shadow:/,/^    env:/p' "${wf}" | sed -n '/^    permissions:/,/^    [a-z]/p' | grep -E '^      [a-z-]+:' | tr -d ' ' | sort | paste -sd,)
+[[ "${perms}" == "contents:read,id-token:write,pull-requests:write" ]] || fail "shadow job permissions must be exactly contents: read, id-token: write, pull-requests: write (got ${perms})"
+
 # The agent's tools in the workflow: read-only gh and git only.
 tools=$(grep -oE -- '--allowedTools "[^"]*"' "${wf}")
 for t in Edit Write "gh pr comment" "gh pr review" "gh pr merge" "gh api" "git push" mcp__; do

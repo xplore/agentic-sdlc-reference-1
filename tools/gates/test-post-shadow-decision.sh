@@ -16,7 +16,7 @@ sha=$(jq -r .head_sha policy.json)
 # agent <result text>: writes a transcript whose final result is that text.
 agent() { jq -n --arg r "$1" '[{type: "system"}, {type: "result", result: $r}]' >exec.json; }
 run() { DRY_RUN=1 PR=7 HEAD_SHA="${sha}" CODE="$1" EXEC_FILE="${2:-}" "${script}"; }
-ok_reasons='[{"item":"spec_match","ok":true,"detail":"matches"},{"item":"tests_real","ok":true,"detail":"real"}]'
+ok_reasons='[{"item":"spec_match","ok":true,"detail":"matches"},{"item":"tests_real","ok":true,"detail":"real"},{"item":"security","ok":true,"detail":"safe"},{"item":"review_findings","ok":true,"detail":"resolved"}]'
 
 agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":${ok_reasons}}"
 out=$(run 0 exec.json)
@@ -35,9 +35,25 @@ check "prose instead of JSON escalates" '[[ "$(run 0 exec.json)" == *"Decision: 
 agent "{\"decision\":\"merge it\",\"head_sha\":\"${sha}\"}"
 check "unknown decision escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"unknown decision"* ]]'
 agent '{"decision":"approve","head_sha":"0ld","reasons":[]}'
+check "reasons with a non-object item escalate" 'agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":[1]}"; [[ "$(run 0 exec.json)" == *"malformed"* ]]'
+agent '{"decision":"approve","head_sha":"0ld","reasons":[]}'
 check "decision for another commit escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"another commit"* ]]'
 agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":[{\"item\":\"security\",\"ok\":false,\"detail\":\"x\"}]}"
-check "approve with a failing reason escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"failing reason"* ]]'
+check "approve with a failing reason escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"every check"* ]]'
+for v in '"approve"' 123 '[]' null; do
+  agent "${v}"
+  check "non-object answer ${v} escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"* ]]'
+done
+agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":[]}"
+check "approve with no reasons escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"every check"* ]]'
+agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":[{\"item\":\"spec_match\",\"ok\":true,\"detail\":\"x\"}]}"
+check "approve missing three checks escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"every check"* ]]'
+agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":\"all good\"}"
+check "reasons that are not a list escalate" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"malformed"* ]]'
+agent "{\"decision\":\"request-changes\",\"head_sha\":\"${sha}\",\"reasons\":[{\"item\":\"security\",\"ok\":false,\"detail\":\"ping @xplore [x](https://evil) | col\"}],\"requested_changes\":\"not a list\"}"
+out=$(run 0 exec.json)
+check "agent text cannot @mention, link or break the table" '[[ "${out}" != *"@xplore"* && "${out}" != *"](https"* && "${out}" == *"| security | ❌ | ping @"*"xplore x(https://evil)  col |"* ]]'
+check "requested_changes that is not a list is ignored" '[[ "${out}" != *"Changes it would ask for"* ]]'
 check "no transcript escalates" '[[ "$(run 0 "")" == *"Decision: \`escalate\`"*"no answer"* ]]'
 check "a failed policy escalates without the agent" '[[ "$(run 1 "")" == *"Decision: \`escalate\`"*"merge policy failed"* ]]'
 check "unevaluable facts escalate" '[[ "$(run 2 "")" == *"Decision: \`escalate\`"*"could not be evaluated"* ]]'

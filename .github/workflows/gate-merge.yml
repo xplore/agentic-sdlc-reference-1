@@ -58,7 +58,7 @@ jobs:
         id: policy
         run: |
           pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" \
-            --jq "[.[] | select(.state == \"open\" and .head.ref == \"${HEAD_BRANCH}\")][0].number // empty")
+            | jq -r --arg ref "${HEAD_BRANCH}" '[.[] | select(.state == "open" and .head.ref == $ref)][0].number // empty')
           if [[ -z "${pr}" ]]; then echo "No open PR for ${HEAD_BRANCH} at ${HEAD_SHA}."; echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "pr=${pr}" >> "$GITHUB_OUTPUT"
           tools/gates/gather-facts.sh "${GITHUB_REPOSITORY}" "${pr}" > facts.json
@@ -89,8 +89,9 @@ jobs:
             --agent gatekeeper
             --allowedTools "Read,Grep,Glob,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh issue view *),Bash(git log*),Bash(git show *)"
 
+      # Posts even when the gatekeeper step failed or timed out: no answer becomes escalate.
       - name: Post the shadow decision
-        if: steps.policy.outputs.ready == 'true'
+        if: ${{ !cancelled() && steps.policy.outputs.ready == 'true' }}
         env:
           PR: ${{ steps.policy.outputs.pr }}
           CODE: ${{ steps.policy.outputs.code }}
