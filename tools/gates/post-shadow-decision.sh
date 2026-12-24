@@ -28,7 +28,7 @@ agent_decision() {
 }
 
 case "${CODE:-}" in
-  0) decision=$(agent_decision) ;;
+  0) decision=$(agent_decision) || decision='{"decision":"escalate","why":"the gatekeeper transcript could not be read"}' ;;
   1) decision='{"decision":"escalate","why":"the merge policy failed, so the gatekeeper was not asked"}' ;;
   *) decision='{"decision":"escalate","why":"the merge policy could not be evaluated (bad or missing facts)"}' ;;
 esac
@@ -36,7 +36,12 @@ esac
 # Agent-written text may echo an injected PR: break @mentions and render it as plain text.
 body=$(jq -rn --argjson d "${decision}" --slurpfile p <(cat policy.json 2>/dev/null || echo '{"items":[]}') \
   --arg sha "${HEAD_SHA}" --arg marker "${marker}" '
-  def plain: tostring | gsub("@"; "@\u200b") | gsub("[\\[\\]<>`|]"; "") | gsub("\n"; " ");
+  # Also redact anything shaped like a credential and cap the length: the agent could read files.
+  def plain: tostring
+    | gsub("(sk-ant-|gh[opsur]_|github_pat_)[A-Za-z0-9_-]+"; "REDACTED")
+    | gsub("[A-Za-z0-9+/_=-]{40,}"; "REDACTED")
+    | gsub("@"; "@\u200b") | gsub("[\\[\\]<>`|]"; "") | gsub("\n"; " ")
+    | if length > 300 then .[0:300] + "…" else . end;
   ($p[0].items // []) as $items
   | [ $marker,
       "### Gate decision (shadow)",

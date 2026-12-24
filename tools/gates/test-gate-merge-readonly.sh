@@ -15,22 +15,27 @@ code=$(sed -E 's/^\s*#.*$//' "${wf}")
 if grep -nE 'pulls/[^ ]*/merge|gh pr (merge|review|edit)|/labels|--approve|dispatches|gh workflow run|create-github-app-token|ref: *\$\{\{ *github\.event\.workflow_run\.head' <<<"${code}"; then
   fail "gate-merge.yml must not merge, label, approve, dispatch, mint an app token or check out the PR"
 fi
-grep -q "needs.mode.outputs.mode == 'shadow'" "${wf}" || fail "the decision job must run in shadow mode only (agent mode acts from #77)"
 [[ "$(sed -n '/^permissions:/,/^[a-z]/p' "${wf}" | grep -cE '^  [a-z-]+:')" == 1 ]] || fail "top-level permissions must be contents: read only"
 if grep -nE '^ +(contents|actions|checks|issues|deployments|statuses|packages): *write' "${wf}"; then fail "only pull-requests: write is allowed"; fi
 
-# The shadow job's permissions, exactly: read code, write its one comment, OIDC for the action.
-perms=$(sed -n '/^  shadow:/,/^    env:/p' "${wf}" | sed -n '/^    permissions:/,/^    [a-z]/p' | grep -E '^      [a-z-]+:' | tr -d ' ' | sort | paste -sd,)
-[[ "${perms}" == "contents:read,id-token:write,pull-requests:write" ]] || fail "shadow job permissions must be exactly contents: read, id-token: write, pull-requests: write (got ${perms})"
+# job <name>: that job's block. perms <name>: its permissions as a sorted list.
+job() { awk -v j="  $1:" '$0 == j {on=1; print; next} on && /^  [a-z]/ {exit} on' "${wf}"; }
+perms() { job "$1" | sed -n '/^    permissions:/,/^    [a-z]/p' | grep -E '^      [a-z-]+:' | tr -d ' ' | sort | paste -sd,; }
+job policy | grep -q "needs.mode.outputs.mode == 'shadow'" || fail "the decision job must run in shadow mode only (agent mode acts from #77)"
+[[ "$(perms policy)" == "checks:read,contents:read,pull-requests:read" ]] || fail "policy job permissions changed: $(perms policy)"
+[[ "$(perms gatekeeper)" == "contents:read,issues:read,pull-requests:read" ]] || fail "gatekeeper job must be read-only: $(perms gatekeeper)"
+[[ "$(perms post)" == "contents:read,pull-requests:write" ]] || fail "post job permissions changed: $(perms post)"
+grep -q "id-token" <<<"${code}" && fail "no job may hold id-token: it would let the action mint the write-capable app token"
+# shellcheck disable=SC2016  # literal ${{ }} expressions, not shell expansions
+job gatekeeper | grep -q 'github_token: \${{ github.token }}' || fail "the gatekeeper must get the read-only GITHUB_TOKEN explicitly"
+job gatekeeper | grep -q 'GH_TOKEN' && fail "the gatekeeper job may not set GH_TOKEN"
+job gatekeeper | grep -qE 'claude-code-action' || fail "the agent must run in the gatekeeper job"
+for j in policy post mode; do job "${j}" | grep -q 'claude-code-action' && fail "the agent may run only in the gatekeeper job, not ${j}"; done
 
-# GITHUB_TOKEN only in the steps that need it, never at job level where the agent step inherits it.
-if sed -n '/^  shadow:/,/^    steps:/p' "${wf}" | grep -q 'GH_TOKEN'; then fail "GH_TOKEN must be set per step, not on the shadow job"; fi
-# shellcheck disable=SC2016  # a literal ${{ }} expression, not a shell expansion
-[[ "$(grep -c 'GH_TOKEN: \${{ github.token }}' "${wf}")" == 2 ]] || fail "GH_TOKEN must be set on exactly the policy and post steps"
-
-# The agent's tools in the workflow: read-only gh and git only.
+# The agent's tools in the workflow: read-only gh only, no git, no edits, no MCP writers.
 tools=$(grep -oE -- '--allowedTools "[^"]*"' "${wf}")
-for t in Edit Write "gh pr comment" "gh pr review" "gh pr merge" "gh api" "git push" mcp__; do
+[[ -n "${tools}" ]] || fail "the gatekeeper must have an explicit --allowedTools list"
+for t in Edit Write "gh pr comment" "gh pr review" "gh pr merge" "gh pr edit" "gh issue comment" "gh issue edit" "gh api" "gh workflow" "Bash(git" mcp__; do
   [[ "${tools}" == *"${t}"* ]] && fail "gatekeeper may not use ${t}"
 done
 
@@ -42,5 +47,13 @@ for d in approve request-changes escalate; do grep -q "${d}" "${agent}" || fail 
 writes=$(grep -cE -- '-X (POST|PATCH|PUT|DELETE)' "${post}")
 [[ "${writes}" == 2 ]] || fail "post-shadow-decision.sh must have exactly two writes (create or update one comment)"
 grep -E -- '-X (POST|PATCH|PUT|DELETE)' "${post}" | grep -vqE 'issues/(\$\{PR\}/comments|comments/\$\{existing\})' && fail "post-shadow-decision.sh may only write its PR comment"
+
+# Only the reviewer may post PR reviews, and no agent may call the API directly, so a verdict
+# marker cannot be forged by another agent under the same claude[bot] login (spec 016).
+for f in .github/workflows/agent-*.yml; do
+  t=$(grep -oE -- '--allowedTools "[^"]*"' "${f}" || true)
+  [[ "${t}" == *"gh api"* ]] && fail "${f} lets an agent call gh api"
+  [[ "${f}" != *agent-review.yml && "${t}" == *"gh pr review"* ]] && fail "${f} lets a non-reviewer agent post PR reviews"
+done
 
 echo "gate-merge is decision-only"

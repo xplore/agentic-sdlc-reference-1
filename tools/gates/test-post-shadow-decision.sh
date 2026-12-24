@@ -55,6 +55,13 @@ agent "{\"decision\":\"request-changes\",\"head_sha\":\"${sha}\",\"reasons\":[{\
 out=$(run 0 exec.json)
 check "agent text cannot @mention, link or break the table" '[[ "${out}" != *"@xplore"* && "${out}" != *"](https"* && "${out}" == *"| security | ❌ | ping @"*"xplore x(https://evil)  col |"* ]]'
 check "requested_changes that is not a list is ignored" '[[ "${out}" != *"Changes it would ask for"* ]]'
+tok="sk-ant-oat01-$(printf 'A%.0s' {1..50})"
+agent "{\"decision\":\"escalate\",\"head_sha\":\"${sha}\",\"reasons\":[{\"item\":\"security\",\"ok\":false,\"detail\":\"env has ${tok} and ghs_abcdef123 and $(printf 'x%.0s' {1..400})\"}]}"
+out=$(run 0 exec.json)
+check "credential-shaped text is redacted" '[[ "${out}" != *"sk-ant-"* && "${out}" != *"ghs_abc"* && "${out}" == *"REDACTED"* ]]'
+check "agent text is capped" '[[ "$(grep "| security |" <<<"${out}" | wc -c)" -lt 400 ]]'
+printf 'not json' >exec.json
+check "an unreadable transcript escalates and still posts" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"could not be read"* ]]'
 check "no transcript escalates" '[[ "$(run 0 "")" == *"Decision: \`escalate\`"*"no answer"* ]]'
 check "a failed policy escalates without the agent" '[[ "$(run 1 "")" == *"Decision: \`escalate\`"*"merge policy failed"* ]]'
 check "unevaluable facts escalate" '[[ "$(run 2 "")" == *"Decision: \`escalate\`"*"could not be evaluated"* ]]'
