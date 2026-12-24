@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.9.0...v0.10.0) (2026-12-24)
+
+
+### Features
+
+* **tags:** list, rename and delete tags ([#67](https://github.com/xplore/agentic-sdlc-reference-1/issues/67)) ([c13cd0b](https://github.com/xplore/agentic-sdlc-reference-1/commit/c13cd0b28579647e77281bcb60619450bcc1422a))
+
+
+### Documentation
+
+* **spec:** 012 manage tags, rename and delete ([#65](https://github.com/xplore/agentic-sdlc-reference-1/issues/65)) ([a4f26ee](https://github.com/xplore/agentic-sdlc-reference-1/commit/a4f26ee271ee1a8392d1092833377a4611000214))
+
 ## [0.9.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 
