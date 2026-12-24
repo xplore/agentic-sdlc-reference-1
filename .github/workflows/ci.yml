@@ -57,6 +57,7 @@ jobs:
       - run: tools/gates/test-resolve-mode.sh
       - run: tools/gates/test-gatekeeper-check-readonly.sh
       - run: tools/gates/test-gate-mode-action.sh
+      - run: deploy/test-preflight.sh
       - run: tools/gates/test-check-merge-policy.sh
       - run: tools/gates/test-gather-facts.sh
       - run: tools/gates/test-post-shadow-decision.sh
