@@ -14,6 +14,18 @@ variable "agents_enabled" {
   type = bool
 }
 
+variable "gate_mode" {
+  type = string
+}
+
+variable "gate_mode_overrides" {
+  type = map(string)
+}
+
+variable "gatekeeper_app_id" {
+  type = string
+}
+
 variable "deploy_variables" {
   description = "Extra repository variables (deploy targets) for workflows."
   type        = map(string)

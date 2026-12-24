@@ -4,6 +4,11 @@ repository          = "agentic-sdlc-reference-1"
 repo_is_public      = true
 prod_approvers      = ["xplore"]
 agents_enabled      = true
+
+# Gate modes: human | shadow | agent (docs/proposal/gate-mode-flag-analysis.md). Only change
+# these deliberately: agent lets the gatekeeper app decide at that gate.
+gate_mode = "human"
+# gate_mode_overrides = { spec = "shadow" }
 render_region       = "oregon"
 enable_sentry       = true
 sentry_organization = "satishbhatia"

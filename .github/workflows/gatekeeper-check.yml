@@ -1,0 +1,62 @@
+# Gatekeeper check (spec 015, #74): proves the taskflow-gatekeeper app can authenticate and
+# read this repository, and shows the effective gate modes. Read-only: it changes nothing.
+name: Gatekeeper check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Mint a read-only gatekeeper token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.GATEKEEPER_APP_ID }}
+          private-key: ${{ secrets.GATEKEEPER_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: read
+
+      - id: spec
+        uses: ./.github/actions/gate-mode
+        with:
+          gate: spec
+      - id: merge
+        uses: ./.github/actions/gate-mode
+        with:
+          gate: merge
+      - id: deploy
+        uses: ./.github/actions/gate-mode
+        with:
+          gate: deploy
+
+      - name: Read the repository as the gatekeeper
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          SPEC_MODE: ${{ steps.spec.outputs.mode }}
+          MERGE_MODE: ${{ steps.merge.outputs.mode }}
+          DEPLOY_MODE: ${{ steps.deploy.outputs.mode }}
+        run: |
+          repo=$(gh api "repos/${GITHUB_REPOSITORY}" --jq .full_name)
+          open_prs=$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" --jq length)
+          {
+            echo "## Gatekeeper check passed"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| App | \`${APP_SLUG}\` |"
+            echo "| Repository read | \`${repo}\` (${open_prs} open pull requests) |"
+            echo "| Gate 1 (spec) | ${SPEC_MODE} |"
+            echo "| Gate 2 (merge) | ${MERGE_MODE} |"
+            echo "| Gate 3 (deploy) | ${DEPLOY_MODE} |"
+          } >> "${GITHUB_STEP_SUMMARY}"

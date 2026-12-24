@@ -1,0 +1,32 @@
+name: Gate mode
+description: >-
+  Resolve the effective mode (human, shadow or agent) for one gate from the repository
+  variables. An invalid value resolves to human with a warning: a typo can only make a
+  gate more human (spec 015, #74).
+inputs:
+  gate:
+    description: "spec, merge or deploy"
+    required: true
+outputs:
+  mode:
+    description: "human, shadow or agent"
+    value: ${{ steps.resolve.outputs.mode }}
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      env:
+        GATE: ${{ inputs.gate }}
+        GATE_MODE: ${{ vars.GATE_MODE }}
+        GATE_MODE_SPEC: ${{ vars.GATE_MODE_SPEC }}
+        GATE_MODE_MERGE: ${{ vars.GATE_MODE_MERGE }}
+        GATE_MODE_DEPLOY: ${{ vars.GATE_MODE_DEPLOY }}
+      run: |
+        if mode=$("${GITHUB_ACTION_PATH}/../../../tools/gates/resolve-mode.sh" "${GATE}"); then
+          echo "Gate ${GATE}: ${mode}"
+        else
+          echo "::warning title=Gate mode invalid::Gate ${GATE} has an invalid mode setting, so it stays human. Fix gate_mode in infra/."
+          mode=human
+        fi
+        echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
