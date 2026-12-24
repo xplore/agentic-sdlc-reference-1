@@ -35,6 +35,8 @@ jobs:
         uses: ./.github/actions/gate-mode
         with:
           gate: merge
+          global: ${{ vars.GATE_MODE }}
+          override: ${{ vars.GATE_MODE_MERGE }}
 
   # Three jobs so that no job holding a write token runs the agent:
   # policy (read) -> gatekeeper (read-only token, no OIDC) -> post (its one comment).

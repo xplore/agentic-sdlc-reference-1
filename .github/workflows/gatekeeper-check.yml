@@ -30,14 +30,20 @@ jobs:
         uses: ./.github/actions/gate-mode
         with:
           gate: spec
+          global: ${{ vars.GATE_MODE }}
+          override: ${{ vars.GATE_MODE_SPEC }}
       - id: merge
         uses: ./.github/actions/gate-mode
         with:
           gate: merge
+          global: ${{ vars.GATE_MODE }}
+          override: ${{ vars.GATE_MODE_MERGE }}
       - id: deploy
         uses: ./.github/actions/gate-mode
         with:
           gate: deploy
+          global: ${{ vars.GATE_MODE }}
+          override: ${{ vars.GATE_MODE_DEPLOY }}
 
       - name: Read the repository as the gatekeeper
         env:
