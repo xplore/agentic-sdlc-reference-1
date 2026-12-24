@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.13.0...v0.14.0) (2026-12-24)
+
+
+### Features
+
+* **gates:** spec policy script and fact gatherer ([#90](https://github.com/xplore/agentic-sdlc-reference-1/issues/90)) ([7423cd8](https://github.com/xplore/agentic-sdlc-reference-1/commit/7423cd8a918b9a8662a8670e8a8c7a2b34c8cd90))
+
+
+### Bug fixes
+
+* **deploy:** check deploy requests before asking for approval ([#93](https://github.com/xplore/agentic-sdlc-reference-1/issues/93)) ([441ae40](https://github.com/xplore/agentic-sdlc-reference-1/commit/441ae409202bc4087b7e10efb956dd9928d6f16e))
+
 ## [0.13.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.12.0...v0.13.0) (2026-12-24)
 
 

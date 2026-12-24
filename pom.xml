@@ -13,7 +13,7 @@
 
   <groupId>dev.agenticsdlc</groupId>
   <artifactId>taskflow-parent</artifactId>
-  <version>0.13.0</version> <!-- x-release-please-version -->
+  <version>0.14.0</version> <!-- x-release-please-version -->
   <packaging>pom</packaging>
   <name>TaskFlow (Agentic SDLC reference)</name>
   <description>Sample application built and shipped by the agentic SDLC ecosystem.</description>
