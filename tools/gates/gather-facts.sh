@@ -15,7 +15,7 @@ head_sha=$(jq -r .head.sha <<<"${pull}")
 files=$(get "repos/${repo}/pulls/${pr}/files?per_page=100" --paginate | jq -s 'add // []')
 commits=$(get "repos/${repo}/pulls/${pr}/commits?per_page=100" --paginate | jq -s 'add // []')
 checks=$(get "repos/${repo}/commits/${head_sha}/check-runs?per_page=100" | jq '.check_runs // []')
-comments=$(get "repos/${repo}/issues/${pr}/comments?per_page=100" --paginate | jq -s 'add // []')
+reviews=$(get "repos/${repo}/pulls/${pr}/reviews?per_page=100" --paginate | jq -s 'add // []')
 
 # Linked issue: "Closes/Fixes/Resolves #n" in the PR body, else the number in the branch name.
 issue=$(jq -r '((.body // "") | capture("(?i)(closes|fixes|resolves) #(?<n>[0-9]+)").n)
@@ -41,23 +41,26 @@ while IFS=$'\t' read -r name raw; do
 done < <(jq -r '.[] | select(.filename | test("db/migration/.*\\.sql$")) | select(.status != "removed")
   | [.filename, "repos/'"${repo}"'/contents/\(.filename)?ref='"${head_sha}"'"] | @tsv' <<<"${files}")
 
-head_date=$(jq -r 'last | .commit.committer.date // ""' <<<"${commits}")
-# Verdict: the latest reviewer comment wins. A machine-readable marker
+# Verdict: only a PR *review* by claude[bot] counts. Only the reviewer workflow may post reviews
+# (agent-review.yml); any agent can post a plain comment, so a marker in a comment could be
+# forged and is ignored. The latest such review wins. Its machine-readable marker
 #   <!-- review-verdict: approve|changes|block; blocking: N; sha: <sha> -->
-# is parsed first; only without any marker does the emoji (✅ / ⚠️ / ❌) apply, and anything but ✅
-# counts as blocking. A malformed marker is no verdict. Only approve with blocking 0 is clean.
-review=$(jq --arg d "${head_date}" --arg sha "${head_sha}" '
+# is parsed first; without one, the emoji applies (anything but ✅ counts as blocking). A malformed
+# marker is no verdict. If the latest review was dismissed, there is no verdict: an older
+# review never takes its place. The SHA is the commit GitHub records for the review, and a marker naming
+# a different commit is no verdict. Only approve with blocking 0 is clean.
+review=$(jq '
   def marker: capture("<!--\\s*review-verdict:\\s*(?<v>approve|changes|block);\\s*blocking:\\s*(?<n>[0-9]+);\\s*sha:\\s*(?<s>[0-9A-Za-z]+)\\s*-->"; "");
-  [.[] | select(.body | test("review-verdict|^\\s*(#+\\s*)?(✅|⚠️|❌)|Verdict.*(✅|⚠️|❌)"))] | last
-  | if . == null then null
+  [.[] | select(.user.login == "claude[bot]" and .state != "PENDING" and (.body // "") != "")] | sort_by(.submitted_at) | last
+  | if . == null or .state == "DISMISSED" then null
     elif (.body | test("review-verdict")) then
       ((.body | [marker] | first) as $m
-       | if $m == null then null
-         else {sha: $m.s,
+       | if $m == null or $m.s != .commit_id then null
+         else {sha: .commit_id,
                blocking: (if $m.v == "approve" then ($m.n | tonumber)
                           else ([($m.n | tonumber), 1] | max) end)} end)
-    else {sha: (if .created_at >= $d then $sha else "stale" end),
-          blocking: (if (.body | test("^\\s*(#+\\s*)?✅|Verdict.*✅")) then 0 else 1 end)} end' <<<"${comments}")
+    else {sha: .commit_id,
+          blocking: (if (.body | test("^\\s*(#+\\s*)?✅|Verdict.*✅")) then 0 else 1 end)} end' <<<"${reviews}")
 
 jq -n --argjson pull "${pull}" --argjson files "${files}" --argjson commits "${commits}" \
   --argjson checks "${checks}" --argjson review "${review}" --argjson migrations "${migrations}" \
