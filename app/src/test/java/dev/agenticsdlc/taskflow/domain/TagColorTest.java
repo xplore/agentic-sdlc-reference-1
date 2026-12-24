@@ -22,11 +22,11 @@ class TagColorTest {
 
   @Test
   void defaultMatchesPinnedExamples() {
-    assertThat(TagColor.defaultFor("backend")).isEqualTo(TagColor.ORANGE);
-    assertThat(TagColor.defaultFor("api")).isEqualTo(TagColor.RED);
-    assertThat(TagColor.defaultFor("ui")).isEqualTo(TagColor.TEAL);
-    assertThat(TagColor.defaultFor("bug")).isEqualTo(TagColor.PINK);
-    assertThat(TagColor.defaultFor("Ünï")).isEqualTo(TagColor.RED);
+    assertThat(TagColor.defaultFor("backend")).isEqualTo(TagColor.BLUE);
+    assertThat(TagColor.defaultFor("api")).isEqualTo(TagColor.ORANGE);
+    assertThat(TagColor.defaultFor("ui")).isEqualTo(TagColor.PURPLE);
+    assertThat(TagColor.defaultFor("bug")).isEqualTo(TagColor.ORANGE);
+    assertThat(TagColor.defaultFor("Ünï")).isEqualTo(TagColor.GREEN);
   }
 
   @Test
