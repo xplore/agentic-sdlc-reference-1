@@ -13,8 +13,11 @@ mkdir "${tmp}/bin"
 cat >"${tmp}/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
-  *"commits/v1.2.3 "*) echo "abc" ;;
-  *"commits/"*) exit 1 ;;
+  *"git/ref/tags/v1.2.3 "*) echo "commit abc" ;;
+  *"git/ref/tags/v2.0.0 "*) echo "tag t1" ;;
+  *"git/tags/t1 "*) echo "abc" ;;
+  *"git/ref/tags/"*) exit 1 ;;
+  *"commits/"*) echo "abc" ;;
   *"deployments?environment=staging&sha=abc"*) echo "${DEPLOYS-11}" ;;
   *"deployments/11/statuses"*) echo "${STAGED:-true}" ;;
   *) echo "unexpected: $*" >&2; exit 98 ;;
@@ -28,6 +31,10 @@ run TARGET_ENV=production VERSION=v1.2.3 ACTOR=bob
 check "valid production request passes" '[[ $? == 0 ]]'
 run TARGET_ENV=production VERSION=1.2.3 ACTOR=bob
 check "version without v fails, with a hint" '[[ $? != 0 ]] && grep -q "Did you mean v1.2.3" "${tmp}/out"'
+run TARGET_ENV=production VERSION=abc ACTOR=bob
+check "garbage version fails without a misleading hint" '[[ $? != 0 ]] && ! grep -q "Did you mean" "${tmp}/out"'
+run TARGET_ENV=production VERSION=v2.0.0 ACTOR=bob
+check "annotated tag is peeled to its commit" '[[ $? == 0 ]]'
 run TARGET_ENV=prod VERSION=v1.2.3 ACTOR=bob
 check "unknown environment fails" '[[ $? != 0 ]]'
 run TARGET_ENV=production VERSION=v1.2.3 ACTOR=mallory

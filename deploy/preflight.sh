@@ -10,8 +10,11 @@ fail() {
 }
 
 [[ "${TARGET_ENV:-}" =~ ^(staging|production)$ ]] || fail "Unknown environment ${TARGET_ENV:-}"
-[[ "${VERSION:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
-  fail "Version must look like v1.2.3 (got '${VERSION:-}'). Did you mean v${VERSION:-}?"
+if [[ ! "${VERSION:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  hint=""
+  [[ "${VERSION:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && hint=" Did you mean v${VERSION}?"
+  fail "Version must look like v1.2.3 (got '${VERSION:-}').${hint}"
+fi
 
 if [[ "${TARGET_ENV}" == production ]]; then
   ok=false
@@ -20,8 +23,14 @@ if [[ "${TARGET_ENV}" == production ]]; then
   [[ "${ok}" == true ]] || fail "${ACTOR:-} is not in PROD_APPROVERS; production deploys need an approver."
 fi
 
-sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${VERSION}" --jq .sha 2>/dev/null) ||
+# Tags only: commits/<ref> would also resolve a branch of the same name. An annotated tag
+# points at a tag object, so peel it to its commit.
+ref=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${VERSION}" --jq '"\(.object.type) \(.object.sha)"' 2>/dev/null) ||
   fail "No release tag ${VERSION}"
+read -r kind sha <<<"${ref}"
+if [[ "${kind}" == tag ]]; then
+  sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${sha}" --jq .object.sha) || fail "Cannot read tag ${VERSION}"
+fi
 
 if [[ "${TARGET_ENV}" == production ]]; then
   passed=false
