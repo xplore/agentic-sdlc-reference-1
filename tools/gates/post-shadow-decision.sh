@@ -46,7 +46,7 @@ body=$(jq -rn --argjson d "${decision}" --slurpfile p <(cat policy.json 2>/dev/n
       "**Decision: `\($d.decision)`** for head `\($sha[0:7])`" + (if $d.why then ", because \($d.why | plain)." else "" end),
       "",
       "| Policy item | OK | Detail |", "|---|---|---|",
-      ($items[] | "| `\(.id)` | \(if .ok then "✅" else "❌" end) | \(.detail | gsub("\\|"; "\\\\|")) |"),
+      ($items[] | "| `\(.id)` | \(if .ok then "✅" else "❌" end) | \(.detail | plain) |"),
       (if ($d.reasons // []) | length > 0 then
         ("", "| Gatekeeper check | OK | Detail |", "|---|---|---|",
          ($d.reasons[] | "| \(.item | plain) | \(if .ok == true then "✅" else "❌" end) | \(.detail | plain) |"))
@@ -61,7 +61,7 @@ if [[ "${DRY_RUN:-}" == 1 ]]; then
 fi
 
 existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments?per_page=100" --paginate \
-  --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\")))][0].id // empty")
+  | jq -rs --arg m "${marker}" 'add // [] | [.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($m)))][0].id // empty')
 if [[ -n "${existing}" ]]; then
   gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -f body="${body}" >/dev/null
 else

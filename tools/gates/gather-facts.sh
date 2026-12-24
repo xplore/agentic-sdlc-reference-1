@@ -50,7 +50,7 @@ done < <(jq -r '.[] | select(.filename | test("db/migration/.*\\.sql$")) | selec
 # a different commit is no verdict. Only approve with blocking 0 is clean.
 review=$(jq '
   def marker: capture("<!--\\s*review-verdict:\\s*(?<v>approve|changes|block);\\s*blocking:\\s*(?<n>[0-9]+);\\s*sha:\\s*(?<s>[0-9A-Za-z]+)\\s*-->"; "");
-  [.[] | select(.user.login == "claude[bot]" and .state != "PENDING" and (.body // "") != "")] | sort_by(.submitted_at) | last
+  [.[] | select(.user.login == "claude[bot]" and (.state | IN("PENDING", "DISMISSED") | not) and (.body // "") != "")] | sort_by(.submitted_at) | last
   | if . == null then null
     elif (.body | test("review-verdict")) then
       ((.body | [marker] | first) as $m
