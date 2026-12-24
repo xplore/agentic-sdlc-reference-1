@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -321,7 +321,8 @@ describe('App', () => {
   describe('tag filter', () => {
     afterEach(() => vi.useRealTimers());
 
-    const tagged = (name: string, id = ID_1) => task({ id, title: `T ${name}`, tags: [{ id: 1, name }] });
+    const tagged = (name: string, id = ID_1) =>
+      task({ id, title: `T ${name}`, tags: [{ id: 1, name, color: 'blue' }] });
 
     it('clicking a tag filters, second tag adds, clicking active tag removes', async () => {
       fetchMock
@@ -343,8 +344,8 @@ describe('App', () => {
     it('adds a second tag with OR and removes an active one', async () => {
       const both = task({
         tags: [
-          { id: 1, name: 'a' },
-          { id: 2, name: 'b' },
+          { id: 1, name: 'a', color: 'blue' },
+          { id: 2, name: 'b', color: 'green' },
         ],
       });
       fetchMock
@@ -417,7 +418,7 @@ describe('App', () => {
     });
   });
   describe('manage tags', () => {
-    const tagged = (name: string) => task({ title: `T ${name}`, tags: [{ id: 1, name }] });
+    const tagged = (name: string) => task({ title: `T ${name}`, tags: [{ id: 1, name, color: 'blue' }] });
     const noContent = () => Promise.resolve(new Response(null, { status: 204 }));
 
     it('activeFilterFollowsRenamedTag', async () => {
@@ -462,6 +463,28 @@ describe('App', () => {
       await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks'));
       expect(await screen.findByText('Untagged')).toBeInTheDocument();
       expect(screen.queryByRole('group', { name: 'Tag filter' })).not.toBeInTheDocument();
+    });
+
+    it('refetchesTasksAfterColourChange', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([{ id: 1, name: 'a', taskCount: 1, color: 'blue' }]))
+        .mockReturnValueOnce(json({ id: 1, name: 'a', taskCount: 1, color: 'teal' }))
+        .mockReturnValueOnce(json([task({ title: 'T a', tags: [{ id: 1, name: 'a', color: 'teal' }] })]));
+      render(<App />);
+      await screen.findByText('T a');
+      await userEvent.click(screen.getByRole('button', { name: 'Manage tags' }));
+      const group = await screen.findByRole('group', { name: 'Colour for a' });
+      await userEvent.click(within(group).getByRole('button', { name: 'Teal' }));
+      await waitFor(() =>
+        expect(within(group).getByRole('button', { name: 'Teal' })).toHaveAttribute('aria-pressed', 'true'),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Back to tasks' }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'a' })).toHaveStyle({ backgroundColor: '#0F766E' }),
+      );
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks');
     });
 
     it('refetchesTasksAfterManagingTags', async () => {

@@ -1,6 +1,7 @@
 package dev.agenticsdlc.taskflow.persistence;
 
 import dev.agenticsdlc.taskflow.domain.Tag;
+import dev.agenticsdlc.taskflow.domain.TagColor;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -24,11 +25,13 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
     String getName();
 
     Long getTaskCount();
+
+    TagColor getColor();
   }
 
   @Query(
       """
-      select t.id as id, t.name as name,
+      select t.id as id, t.name as name, t.color as color,
              (select count(k) from Task k where t member of k.tags) as taskCount
       from Tag t order by lower(t.name), t.id
       """)
@@ -36,7 +39,7 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
 
   @Query(
       """
-      select t.id as id, t.name as name,
+      select t.id as id, t.name as name, t.color as color,
              (select count(k) from Task k where t member of k.tags) as taskCount
       from Tag t where t.id = :id
       """)

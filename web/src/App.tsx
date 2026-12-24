@@ -185,6 +185,7 @@ export default function App() {
               c.deleted.add(origin);
             })
           }
+          onColorChanged={() => recordTagChange(() => {})}
           onBack={leaveTagManager}
         />
       </main>

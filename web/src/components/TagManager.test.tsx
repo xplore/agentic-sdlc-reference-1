@@ -7,8 +7,8 @@ const json = (body: unknown, status = 200, type = 'application/json') =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': type } }));
 
 const TAGS = [
-  { id: 1, name: 'api', taskCount: 1 },
-  { id: 2, name: 'Backend', taskCount: 2 },
+  { id: 1, name: 'api', taskCount: 1, color: 'blue' },
+  { id: 2, name: 'Backend', taskCount: 2, color: 'orange' },
 ];
 
 describe('TagManager', () => {
@@ -16,8 +16,10 @@ describe('TagManager', () => {
   const onRenamed = vi.fn();
   const onDeleted = vi.fn();
   const onBack = vi.fn();
+  const onColorChanged = vi.fn();
 
-  const renderIt = () => render(<TagManager onRenamed={onRenamed} onDeleted={onDeleted} onBack={onBack} />);
+  const renderIt = () =>
+    render(<TagManager onRenamed={onRenamed} onDeleted={onDeleted} onColorChanged={onColorChanged} onBack={onBack} />);
 
   beforeEach(() => vi.stubGlobal('fetch', fetchMock));
   afterEach(() => {
@@ -34,6 +36,55 @@ describe('TagManager', () => {
     expect(await screen.findByText('Backend')).toBeInTheDocument();
     expect(screen.getByText('(1 task)')).toBeInTheDocument();
     expect(screen.getByText('(2 tasks)')).toBeInTheDocument();
+  });
+
+  it('showsColourPicker', async () => {
+    fetchMock.mockReturnValueOnce(json(TAGS));
+    renderIt();
+    const group = await screen.findByRole('group', { name: 'Colour for api' });
+    expect(within(group).getAllByRole('button')).toHaveLength(8);
+    expect(within(group).getByRole('button', { name: 'Blue' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).getByRole('button', { name: 'Teal' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('chip-1')).toHaveStyle({ backgroundColor: '#1D4ED8' });
+  });
+
+  it('changesColour', async () => {
+    fetchMock
+      .mockReturnValueOnce(json(TAGS))
+      .mockReturnValueOnce(json({ id: 1, name: 'api', taskCount: 1, color: 'teal' }));
+    renderIt();
+    const group = await screen.findByRole('group', { name: 'Colour for api' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Teal' }));
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/tags/1/color', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"color":"teal"}',
+    });
+    expect(await screen.findByTestId('chip-1')).toHaveStyle({ backgroundColor: '#0F766E' });
+    expect(within(group).getByRole('button', { name: 'Teal' })).toHaveAttribute('aria-pressed', 'true');
+    expect(onColorChanged).toHaveBeenCalled();
+  });
+
+  it('showsProblemDetailOnColourFailure', async () => {
+    fetchMock
+      .mockReturnValueOnce(json(TAGS))
+      .mockReturnValueOnce(json({ detail: 'Unknown tag colour' }, 400, 'application/problem+json'));
+    renderIt();
+    const group = await screen.findByRole('group', { name: 'Colour for api' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Teal' }));
+    expect(await screen.findByText('Unknown tag colour')).toBeInTheDocument();
+    expect(within(group).getByRole('button', { name: 'Blue' })).toHaveAttribute('aria-pressed', 'true');
+    expect(onColorChanged).not.toHaveBeenCalled();
+  });
+
+  it('showsGenericErrorOnColourFailure', async () => {
+    fetchMock
+      .mockReturnValueOnce(json(TAGS))
+      .mockReturnValueOnce(Promise.resolve(new Response('<html>', { status: 502 })));
+    renderIt();
+    const group = await screen.findByRole('group', { name: 'Colour for api' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Teal' }));
+    expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
   });
 
   it('showsEmptyState', async () => {

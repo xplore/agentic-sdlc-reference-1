@@ -115,3 +115,16 @@ button.danger {
   gap: 0.5rem;
   margin: 0.5rem 0;
 }
+
+.swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+}
+.swatch[aria-pressed='true'] {
+  border-color: #111827;
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}

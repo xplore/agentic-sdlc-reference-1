@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TagChip } from './TagChip';
 import { tasksApi } from '../api/tasks';
 import type { StatusHistoryEntry, Task, TaskStatus } from '../api/tasks';
 
@@ -84,9 +85,7 @@ export function TaskList({
               <ul className="tags" aria-label="Tags">
                 {task.tags.map((tag) => (
                   <li key={tag.id}>
-                    <button type="button" className="tag" onClick={() => onTagClick?.(tag.name)}>
-                      {tag.name}
-                    </button>
+                    <TagChip name={tag.name} color={tag.color} onClick={() => onTagClick?.(tag.name)} />
                   </li>
                 ))}
               </ul>

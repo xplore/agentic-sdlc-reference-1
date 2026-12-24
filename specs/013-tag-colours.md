@@ -15,7 +15,7 @@ Tags are plain text, so they are hard to scan in a long task list. Each tag gets
 Palette (keys, in this order; hex is the chip background; chip text is white `#FFFFFF`; ratio is WCAG contrast with the text):
 `blue #1D4ED8` (6.70), `green #15803D` (5.02), `red #B91C1C` (6.47), `purple #7E22CE` (6.98), `orange #C2410C` (5.18), `teal #0F766E` (5.47), `pink #BE185D` (6.04), `slate #475569` (7.58). All are at least 4.5:1 (WCAG AA, normal text).
 
-Default colour: `palette[ (first byte of MD5(UTF-8 bytes of name lower-cased with Locale.ROOT) & 0xFF) mod 8 ]`.
+Default colour: `palette[ (first byte of SHA-256(UTF-8 bytes of name lower-cased with Locale.ROOT) & 0xFF) mod 8 ]` (amended at Gate 2, see #70).
 
 - **AC1**: Given the palette, then it has exactly 8 keys, in the order above, and the UI hex values give a contrast ratio of at least 4.5 with white for each.
 - **AC2**: Given a tag name, when a tag is created, then its colour is the default colour for that name; `Backend` and `backend` give the same colour; a fixed set of names has pinned expected keys (e.g. computed once from the rule above and hard-coded in the test).
@@ -34,7 +34,7 @@ Default colour: `palette[ (first byte of MD5(UTF-8 bytes of name lower-cased wit
 
 ## Design
 
-- **Migration** `V6__tag_color.sql`: `ALTER TABLE tag ADD COLUMN color VARCHAR(16)`; backfill with `UPDATE tag SET color = (ARRAY['blue','green','red','purple','orange','teal','pink','slate'])[get_byte(decode(md5(lower(name)), 'hex'), 0) % 8 + 1]`; then `SET NOT NULL`. V1–V5 untouched. The implementer checks the SQL result against the Java rule in the Testcontainers run (AC3).
+- **Migration** `V6__tag_color.sql`: `ALTER TABLE tag ADD COLUMN color VARCHAR(16)`; backfill with `UPDATE tag SET color = (ARRAY['blue','green','red','purple','orange','teal','pink','slate'])[get_byte(sha256(convert_to(lower(name), 'UTF8')), 0) % 8 + 1]`; then `SET NOT NULL`. V1–V5 untouched. The implementer checks the SQL result against the Java rule in the Testcontainers run (AC3).
 - **domain**: enum `TagColor` (keys lower-case, order as above) with `forName(String)` (exact lower-case key, else `IllegalArgumentException`) and `defaultFor(String name)`. `Tag.create` sets `TagColor.defaultFor(normalized name)`; new `Tag.changeColor(TagColor)`; `rename` leaves colour alone. No Spring imports.
 - **application**: `TagService.changeColor(long id, String color)` (`@Transactional`), unknown id throws `TagNotFoundException`; the colour is parsed before loading anything. `TagSummary` gains `color`. Tasks are not loaded or saved.
 - **web**: `PUT /api/tags/{id}/color`, body record `ChangeTagColorRequest(@NotNull String color)`. `TagSummaryResponse` and `TaskDtos.TagResponse` gain `String color`. Invalid colour maps to `400` ProblemDetail through `ApiExceptionHandler`. OpenAPI annotations like the existing endpoints. The existing rename request is unchanged.
@@ -66,7 +66,7 @@ Default colour: `palette[ (first byte of MD5(UTF-8 bytes of name lower-cased wit
 ## Risks and open questions
 
 - **Answers to triage questions** (reviewer to confirm): existing tags are backfilled with the same name rule (AC3); the API accepts palette keys only, `400` otherwise (AC7); the palette and ratios are above.
-- **Hash choice**: MD5 is used only as a stable, uniform spreader, not for security. Java and Postgres must agree; `lower()` in Postgres and `Locale.ROOT` in Java can differ for exotic characters (same caveat as spec 010), so AC3 is checked on a sample including non-ASCII names.
+- **Hash choice**: SHA-256 (amended at Gate 2, see #70; MD5 was flagged by SpotBugs) is used only as a stable, uniform spreader, not for security. Java and Postgres must agree; `lower()` in Postgres and `Locale.ROOT` in Java can differ for exotic characters (same caveat as spec 010), so AC3 is checked on a sample including non-ASCII names.
 - **Colour does not follow renames** (AC5): a renamed tag keeps its colour. Alternative is to re-derive it; not chosen as it would surprise users who picked a colour.
 - **Hash collisions**: with 8 colours different tags often share one; this is accepted, users can change it.
 - **White text only**: if a lighter palette is wanted later, the text colour must become part of the palette entry.

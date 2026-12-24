@@ -1,6 +1,7 @@
 package dev.agenticsdlc.taskflow.web;
 
 import dev.agenticsdlc.taskflow.application.TagService;
+import dev.agenticsdlc.taskflow.web.TagDtos.ChangeTagColorRequest;
 import dev.agenticsdlc.taskflow.web.TagDtos.RenameTagRequest;
 import dev.agenticsdlc.taskflow.web.TagDtos.TagSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -43,6 +44,16 @@ class TagController {
   @PutMapping("/{id}")
   TagSummaryResponse rename(@PathVariable long id, @Valid @RequestBody RenameTagRequest request) {
     return TagSummaryResponse.from(service.rename(id, request.name()));
+  }
+
+  @Operation(summary = "Change a tag's colour to one of the 8 palette keys")
+  @ApiResponse(responseCode = "200", description = "Colour changed")
+  @ApiResponse(responseCode = "400", description = "Colour is missing or not a palette key")
+  @ApiResponse(responseCode = "404", description = "No tag with this id")
+  @PutMapping("/{id}/color")
+  TagSummaryResponse changeColor(
+      @PathVariable long id, @Valid @RequestBody ChangeTagColorRequest request) {
+    return TagSummaryResponse.from(service.changeColor(id, request.color()));
   }
 
   @Operation(summary = "Delete a tag and remove it from all tasks; the tasks are kept")

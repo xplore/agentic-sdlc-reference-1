@@ -1,5 +1,7 @@
 package dev.agenticsdlc.taskflow.web;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,9 +15,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import dev.agenticsdlc.taskflow.application.TagConflictException;
 import dev.agenticsdlc.taskflow.application.TagService;
 import dev.agenticsdlc.taskflow.application.TagSummary;
+import dev.agenticsdlc.taskflow.domain.TagColor;
 import dev.agenticsdlc.taskflow.domain.TagNotFoundException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
@@ -37,7 +42,8 @@ class TagControllerTest {
   @Test
   void listReturnsTagsWithCounts() throws Exception {
     when(service.list())
-        .thenReturn(List.of(new TagSummary(1, "api", 1), new TagSummary(2, "old", 0)));
+        .thenReturn(
+            List.of(new TagSummary(1, "api", 1, "blue"), new TagSummary(2, "old", 0, "red")));
 
     mvc.perform(get("/api/tags"))
         .andExpect(status().isOk())
@@ -54,7 +60,7 @@ class TagControllerTest {
 
   @Test
   void renameReturnsUpdatedTag() throws Exception {
-    when(service.rename(1, "Server")).thenReturn(new TagSummary(1, "Server", 2));
+    when(service.rename(1, "Server")).thenReturn(new TagSummary(1, "Server", 2, "blue"));
     rename(1, "{\"name\":\"Server\"}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.name").value("Server"))
@@ -64,7 +70,7 @@ class TagControllerTest {
   @Test
   void renameThirtyCodePointsReturns200() throws Exception {
     String name = "a".repeat(30);
-    when(service.rename(1, name)).thenReturn(new TagSummary(1, name, 0));
+    when(service.rename(1, name)).thenReturn(new TagSummary(1, name, 0, "blue"));
     rename(1, "{\"name\":\"" + name + "\"}").andExpect(status().isOk());
   }
 
@@ -120,6 +126,57 @@ class TagControllerTest {
   void renameUnknownReturns404() throws Exception {
     when(service.rename(9, "x")).thenThrow(new TagNotFoundException(9));
     rename(9, "{\"name\":\"x\"}")
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void listIncludesColor() throws Exception {
+    when(service.list()).thenReturn(List.of(new TagSummary(1, "api", 1, "red")));
+    mvc.perform(get("/api/tags")).andExpect(jsonPath("$[0].color").value("red"));
+  }
+
+  private ResultActions color(long id, String body) throws Exception {
+    return mvc.perform(
+        put("/api/tags/" + id + "/color").contentType(MediaType.APPLICATION_JSON).content(body));
+  }
+
+  @Test
+  void changeColorReturns200() throws Exception {
+    when(service.changeColor(1, "teal")).thenReturn(new TagSummary(1, "api", 2, "teal"));
+    color(1, "{\"color\":\"teal\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(1))
+        .andExpect(jsonPath("$.name").value("api"))
+        .andExpect(jsonPath("$.taskCount").value(2))
+        .andExpect(jsonPath("$.color").value("teal"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"color\":\"#ff0000\"}",
+        "{\"color\":\"Blue\"}",
+        "{\"color\":\"\"}",
+        "{\"color\":\"chartreuse\"}",
+        "{}",
+        "{\"color\":null}"
+      })
+  void changeColorInvalidReturns400ProblemDetail(String body) throws Exception {
+    when(service.changeColor(eq(1L), any()))
+        .thenAnswer(inv -> {
+          TagColor.forName(inv.getArgument(1));
+          return new TagSummary(1, "api", 0, "blue");
+        });
+    color(1, body)
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void changeColorUnknownReturns404() throws Exception {
+    when(service.changeColor(9, "teal")).thenThrow(new TagNotFoundException(9));
+    color(9, "{\"color\":\"teal\"}")
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
   }
