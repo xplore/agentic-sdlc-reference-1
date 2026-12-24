@@ -18,6 +18,20 @@ on demand: *Actions, Agent metrics, Run workflow*). It is computed by
 Also worth tracking by hand each month: **rework rate** (agent PRs needing follow-up fixes
 within two weeks) and **escaped defects** (bugs traced to agent PRs after release).
 
+## Gate decisions (shadow)
+
+The report ends with a **Gate decisions (shadow)** section (spec 016). For merged and closed
+`claude/*` PRs in the window that carry a "Gate decision (shadow)" comment, it counts decisions
+by type (`approve`, `request-changes`, `escalate`) and how many agreed with what people did:
+
+- `approve` agreed: a person merged the PR and no commit followed the decision comment.
+- `request-changes` or `escalate` agreed: a commit followed the comment, the PR is labelled
+  `needs-human`, or it was closed unmerged.
+
+Open PRs and PRs without a shadow comment are ignored. With no shadow decisions in the window
+the section shows `n/a`. The decision is read from the comment text, so a comment without a
+recognisable decision is not counted.
+
 ## Delivery metrics (DORA-style)
 
 | Metric | Source |
