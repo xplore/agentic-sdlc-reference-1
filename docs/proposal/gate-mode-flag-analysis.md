@@ -1,6 +1,6 @@
 # Analysis: a flag that switches the three human gates to agent decisions
 
-Status: analysis for a decision, nothing changed yet. Written 2026-12-23.
+Status: analysis for a decision, nothing changed yet. Written 2026-12-23. Decision 1 made 2026-12-24.
 
 ## 1. What is asked
 
@@ -113,10 +113,13 @@ Rough size: about 3 new workflows, 1 agent, 1 script with tests, around 6 Terraf
 3. Move Gate 2 next, with the carve-outs and caps.
 4. Move Gate 3 last, only after automatic rollback has been proven on staging.
 
-## 6. Decisions needed from you
+## 6. Decisions
 
-1. Two values (as asked) or three (`human` / `shadow` / `agent`)?
-2. One flag for all gates, or per-gate overrides?
+1. **Decided (2026-12-24): three values**, `human` / `shadow` / `agent`.
+
+Still open:
+
+2. One flag for all gates, or per-gate overrides? (Recommended: one flag plus optional per-gate overrides.)
 3. Do you accept the carve-outs that stay human in every mode (guardrail and infra paths, security label, destructive migrations, Terraform applies, the flag itself)?
-4. Daily caps for autonomous merges and production deploys.
+4. Daily caps for autonomous merges and production deploys. (Recommended: 5 merges and 2 production deploys a day.)
 5. You create the gatekeeper GitHub App (about 5 minutes; I'll give the exact settings).
