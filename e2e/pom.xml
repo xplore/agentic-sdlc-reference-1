@@ -6,7 +6,7 @@
   <parent>
     <groupId>dev.agenticsdlc</groupId>
     <artifactId>taskflow-parent</artifactId>
-    <version>0.12.0</version> <!-- x-release-please-version -->
+    <version>0.13.0</version> <!-- x-release-please-version -->
   </parent>
 
   <artifactId>taskflow-e2e</artifactId>
