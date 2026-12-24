@@ -9,6 +9,10 @@ spring:
       # Bound a dead DB or exhausted pool so /actuator/health answers DOWN instead of hanging
       connection-timeout: 5000
       validation-timeout: 2000
+      data-source-properties:
+        # pgjdbc waits forever on a stalled socket by default; bound reads (seconds) so a
+        # stalled DB fails the health check instead of hanging it
+        socketTimeout: 8
   jpa:
     open-in-view: false
     hibernate:
