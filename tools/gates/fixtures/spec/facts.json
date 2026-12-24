@@ -1,0 +1,9 @@
+{
+  "head_sha": "abc123",
+  "required_checks": [{"name": "build", "conclusion": "success", "sha": "abc123"}],
+  "review": {"sha": "abc123", "blocking": 0},
+  "linked_issue": 76,
+  "changed_paths": ["specs/099-example.md"],
+  "labels": ["agent-authored"],
+  "autonomous_merges_today": 0
+}
