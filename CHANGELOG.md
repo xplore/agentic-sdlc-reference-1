@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.10.0...v0.11.0) (2026-12-24)
+
+
+### Features
+
+* **tags:** tag colours and chips ([#70](https://github.com/xplore/agentic-sdlc-reference-1/issues/70)) ([b11d424](https://github.com/xplore/agentic-sdlc-reference-1/commit/b11d424600774d291216b940ad222c8d71351a34))
+
+
+### Documentation
+
+* **spec:** 013 tag colours and chips ([#68](https://github.com/xplore/agentic-sdlc-reference-1/issues/68)) ([b6a18f0](https://github.com/xplore/agentic-sdlc-reference-1/commit/b6a18f0e67728f27f64c3f46a8c75fe5897bf2d7))
+
 ## [0.10.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.9.0...v0.10.0) (2026-12-24)
 
 
