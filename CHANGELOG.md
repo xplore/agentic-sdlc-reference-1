@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.7.3...v0.8.0) (2026-12-24)
+
+
+### Features
+
+* **api:** add tags to tasks ([#59](https://github.com/xplore/agentic-sdlc-reference-1/issues/59)) ([d71b3ca](https://github.com/xplore/agentic-sdlc-reference-1/commit/d71b3ca8051b13161b51618fd4586c7ecce30947))
+
 ## [0.7.3](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.7.2...v0.7.3) (2026-12-23)
 
 
