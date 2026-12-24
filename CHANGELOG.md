@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.13.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.12.0...v0.13.0) (2026-12-24)
+
+
+### Features
+
+* **gates:** gatekeeper agent and shadow-mode merge gate ([#87](https://github.com/xplore/agentic-sdlc-reference-1/issues/87)) ([b32ae6d](https://github.com/xplore/agentic-sdlc-reference-1/commit/b32ae6d36f4eb7adfddf1e3ede3439c2f53faacf))
+* **gates:** merge policy check and shadow metrics ([#85](https://github.com/xplore/agentic-sdlc-reference-1/issues/85)) ([e878b7b](https://github.com/xplore/agentic-sdlc-reference-1/commit/e878b7b8de382d56fc44c8fea5db58987416f11a))
+
+
+### Bug fixes
+
+* **gates:** pass gate-mode variables into the composite action ([#89](https://github.com/xplore/agentic-sdlc-reference-1/issues/89)) ([0c5d94f](https://github.com/xplore/agentic-sdlc-reference-1/commit/0c5d94f13f686ad225170df2fdcc89c8571afcd9))
+
+
+### Documentation
+
+* describe shadow gate decisions metrics section ([#86](https://github.com/xplore/agentic-sdlc-reference-1/issues/86)) ([519fd08](https://github.com/xplore/agentic-sdlc-reference-1/commit/519fd08083d2e8af6ed194921cd2b4f72e6823c4))
+* **spec:** 016 merge policy checks, gatekeeper agent and shadow mode ([#82](https://github.com/xplore/agentic-sdlc-reference-1/issues/82)) ([991ae7c](https://github.com/xplore/agentic-sdlc-reference-1/commit/991ae7ccadc01ddca55a8f1aebcbc4345e0c9ca2))
+* **spec:** 017 Gate 1 (spec) in agent mode ([#88](https://github.com/xplore/agentic-sdlc-reference-1/issues/88)) ([d4e67c5](https://github.com/xplore/agentic-sdlc-reference-1/commit/d4e67c59c6dacbd80bd1fdfd6baf3c3d164893f3))
+
 ## [0.12.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.11.0...v0.12.0) (2026-12-24)
 
 
