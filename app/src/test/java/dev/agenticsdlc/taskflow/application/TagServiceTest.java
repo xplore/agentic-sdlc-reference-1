@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -195,10 +196,8 @@ class TagServiceTest {
 
   @Test
   void suggestQueriesWithPatternAndLimitTen() {
-    when(tagRepository.searchByPrefix(
-            org.mockito.ArgumentMatchers.eq("ba%"),
-            org.mockito.ArgumentMatchers.eq(org.springframework.data.domain.PageRequest.of(0, 10))))
-        .thenReturn(List.of());
+    when(tagRepository.searchByPrefix("ba%", PageRequest.of(0, 10))).thenReturn(List.of());
     assertThat(service.suggest(" BA ")).isEmpty();
+    verify(tagRepository).searchByPrefix("ba%", PageRequest.of(0, 10));
   }
 }

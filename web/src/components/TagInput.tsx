@@ -133,6 +133,10 @@ export function TagInput({ value, onChange }: Props) {
         value={text}
         onChange={(e) => {
           setText(e.target.value);
+          // Old suggestions belong to the old text; drop them until the new fetch lands.
+          setSuggestions([]);
+          setActive(-1);
+          setOpen(false);
           setError('');
         }}
         onKeyDown={onKeyDown}

@@ -16,12 +16,12 @@ describe('tagsApi', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/tags');
   });
 
-  it('suggestRequestShape: encodes the prefix and passes the abort signal', async () => {
+  it('suggestRequestShape: encodes the prefix as a query parameter and passes the abort signal', async () => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockResolvedValue(new Response('[]', { headers: { 'Content-Type': 'application/json' } }));
     const { signal } = new AbortController();
     await tagsApi.suggest('a&b %', signal);
-    expect(fetchMock).toHaveBeenCalledWith('/api/tags?prefix=a%26b%20%25', { signal });
+    expect(fetchMock).toHaveBeenCalledWith('/api/tags?prefix=a%26b+%25', { signal });
   });
 
   it('renames with PUT and a JSON body', async () => {

@@ -53,6 +53,19 @@ describe('TagInput', () => {
     expect(screen.queryByRole('option', { name: 'stale' })).not.toBeInTheDocument();
   });
 
+  it('enterDuringDebounceAddsTypedTextNotStaleSuggestion', async () => {
+    vi.spyOn(tagsApi, 'suggest')
+      .mockResolvedValueOnce([tag(1, 'backend')])
+      .mockResolvedValue([]);
+    render(<Harness />);
+    const input = screen.getByRole('combobox');
+    await userEvent.type(input, 'ba');
+    await screen.findByRole('option', { name: 'backend' });
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.type(input, 'x{Enter}');
+    expect(chosen()).toBe('bax');
+  });
+
   it('fetchFailureKeepsInputUsable', async () => {
     vi.spyOn(tagsApi, 'suggest').mockRejectedValue(new Error('boom'));
     render(<Harness />);

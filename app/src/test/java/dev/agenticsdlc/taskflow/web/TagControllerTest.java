@@ -3,6 +3,7 @@ package dev.agenticsdlc.taskflow.web;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -209,6 +210,6 @@ class TagControllerTest {
     when(service.list()).thenReturn(List.of(new TagSummary(1, "api", 1, "blue")));
     mvc.perform(get("/api/tags")).andExpect(status().isOk());
     verify(service).list();
-    org.mockito.Mockito.verify(service, org.mockito.Mockito.never()).suggest(any());
+    verify(service, never()).suggest(any());
   }
 }

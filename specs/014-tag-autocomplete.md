@@ -17,7 +17,7 @@ Matching ignores case. A prefix is trimmed before use.
 - **AC1**: Given tags `Backend` (3 tasks), `bar` (5), `Baz` (5), `band` (0) and `api` (9), when `GET /api/tags?prefix=ba`, then `200` with `bar`, `Baz`, `Backend`, `band` (most used first; ties by name ignoring case, then id), each as `{id,name,taskCount,color}`.
 - **AC2**: Given `prefix=BA`, `prefix=ba` or `prefix=%20ba%20`, then the result is the same as AC1.
 - **AC3**: Given more than 10 matching tags, then exactly the 10 most used are returned.
-- **AC4**: Given `prefix=a_` or `prefix=%25` (`%`), when tags `a_b`, `axb` and `100%` exist, then `_`, `%` and `\` match literally (`a_` returns only `a_b`; `%` returns only `100%`).
+- **AC4**: Given `prefix=a_` or `prefix=%25` (`%`), when tags `a_b`, `axb` and `%off` exist, then `_`, `%` and `\` match literally (`a_` returns only `a_b`; `%` returns only `%off`). (amended at Gate 2, see #73: the original example used `100%`, which a prefix search cannot match.)
 - **AC5**: Given a prefix nobody matches, or longer than 30 code points, then `200` with `[]`.
 - **AC6**: Given an empty or blank `prefix=`, then the 10 most used tags are returned (same ordering).
 - **AC7**: Given no `prefix` parameter, then `GET /api/tags` behaves as in spec 012 (all tags, by name, unlimited).
