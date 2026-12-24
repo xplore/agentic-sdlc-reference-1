@@ -37,6 +37,15 @@ if [[ ${code} == 0 && "$(jq -r .result <<<"${out}")" == pass && "$(jq '.items | 
 
 bad_fact "path outside specs/ (AC2)" spec_only '.changed_paths += ["app/Foo.java"]'
 bad_fact "no changed paths (AC2)" spec_only '.changed_paths = []'
+for st in modified removed; do
+  bad_fact "spec ${st} (AC2)" spec_only ".spec_files[0].status = \"${st}\""
+done
+bad_fact "spec renamed (AC2)" spec_only '.spec_files[0] |= (.status = "renamed" | .previous_filename = "specs/012-x.md")'
+bad_fact "no spec file reported (AC2)" spec_only '.spec_files = []'
+jq '.spec_files[0].status = "modified" | .spec_files[0].path = "specs/012-x.md"' "${dir}/facts.json" >"${tmp}/r.json"
+out=$("${script}" "${dir}/pass.md" "${tmp}/r.json" 2>/dev/null)
+if [[ "$(jq -r '.items[] | select(.id == "spec_only") | .detail' <<<"${out}")" == "changes an approved spec: specs/012-x.md" ]]; then
+  pass "reason names the amended spec (AC2)"; else fail "reason names the amended spec (AC2)"; fi
 for s in Problem "Acceptance criteria" Design "Out of scope" Risks; do
   bad_spec "missing section ${s} (AC2)" template_sections "s/^## ${s}/## Renamed/"
 done
@@ -46,6 +55,8 @@ out=$("${script}" "${tmp}/s.md" "${dir}/facts.json" 2>/dev/null)
 if [[ "$(jq -r '[.items[] | select(.id == "template_sections" and .ok == false)] | length' <<<"${out}")" == 1 ]]; then
   pass "missing section Test plan (AC2)"; else fail "missing section Test plan (AC2)"; fi
 bad_spec "AC not Given/When/Then (AC2)" criteria_testable 's/^(- \*\*AC2\*\*: ).*/\1It works./'
+bad_spec "AC without When (AC2)" criteria_testable 's/^(- \*\*AC2\*\*: ).*/\1Given a bad task, then a 400 is returned./'
+bad_spec "AC with Then before When (AC2)" criteria_testable 's/^(- \*\*AC2\*\*: ).*/\1Given a bad task, then a 400 is returned when it is saved./'
 bad_spec "AC without test plan row (AC2)" tests_mapped 's/^\| AC1 .*//'
 bad_spec "test location not a test (AC2)" tests_will_run 's/`TaskServiceTest`/`TaskService`/'
 bad_spec "Java test location with other suffix (AC2)" tests_will_run 's/`TaskServiceTest`/`TaskServiceSpec`/'
@@ -77,6 +88,8 @@ check_invalid "missing facts file" "${dir}/pass.md" "${tmp}/nope.json"
 jq 'del(.review)' "${dir}/facts.json" >"${tmp}/m.json"
 check_invalid "missing fact" "${dir}/pass.md" "${tmp}/m.json"
 jq '.autonomous_merges_today = "0"' "${dir}/facts.json" >"${tmp}/t.json"
+jq 'del(.spec_files)' "${dir}/facts.json" >"${tmp}/n.json"
+check_invalid "missing spec_files fact" "${dir}/pass.md" "${tmp}/n.json"
 check_invalid "wrong type" "${dir}/pass.md" "${tmp}/t.json"
 : >"${tmp}/empty.md"
 check_invalid "empty spec" "${tmp}/empty.md" "${dir}/facts.json"

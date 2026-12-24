@@ -25,7 +25,9 @@ if ! problem=$(jq -r '
   if type != "object" then "facts must be a JSON object" else
   [need("head_sha"; "string"), need("required_checks"; "array"), needn("review"; "object"),
    needn("linked_issue"; "number"), need("changed_paths"; "array"), need("labels"; "array"),
-   need("autonomous_merges_today"; "number")]
+   need("autonomous_merges_today"; "number"), need("spec_files"; "array"),
+   (if (.spec_files | type) == "array" and ([.spec_files[] | select(type != "object" or (.path | type) != "string" or (.status | type) != "string")] | length) > 0
+    then "wrong type for fact: spec_files entries" else empty end)]
   | first // empty end' "${facts}") || [[ -n "${problem}" ]]; then
   echo "invalid facts: ${problem:-unreadable}" >&2
   exit 2
@@ -50,9 +52,9 @@ criteria_item() {
   [[ -n "${ac_lines}" ]] || { echo "false|no acceptance criteria found"; return; }
   while IFS= read -r line; do
     id=$(grep -Eo '^- \*\*AC[0-9]+' <<<"${line}" | grep -Eo 'AC[0-9]+')
-    grep -Eqi 'given .*then ' <<<"${line}" || bad+=("${id}")
+    grep -Eqi 'given .*when .*then ' <<<"${line}" || bad+=("${id}")
   done <<<"${ac_lines}"
-  if ((${#bad[@]} > 0)); then echo "false|not in Given/When/Then form: $(IFS=,; echo "${bad[*]}")"; else echo "true|every criterion has Given and then"; fi
+  if ((${#bad[@]} > 0)); then echo "false|not in Given/When/Then form: $(IFS=,; echo "${bad[*]}")"; else echo "true|every criterion has Given, When and Then"; fi
 }
 
 plan_rows=$(awk '/^## /{p = ($0 ~ /^## Test plan/)} p && /^\|/' <<<"${text}" | grep -E '^\| *AC[0-9]' || true)
@@ -119,10 +121,15 @@ items=$(jq -n \
   $f[0] as $f
   | [
     ( [$f.changed_paths[] | select(test("^specs/[^/]+\\.md$") | not)] as $o
-      | fact("spec_only"; ($f.changed_paths | length) > 0 and ($o | length) == 0;
+      # Only new spec files may pass: amending an approved spec is a human decision.
+      | [$f.spec_files[] | select(.status != "added") | (.previous_filename // .path)] as $amended
+      | fact("spec_only"; ($f.changed_paths | length) > 0 and ($o | length) == 0
+            and ($f.spec_files | length) > 0 and ($amended | length) == 0;
           if ($f.changed_paths | length) == 0 then "no changed paths reported"
           elif ($o | length) > 0 then "path(s) outside specs/: \($o | join(", "))"
-          else "only spec files changed" end)),
+          elif ($amended | length) > 0 then "changes an approved spec: \($amended | join(", "))"
+          elif ($f.spec_files | length) == 0 then "no spec file reported"
+          else "only new spec files added" end)),
     item("template_sections"; $sections),
     item("criteria_testable"; $criteria),
     item("tests_mapped"; $mapped),

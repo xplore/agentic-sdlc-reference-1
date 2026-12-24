@@ -39,6 +39,7 @@ check "head sha, issue and spec file" '[[ "$(jq -c "[.head_sha, .linked_issue, .
 check "changed paths and labels" '[[ "$(jq -c "[.changed_paths, .labels]" <<<"${out}")" == "[[\"specs/099-x.md\"],[\"agent-authored\"]]" ]]'
 check "missing required check is reported as missing" '[[ "$(jq -r ".required_checks[] | select(.name==\"lint\") | .conclusion" <<<"${out}")" == missing ]]'
 check "review parsed as clean on head sha (AC1)" '[[ "$(jq -c .review <<<"${out}")" == "{\"sha\":\"abc\",\"blocking\":0}" ]]'
+check "spec_files lists path, status and previous_filename" '[[ "$(jq -c .spec_files <<<"${out}")" == "[{\"path\":\"specs/099-x.md\",\"status\":\"added\",\"previous_filename\":null}]" ]]'
 check "output satisfies the fact schema of check-spec-policy.sh (AC1)" \
   'echo "${out}" >"${tmp}/facts.json"; res=$(tools/gates/check-spec-policy.sh tools/gates/fixtures/spec/pass.md "${tmp}/facts.json" 2>/dev/null); [[ "$(jq ".items | length" <<<"${res}")" == 11 ]]'
 

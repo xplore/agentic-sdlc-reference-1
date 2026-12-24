@@ -4,6 +4,7 @@
   "review": {"sha": "abc123", "blocking": 0},
   "linked_issue": 76,
   "changed_paths": ["specs/099-example.md"],
+  "spec_files": [{"path": "specs/099-example.md", "status": "added", "previous_filename": null}],
   "labels": ["agent-authored"],
   "autonomous_merges_today": 0
 }
