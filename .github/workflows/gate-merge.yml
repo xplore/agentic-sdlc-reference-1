@@ -22,6 +22,7 @@ jobs:
       vars.AGENTS_ENABLED == 'true' &&
       github.event.workflow_run.event == 'pull_request' &&
       startsWith(github.event.workflow_run.head_branch, 'claude/') &&
+      !contains(github.event.workflow_run.head_branch, '-spec-') &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 2

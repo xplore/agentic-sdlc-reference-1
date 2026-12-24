@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Posts or updates the single "Gate decision (shadow)" comment on a pull request (spec 016 AC7).
 # Inputs (env): PR, HEAD_SHA, CODE (check-merge-policy exit code), EXEC_FILE (gatekeeper agent
-# transcript, empty when the agent was not asked), policy.json in the working directory.
+# transcript, empty when the agent was not asked), policy.json in the working directory, and
+# REQUIRED_REASONS (comma-separated checks an approve must pass; defaults to the merge gate's).
 # DRY_RUN=1 prints the comment instead of posting it. Its only write is that one PR comment.
 set -euo pipefail
 
@@ -11,11 +12,11 @@ marker="<!-- gate-decision-shadow -->"
 # Anything unusable (no output, bad JSON, unknown decision, another head SHA) becomes escalate.
 agent_decision() {
   [[ -n "${EXEC_FILE:-}" && -s "${EXEC_FILE}" ]] || { echo '{"decision":"escalate","why":"the gatekeeper gave no answer"}'; return; }
-  jq -c --arg sha "${HEAD_SHA}" '
+  jq -c --arg sha "${HEAD_SHA}" --arg needed_csv "${REQUIRED_REASONS:-spec_match,tests_real,security,review_findings}" '
     ([.[] | select(.type == "result") | .result] | last // "")
     | sub("^\\s*```(json)?\\s*"; "") | sub("\\s*```\\s*$"; "")
     | (try fromjson catch null) as $d
-    | ["spec_match", "tests_real", "security", "review_findings"] as $needed
+    | ($needed_csv | split(",")) as $needed
     | if $d == null then {decision: "escalate", why: "the gatekeeper answer was not valid JSON"}
       elif ($d | type) != "object" then {decision: "escalate", why: "the gatekeeper answer was not a JSON object"}
       elif ($d.decision | IN("approve", "request-changes", "escalate")) | not then {decision: "escalate", why: "unknown decision"}

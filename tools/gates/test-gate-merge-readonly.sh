@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Spec 016 AC6 and AC8: the gate workflow and the gatekeeper agent stay decision-only. Text checks.
+# Spec 016 AC6/AC8 and spec 017 AC9: a gate workflow (default gate-merge.yml; pass gate-spec.yml) and the gatekeeper agent stay decision-only. Text checks.
 set -euo pipefail
 
-wf=".github/workflows/gate-merge.yml"
+wf="${1:-.github/workflows/gate-merge.yml}"
 agent=".claude/agents/gatekeeper.md"
 post="tools/gates/post-shadow-decision.sh"
 fail() {
@@ -58,4 +58,4 @@ for f in .github/workflows/agent-*.yml; do
   [[ "${f}" != *agent-review.yml && "${t}" == *"gh pr review"* ]] && fail "${f} lets a non-reviewer agent post PR reviews"
 done
 
-echo "gate-merge is decision-only"
+echo "$(basename "${wf}") is decision-only"
