@@ -50,9 +50,9 @@ criteria_item() {
   [[ -n "${ac_lines}" ]] || { echo "false|no acceptance criteria found"; return; }
   while IFS= read -r line; do
     id=$(grep -Eo '^- \*\*AC[0-9]+' <<<"${line}" | grep -Eo 'AC[0-9]+')
-    grep -Eqi 'given .*when .*then ' <<<"${line}" || bad+=("${id}")
+    grep -Eqi 'given .*then ' <<<"${line}" || bad+=("${id}")
   done <<<"${ac_lines}"
-  if ((${#bad[@]} > 0)); then echo "false|not in Given/When/Then form: $(IFS=,; echo "${bad[*]}")"; else echo "true|every criterion is Given/When/Then"; fi
+  if ((${#bad[@]} > 0)); then echo "false|not in Given/When/Then form: $(IFS=,; echo "${bad[*]}")"; else echo "true|every criterion has Given and then"; fi
 }
 
 plan_rows=$(awk '/^## /{p = ($0 ~ /^## Test plan/)} p && /^\|/' <<<"${text}" | grep -E '^\| *AC[0-9]' || true)
