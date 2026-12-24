@@ -186,4 +186,19 @@ class TagServiceTest {
     service.delete(1);
     verify(tagRepository).deleteById(1L);
   }
+
+  @Test
+  void overlongPrefixReturnsEmptyWithoutQuery() {
+    assertThat(service.suggest("x".repeat(31))).isEmpty();
+    verifyNoInteractions(tagRepository);
+  }
+
+  @Test
+  void suggestQueriesWithPatternAndLimitTen() {
+    when(tagRepository.searchByPrefix(
+            org.mockito.ArgumentMatchers.eq("ba%"),
+            org.mockito.ArgumentMatchers.eq(org.springframework.data.domain.PageRequest.of(0, 10))))
+        .thenReturn(List.of());
+    assertThat(service.suggest(" BA ")).isEmpty();
+  }
 }

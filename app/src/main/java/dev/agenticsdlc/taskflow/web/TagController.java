@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,11 +30,15 @@ class TagController {
     this.service = service;
   }
 
-  @Operation(summary = "List all tags with the number of tasks using each")
-  @ApiResponse(responseCode = "200", description = "All tags, possibly empty")
+  @Operation(
+      summary = "List all tags with the number of tasks using each",
+      description =
+          "With `prefix`, returns at most 10 tags starting with it (ignoring case), most used first.")
+  @ApiResponse(responseCode = "200", description = "Matching tags, possibly empty")
   @GetMapping
-  List<TagSummaryResponse> list() {
-    return service.list().stream().map(TagSummaryResponse::from).toList();
+  List<TagSummaryResponse> list(@RequestParam(required = false) String prefix) {
+    var tags = prefix == null ? service.list() : service.suggest(prefix);
+    return tags.stream().map(TagSummaryResponse::from).toList();
   }
 
   @Operation(summary = "Rename a tag; the new name shows on every task that has it")

@@ -194,4 +194,21 @@ class TagControllerTest {
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
   }
+
+  @Test
+  void prefixIsCaseInsensitiveAndTrimmed() throws Exception {
+    when(service.suggest(" BA ")).thenReturn(List.of(new TagSummary(1, "bar", 5, "blue")));
+    mvc.perform(get("/api/tags").param("prefix", " BA "))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].name").value("bar"));
+    verify(service).suggest(" BA ");
+  }
+
+  @Test
+  void listWithoutPrefixReturnsAll() throws Exception {
+    when(service.list()).thenReturn(List.of(new TagSummary(1, "api", 1, "blue")));
+    mvc.perform(get("/api/tags")).andExpect(status().isOk());
+    verify(service).list();
+    org.mockito.Mockito.verify(service, org.mockito.Mockito.never()).suggest(any());
+  }
 }

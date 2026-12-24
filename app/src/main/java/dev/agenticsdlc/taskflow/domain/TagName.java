@@ -1,6 +1,7 @@
 package dev.agenticsdlc.taskflow.domain;
 
 import java.util.Locale;
+import java.util.Optional;
 
 /** Normalisation and validation rules for tag names. */
 public final class TagName {
@@ -30,5 +31,23 @@ public final class TagName {
   /** The case-insensitive identity of a (normalised) name. */
   public static String key(String name) {
     return name.toLowerCase(Locale.ROOT);
+  }
+
+  /**
+   * A SQL LIKE pattern (escape character {@code \}) matching names that start with the prefix,
+   * ignoring case. Empty when the trimmed prefix is longer than a tag name can be.
+   */
+  public static Optional<String> likePattern(String rawPrefix) {
+    String prefix = rawPrefix == null ? "" : rawPrefix.strip();
+    if (prefix.codePointCount(0, prefix.length()) > MAX_LENGTH) {
+      return Optional.empty();
+    }
+    String escaped =
+        prefix
+            .toLowerCase(Locale.ROOT)
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_");
+    return Optional.of(escaped + "%");
   }
 }

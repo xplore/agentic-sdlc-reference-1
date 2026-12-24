@@ -8,6 +8,7 @@ import dev.agenticsdlc.taskflow.persistence.TagRepository;
 import dev.agenticsdlc.taskflow.persistence.TagRepository.TagUsage;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class TagService {
+
+  static final int SUGGESTION_LIMIT = 10;
 
   private final TagRepository tagRepository;
 
@@ -25,6 +28,17 @@ public class TagService {
   @Transactional(readOnly = true)
   public List<TagSummary> list() {
     return tagRepository.findAllWithTaskCount().stream().map(TagService::toSummary).toList();
+  }
+
+  /** Up to {@link #SUGGESTION_LIMIT} tags whose names start with the prefix, most used first. */
+  @Transactional(readOnly = true)
+  public List<TagSummary> suggest(String prefix) {
+    return TagName.likePattern(prefix)
+        .map(pattern ->
+            tagRepository.searchByPrefix(pattern, PageRequest.of(0, SUGGESTION_LIMIT)).stream()
+                .map(TagService::toSummary)
+                .toList())
+        .orElse(List.of());
   }
 
   public TagSummary rename(long id, String name) {

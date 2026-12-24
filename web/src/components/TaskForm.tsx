@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { NewTask } from '../api/tasks';
+import { TagInput } from './TagInput';
 
 interface Props {
   onCreate: (task: NewTask) => Promise<void>;
@@ -9,6 +10,7 @@ export function TaskForm({ onCreate }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -20,10 +22,12 @@ export function TaskForm({ onCreate }: Props) {
         title: title.trim(),
         description: description.trim() || undefined,
         dueDate: dueDate || undefined,
+        tags: tags.length ? tags : undefined,
       });
       setTitle('');
       setDescription('');
       setDueDate('');
+      setTags([]);
     } finally {
       setBusy(false);
     }
@@ -46,6 +50,7 @@ export function TaskForm({ onCreate }: Props) {
         onChange={(e) => setDescription(e.target.value)}
       />
       <input type="date" aria-label="Due date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+      <TagInput value={tags} onChange={setTags} />
       <button type="submit" disabled={busy || !title.trim()}>
         Add task
       </button>
