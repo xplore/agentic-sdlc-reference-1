@@ -1,6 +1,8 @@
 package dev.agenticsdlc.taskflow.application;
 
-/** A tag name clashed with another tag, or two requests created the same new tag at once. */
+/**
+ * Signals a tag conflict: either the create race (two requests, same new tag) or a rename clash.
+ */
 public class TagConflictException extends RuntimeException {
 
   public TagConflictException() {
