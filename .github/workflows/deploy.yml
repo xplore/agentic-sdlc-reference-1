@@ -34,8 +34,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Runs before the environment job, so a request that would fail never asks for an approval
+  # (#91). The deploy job repeats every check: this adds checks earlier, it removes none.
+  preflight:
+    name: Check ${{ inputs.version }} for ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+      deployments: read
+    env:
+      TARGET_ENV: ${{ inputs.environment }}
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      PROD_APPROVERS: ${{ vars.PROD_APPROVERS }}
+      ACTOR: ${{ github.triggering_actor }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the request before any approval is asked for
+        run: deploy/preflight.sh
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Check the image exists
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/taskflow
+        run: |
+          docker buildx imagetools inspect "${IMAGE,,}:${VERSION#v}" > /dev/null \
+            || { echo "::error::No image for ${VERSION}"; exit 1; }
+          echo "Image for ${VERSION} exists."
+
   deploy:
     name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
