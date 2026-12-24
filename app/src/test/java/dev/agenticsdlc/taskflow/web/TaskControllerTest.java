@@ -42,7 +42,7 @@ class TaskControllerTest {
 
   @Test
   void listsTasks() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty())).thenReturn(List.of(task));
+    when(service.list(Optional.empty(), Optional.empty(), List.of())).thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks"))
         .andExpect(status().isOk())
@@ -52,7 +52,8 @@ class TaskControllerTest {
 
   @Test
   void listPassesQueryAndStatusToService() throws Exception {
-    when(service.list(Optional.of(TaskStatus.DONE), Optional.of("rep"))).thenReturn(List.of(task));
+    when(service.list(Optional.of(TaskStatus.DONE), Optional.of("rep"), List.of()))
+        .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks").param("q", "rep").param("status", "DONE"))
         .andExpect(status().isOk())
@@ -61,7 +62,7 @@ class TaskControllerTest {
 
   @Test
   void overlongSearchReturns400() throws Exception {
-    when(service.list(Optional.empty(), Optional.of("x".repeat(101))))
+    when(service.list(Optional.empty(), Optional.of("x".repeat(101)), List.of()))
         .thenThrow(new IllegalArgumentException("too long"));
 
     mvc.perform(get("/api/tasks").param("q", "x".repeat(101)))
@@ -72,7 +73,7 @@ class TaskControllerTest {
   @Test
   void overlongEmojiSearchReturns400() throws Exception {
     String query = "😀".repeat(101);
-    when(service.list(Optional.empty(), Optional.of(query)))
+    when(service.list(Optional.empty(), Optional.of(query), List.of()))
         .thenThrow(new IllegalArgumentException("too long"));
 
     mvc.perform(get("/api/tasks").param("q", query))
@@ -360,7 +361,7 @@ class TaskControllerTest {
 
   @Test
   void responsesIncludeTags() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty())).thenReturn(List.of(task));
+    when(service.list(Optional.empty(), Optional.empty(), List.of())).thenReturn(List.of(task));
     when(service.get(task.getId())).thenReturn(task);
 
     mvc.perform(get("/api/tasks")).andExpect(jsonPath("$[0].tags").isEmpty());
@@ -427,5 +428,34 @@ class TaskControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void listPassesTagsToService() throws Exception {
+    when(service.list(Optional.empty(), Optional.empty(), List.of("a", "b")))
+        .thenReturn(List.of(task));
+
+    mvc.perform(get("/api/tasks").param("tag", "a").param("tag", "b"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].title").value("Write spec"));
+  }
+
+  @Test
+  void tagWithCommaIsNotSplit() throws Exception {
+    when(service.list(Optional.empty(), Optional.empty(), List.of("a,b")))
+        .thenReturn(List.of(task));
+
+    mvc.perform(get("/api/tasks").param("tag", "a,b"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].title").value("Write spec"));
+  }
+
+  @Test
+  void tooManyTagsReturns400ProblemDetail() throws Exception {
+    when(service.list(any(), any(), any())).thenThrow(new IllegalArgumentException("too many"));
+
+    mvc.perform(get("/api/tasks").param("tag", "a"))
+        .andExpect(status().isBadRequest())
+        .andExpect(header().string("Content-Type", "application/problem+json"));
   }
 }

@@ -47,19 +47,30 @@ describe('tasksApi.list', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await tasksApi.list();
-    await tasksApi.list('');
-    await tasksApi.list('a b&c%');
+    await tasksApi.list({ q: '' });
+    await tasksApi.list({ q: 'a b&c%' });
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/tasks');
     expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/tasks');
     expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/tasks?q=a%20b%26c%25');
   });
 
+  it('appends one encoded tag parameter per tag, after q', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response('[]')));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await tasksApi.list({ q: 'rep', tags: ['a,b', 'C d&'] });
+    await tasksApi.list({ tags: ['x'] });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/tasks?q=rep&tag=a%2Cb&tag=C%20d%26');
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/tasks?tag=x');
+  });
+
   it('rejects an overlong query without calling the server', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(tasksApi.list('x'.repeat(101))).rejects.toThrow('Invalid search text');
+    await expect(tasksApi.list({ q: 'x'.repeat(101) })).rejects.toThrow('Invalid search text');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

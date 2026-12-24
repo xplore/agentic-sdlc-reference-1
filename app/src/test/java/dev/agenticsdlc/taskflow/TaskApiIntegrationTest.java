@@ -208,4 +208,105 @@ class TaskApiIntegrationTest {
   void searchWith100EmojiReturns200() throws Exception {
     mvc.perform(get("/api/tasks").param("q", "😀".repeat(100))).andExpect(status().isOk());
   }
+
+  private String createTagged(String title, String status, String... tags) throws Exception {
+    String json =
+        "{\"title\":\""
+            + title
+            + "\",\"tags\":["
+            + String.join(",", java.util.Arrays.stream(tags).map(t -> "\"" + t + "\"").toList())
+            + "]}";
+    String body =
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(body, "$.id");
+    if (status != null) {
+      mvc.perform(
+              put("/api/tasks/" + id + "/status")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"status\":\"" + status + "\"}"))
+          .andExpect(status().isOk());
+    }
+    return id;
+  }
+
+  @Test
+  void tagFilterMatchesAnyTagWithoutDuplicates() throws Exception {
+    createTagged("f1-a", null, "f1a");
+    createTagged("f1-b", null, "f1b");
+    createTagged("f1-ab", null, "f1a", "f1b");
+    createTagged("f1-c", null, "f1c");
+
+    mvc.perform(get("/api/tasks").param("tag", "f1a").param("tag", "f1b"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(3))
+        .andExpect(jsonPath("$[0].title").value("f1-ab"))
+        .andExpect(jsonPath("$[1].title").value("f1-b"))
+        .andExpect(jsonPath("$[2].title").value("f1-a"));
+  }
+
+  @Test
+  void tagFilterIgnoresCase() throws Exception {
+    createTagged("f2", null, "Backend2");
+
+    mvc.perform(get("/api/tasks").param("tag", "backend2"))
+        .andExpect(jsonPath("$.length()").value(1));
+    mvc.perform(get("/api/tasks").param("tag", "BACKEND2"))
+        .andExpect(jsonPath("$.length()").value(1));
+  }
+
+  @Test
+  void unknownTagReturnsEmpty() throws Exception {
+    mvc.perform(get("/api/tasks").param("tag", "nobody-has-this"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(0));
+    mvc.perform(get("/api/tasks").param("tag", "x".repeat(40)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(0));
+  }
+
+  @Test
+  void filteredTasksKeepAllTags() throws Exception {
+    createTagged("f4", null, "f4a", "f4b");
+
+    mvc.perform(get("/api/tasks").param("tag", "f4a"))
+        .andExpect(jsonPath("$[0].tags.length()").value(2));
+  }
+
+  @Test
+  void tagCombinesWithStatusAndSearch() throws Exception {
+    createTagged("f5 report", "DONE", "f5");
+    createTagged("f5 other", "DONE", "f5");
+    createTagged("f5 report todo", null, "f5");
+    createTagged("f5 report untagged", "DONE", "zzz5");
+
+    mvc.perform(get("/api/tasks").param("tag", "f5").param("status", "DONE").param("q", "rep"))
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].title").value("f5 report"));
+  }
+
+  @Test
+  void tagWithCommaMatchesLiterally() throws Exception {
+    createTagged("f6", null, "f6a,f6b");
+    createTagged("f6x", null, "f6a");
+
+    mvc.perform(get("/api/tasks").param("tag", "f6a,f6b"))
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].title").value("f6"));
+  }
+
+  @Test
+  void blankTagValuesAreIgnoredAndTooManyIsRejected() throws Exception {
+    mvc.perform(get("/api/tasks").param("tag", " ")).andExpect(status().isOk());
+    var req = get("/api/tasks");
+    for (int i = 0; i < 11; i++) {
+      req = req.param("tag", "t" + i);
+    }
+    mvc.perform(req)
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+  }
 }

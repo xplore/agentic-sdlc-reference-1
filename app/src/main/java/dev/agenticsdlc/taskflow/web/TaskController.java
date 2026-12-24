@@ -9,8 +9,11 @@ import dev.agenticsdlc.taskflow.web.TaskDtos.TaskResponse;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateDueDateRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateStatusRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateTagsRequest;
+import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,8 +41,14 @@ class TaskController {
 
   @GetMapping
   List<TaskResponse> list(
-      @RequestParam Optional<TaskStatus> status, @RequestParam Optional<String> q) {
-    return service.list(status, q).stream().map(this::toResponse).toList();
+      @RequestParam Optional<TaskStatus> status,
+      @RequestParam Optional<String> q,
+      @Parameter(description = "Tag name; repeat for several (any match). Case-insensitive.")
+          HttpServletRequest request) {
+    // Read raw values so a comma inside a tag name is not treated as a separator.
+    String[] values = request.getParameterValues("tag");
+    List<String> tags = values == null ? List.of() : Arrays.asList(values);
+    return service.list(status, q, tags).stream().map(this::toResponse).toList();
   }
 
   @GetMapping("/{id}")

@@ -1,5 +1,10 @@
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
 
+export interface Tag {
+  id: number;
+  name: string;
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -9,6 +14,7 @@ export interface Task {
   overdue: boolean;
   createdAt: string;
   updatedAt: string;
+  tags: Tag[];
 }
 
 export interface StatusHistoryEntry {
@@ -47,11 +53,15 @@ const SEARCH_TEXT = /^[^\p{Cc}]{1,100}$/u;
  * URL of the task list, optionally filtered by text. The text ends up in the query string, so it is
  * trimmed, length-limited like the server, and always percent-encoded.
  */
-export function searchUrl(q?: string): string {
+export function searchUrl(q?: string, tags: string[] = []): string {
   const text = (q ?? '').trim();
-  if (!text) return BASE;
-  if (!SEARCH_TEXT.test(text)) throw new Error('Invalid search text');
-  return `${BASE}?q=${encodeURIComponent(text)}`;
+  const params: string[] = [];
+  if (text) {
+    if (!SEARCH_TEXT.test(text)) throw new Error('Invalid search text');
+    params.push(`q=${encodeURIComponent(text)}`);
+  }
+  for (const tag of tags) params.push(`tag=${encodeURIComponent(tag)}`);
+  return params.length ? `${BASE}?${params.join('&')}` : BASE;
 }
 
 async function handle<T>(response: Response): Promise<T> {
@@ -69,7 +79,8 @@ async function handle<T>(response: Response): Promise<T> {
 }
 
 export const tasksApi = {
-  list: async (q?: string): Promise<Task[]> => fetch(searchUrl(q)).then((r) => handle<Task[]>(r)),
+  list: async ({ q, tags }: { q?: string; tags?: string[] } = {}): Promise<Task[]> =>
+    fetch(searchUrl(q, tags)).then((r) => handle<Task[]>(r)),
 
   create: (task: NewTask): Promise<Task> =>
     fetch(BASE, {

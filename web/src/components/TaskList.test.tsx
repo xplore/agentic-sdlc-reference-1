@@ -13,6 +13,7 @@ const task: Task = {
   overdue: false,
   createdAt: '2026-01-01T10:00:00Z',
   updatedAt: '2026-01-01T10:00:00Z',
+  tags: [],
 };
 
 function renderList() {
@@ -57,5 +58,24 @@ describe('TaskList history', () => {
     await userEvent.click(screen.getByRole('button', { name: /History for/ }));
 
     expect(await screen.findByText('Could not load history.')).toBeInTheDocument();
+  });
+});
+
+describe('TaskList tags', () => {
+  it('shows tags as buttons', async () => {
+    const onTagClick = vi.fn();
+    const tagged = { ...task, tags: [{ id: 1, name: 'Backend' }] };
+    render(
+      <TaskList
+        tasks={[tagged, { ...task, id: 'x', title: 'Plain' }]}
+        onTagClick={onTagClick}
+        onStatusChange={vi.fn()}
+        onDueDateChange={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Backend' }));
+    expect(onTagClick).toHaveBeenCalledWith('Backend');
+    expect(screen.getAllByRole('list', { name: 'Tags' })).toHaveLength(1);
   });
 });

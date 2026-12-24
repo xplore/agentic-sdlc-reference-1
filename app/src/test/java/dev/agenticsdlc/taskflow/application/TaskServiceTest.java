@@ -371,4 +371,62 @@ class TaskServiceTest {
     verify(tagRepository, org.mockito.Mockito.times(2)).findByNameLowerIn(any());
     verify(repository, never()).save(any());
   }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void blankTagsAreIgnored() {
+    when(repository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
+
+    assertThat(
+            service.list(
+                Optional.empty(), Optional.empty(), java.util.Arrays.asList("", " ", null)))
+        .isEmpty();
+    verify(repository, never())
+        .findAll(
+            any(org.springframework.data.jpa.domain.Specification.class),
+            any(org.springframework.data.domain.Sort.class));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void duplicateTagsCollapse() {
+    when(repository.findAll(
+            any(org.springframework.data.jpa.domain.Specification.class),
+            any(org.springframework.data.domain.Sort.class)))
+        .thenReturn(List.of());
+
+    assertThat(service.list(Optional.empty(), Optional.empty(), List.of("A", " a ", "b")))
+        .isEmpty();
+    verify(repository)
+        .findAll(
+            any(org.springframework.data.jpa.domain.Specification.class),
+            any(org.springframework.data.domain.Sort.class));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void acceptsExactlyTenTags() {
+    when(repository.findAll(
+            any(org.springframework.data.jpa.domain.Specification.class),
+            any(org.springframework.data.domain.Sort.class)))
+        .thenReturn(List.of());
+    List<String> ten = java.util.stream.IntStream.range(0, 10).mapToObj(i -> "t" + i).toList();
+
+    assertThat(service.list(Optional.of(TaskStatus.DONE), Optional.of("rep"), ten)).isEmpty();
+  }
+
+  @Test
+  void rejectsMoreThanTenDistinctTags() {
+    List<String> eleven = java.util.stream.IntStream.range(0, 11).mapToObj(i -> "t" + i).toList();
+
+    assertThatThrownBy(() -> service.list(Optional.empty(), Optional.empty(), eleven))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void tagFilterStillRejectsOverlongSearch() {
+    assertThatThrownBy(
+            () -> service.list(Optional.empty(), Optional.of("x".repeat(101)), List.of("a")))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }
