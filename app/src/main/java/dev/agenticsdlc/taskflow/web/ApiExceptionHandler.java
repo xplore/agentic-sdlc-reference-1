@@ -1,6 +1,7 @@
 package dev.agenticsdlc.taskflow.web;
 
 import dev.agenticsdlc.taskflow.application.TagConflictException;
+import dev.agenticsdlc.taskflow.domain.TagNotFoundException;
 import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +20,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(TaskNotFoundException.class)
   ProblemDetail notFound(TaskNotFoundException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+  }
+
+  @ExceptionHandler(TagNotFoundException.class)
+  ProblemDetail tagNotFound(TagNotFoundException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
   }
 

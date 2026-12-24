@@ -30,6 +30,11 @@ public class Tag {
     return new Tag(TagName.normalize(name));
   }
 
+  /** Changes the name; the same tag id stays on every task. */
+  public void rename(String newName) {
+    this.name = TagName.normalize(newName);
+  }
+
   public Long getId() {
     return id;
   }
