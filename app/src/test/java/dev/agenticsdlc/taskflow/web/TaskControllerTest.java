@@ -82,7 +82,7 @@ class TaskControllerTest {
 
   @Test
   void createsTaskAndReturnsLocation() throws Exception {
-    when(service.create(eq("Write spec"), any(), any())).thenReturn(task);
+    when(service.create(eq("Write spec"), any(), any(), any())).thenReturn(task);
 
     mvc.perform(
             post("/api/tasks")
@@ -153,7 +153,8 @@ class TaskControllerTest {
   @Test
   void createWithDueDateReturnsIt() throws Exception {
     Task due = dueTask("2026-12-31");
-    when(service.create(eq("Due"), any(), eq(LocalDate.parse("2026-12-31")))).thenReturn(due);
+    when(service.create(eq("Due"), any(), eq(LocalDate.parse("2026-12-31")), any()))
+        .thenReturn(due);
 
     mvc.perform(
             post("/api/tasks")
@@ -165,7 +166,7 @@ class TaskControllerTest {
 
   @Test
   void createWithoutDueDateHasNullAndNotOverdue() throws Exception {
-    when(service.create(eq("Write spec"), any(), any())).thenReturn(task);
+    when(service.create(eq("Write spec"), any(), any(), any())).thenReturn(task);
 
     mvc.perform(
             post("/api/tasks")
@@ -201,7 +202,7 @@ class TaskControllerTest {
 
   @Test
   void tooFarDueDateReturns400() throws Exception {
-    when(service.create(any(), any(), any()))
+    when(service.create(any(), any(), any(), any()))
         .thenThrow(new IllegalArgumentException("dueDate too far"));
     when(service.changeDueDate(any(), any()))
         .thenThrow(new IllegalArgumentException("dueDate too far"));
@@ -314,5 +315,117 @@ class TaskControllerTest {
     mvc.perform(get("/api/tasks/" + id + "/history"))
         .andExpect(status().isNotFound())
         .andExpect(header().string("Content-Type", "application/problem+json"));
+  }
+
+  private Task taggedTask(String... names) {
+    Task t = Task.create("Tagged", null, Clock.systemUTC());
+    java.util.Set<dev.agenticsdlc.taskflow.domain.Tag> tags = new java.util.HashSet<>();
+    long id = 1;
+    for (String n : names) {
+      dev.agenticsdlc.taskflow.domain.Tag tag = dev.agenticsdlc.taskflow.domain.Tag.create(n);
+      org.springframework.test.util.ReflectionTestUtils.setField(tag, "id", id++);
+      tags.add(tag);
+    }
+    t.replaceTags(tags, Clock.systemUTC());
+    return t;
+  }
+
+  @Test
+  void createWithTagsReturnsTags() throws Exception {
+    when(service.create(eq("Tagged"), any(), any(), eq(List.of("urgent", "Backend"))))
+        .thenReturn(taggedTask("urgent", "Backend"));
+
+    mvc.perform(
+            post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Tagged\",\"tags\":[\"urgent\",\"Backend\"]}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.tags.length()").value(2))
+        .andExpect(jsonPath("$.tags[0].name").value("Backend"))
+        .andExpect(jsonPath("$.tags[1].name").value("urgent"))
+        .andExpect(jsonPath("$.tags[0].id").isNumber());
+  }
+
+  @Test
+  void createWithoutTagsReturnsEmptyList() throws Exception {
+    when(service.create(eq("Plain"), any(), any(), any())).thenReturn(task);
+
+    mvc.perform(
+            post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Plain\"}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.tags").isEmpty());
+  }
+
+  @Test
+  void responsesIncludeTags() throws Exception {
+    when(service.list(Optional.empty(), Optional.empty())).thenReturn(List.of(task));
+    when(service.get(task.getId())).thenReturn(task);
+
+    mvc.perform(get("/api/tasks")).andExpect(jsonPath("$[0].tags").isEmpty());
+    mvc.perform(get("/api/tasks/" + task.getId())).andExpect(jsonPath("$.tags").isEmpty());
+  }
+
+  @Test
+  void replaceTagsReturnsNewSet() throws Exception {
+    when(service.replaceTags(eq(task.getId()), eq(List.of("a")))).thenReturn(taggedTask("a"));
+
+    mvc.perform(
+            put("/api/tasks/" + task.getId() + "/tags")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tags\":[\"a\"]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tags[0].name").value("a"));
+  }
+
+  @Test
+  void replaceTagsRaceOnNewTagReturns409ProblemDetail() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(service.replaceTags(eq(id), any()))
+        .thenThrow(new dev.agenticsdlc.taskflow.application.TagConflictException());
+
+    mvc.perform(
+            put("/api/tasks/" + id + "/tags")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tags\":[\"new\"]}"))
+        .andExpect(status().isConflict())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void replaceTagsUnknownTaskReturns404() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(service.replaceTags(eq(id), any())).thenThrow(new TaskNotFoundException(id));
+
+    mvc.perform(
+            put("/api/tasks/" + id + "/tags")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tags\":[]}"))
+        .andExpect(status().isNotFound())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void tagsInvalidReturns400ProblemDetail() throws Exception {
+    when(service.replaceTags(any(), any())).thenThrow(new IllegalArgumentException("bad tag"));
+
+    mvc.perform(
+            put("/api/tasks/" + task.getId() + "/tags")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tags\":[null]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    mvc.perform(
+            put("/api/tasks/" + task.getId() + "/tags")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isBadRequest());
   }
 }
