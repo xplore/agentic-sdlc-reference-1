@@ -8,11 +8,14 @@ import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.domain.TaskStatusHistory;
 import dev.agenticsdlc.taskflow.persistence.TagRepository;
 import dev.agenticsdlc.taskflow.persistence.TaskRepository;
+import dev.agenticsdlc.taskflow.persistence.TaskSpecifications;
 import dev.agenticsdlc.taskflow.persistence.TaskStatusHistoryRepository;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,6 +23,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +53,7 @@ public class TaskService {
   }
 
   private static final int MAX_QUERY_LENGTH = 100;
+  private static final int MAX_FILTER_TAGS = 10;
 
   /** Lists tasks, newest first, optionally filtered by status. */
   @Transactional(readOnly = true)
@@ -58,20 +64,59 @@ public class TaskService {
   /** Lists tasks, newest first, optionally filtered by status and by title/description text. */
   @Transactional(readOnly = true)
   public List<Task> list(Optional<TaskStatus> status, Optional<String> query) {
+    return list(status, query, List.of());
+  }
+
+  /** Lists tasks, newest first; tasks having any of the given tags (ignoring case) match. */
+  @Transactional(readOnly = true)
+  public List<Task> list(
+      Optional<TaskStatus> status, Optional<String> query, Collection<String> tags) {
+    Set<String> tagKeys = normalizeFilterTags(tags);
     String text = query.map(String::strip).orElse("");
+    if (!text.isEmpty() && text.codePointCount(0, text.length()) > MAX_QUERY_LENGTH) {
+      throw new IllegalArgumentException(
+          "Search text must be at most " + MAX_QUERY_LENGTH + " characters");
+    }
+    if (!tagKeys.isEmpty()) {
+      Specification<Task> spec = TaskSpecifications.hasAnyTag(tagKeys);
+      if (status.isPresent()) {
+        spec = spec.and(TaskSpecifications.hasStatus(status.get()));
+      }
+      if (!text.isEmpty()) {
+        spec = spec.and(TaskSpecifications.matchesText(likePattern(text)));
+      }
+      // id breaks ties so tasks created in the same instant keep a stable order.
+      return repository.findAll(spec, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
+    }
     if (text.isEmpty()) {
       return status
           .map(repository::findByStatusOrderByCreatedAtDesc)
           .orElseGet(repository::findAllByOrderByCreatedAtDesc);
     }
-    if (text.codePointCount(0, text.length()) > MAX_QUERY_LENGTH) {
-      throw new IllegalArgumentException(
-          "Search text must be at most " + MAX_QUERY_LENGTH + " characters");
-    }
-    String pattern = "%" + escapeLike(text.toLowerCase(Locale.ROOT)) + "%";
+    String pattern = likePattern(text);
     return status
         .map(s -> repository.searchByStatus(s, pattern))
         .orElseGet(() -> repository.search(pattern));
+  }
+
+  private static Set<String> normalizeFilterTags(Collection<String> tags) {
+    Set<String> keys = new LinkedHashSet<>();
+    if (tags != null) {
+      for (String raw : tags) {
+        String name = raw == null ? "" : raw.strip();
+        if (!name.isEmpty()) {
+          keys.add(name.toLowerCase(Locale.ROOT));
+        }
+      }
+    }
+    if (keys.size() > MAX_FILTER_TAGS) {
+      throw new IllegalArgumentException("Filter by at most " + MAX_FILTER_TAGS + " tags");
+    }
+    return keys;
+  }
+
+  private static String likePattern(String text) {
+    return "%" + escapeLike(text.toLowerCase(Locale.ROOT)) + "%";
   }
 
   private static String escapeLike(String text) {

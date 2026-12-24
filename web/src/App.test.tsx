@@ -18,6 +18,7 @@ const task = (overrides: Partial<Task> = {}): Task => ({
   overdue: false,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
+  tags: [],
   ...overrides,
 });
 
@@ -314,6 +315,105 @@ describe('App', () => {
 
       await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep'));
       expect(screen.queryByText('Other')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('tag filter', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const tagged = (name: string, id = ID_1) => task({ id, title: `T ${name}`, tags: [{ id: 1, name }] });
+
+    it('clicking a tag filters, second tag adds, clicking active tag removes', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([tagged('a'), tagged('b', ID_2)]))
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a'), tagged('b', ID_2)]))
+        .mockReturnValueOnce(json([tagged('b', ID_2)]));
+      render(<App />);
+      await userEvent.click(await screen.findByRole('button', { name: 'a' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?tag=a'));
+      expect(await screen.findByRole('group', { name: 'Tag filter' })).toBeInTheDocument();
+      expect(screen.queryByText('T b')).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'a' }));
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks');
+    });
+
+    it('adds a second tag with OR and removes an active one', async () => {
+      const both = task({
+        tags: [
+          { id: 1, name: 'a' },
+          { id: 2, name: 'b' },
+        ],
+      });
+      fetchMock
+        .mockReturnValueOnce(json([both]))
+        .mockReturnValueOnce(json([both]))
+        .mockReturnValueOnce(json([both]))
+        .mockReturnValueOnce(json([both]));
+      render(<App />);
+      await userEvent.click(await screen.findByRole('button', { name: 'a' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?tag=a'));
+      await userEvent.click(screen.getByRole('button', { name: 'b' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?tag=a&tag=b'));
+      await userEvent.click(screen.getByRole('button', { name: 'a' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?tag=b'));
+    });
+
+    it('clear tag filter reloads keeping search text', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      fetchMock
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')]));
+      render(<App />);
+      await userEvent.click(await screen.findByRole('button', { name: 'a' }));
+      await screen.findByRole('group', { name: 'Tag filter' });
+      await userEvent.type(screen.getByLabelText('Search tasks'), 'rep');
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep&tag=a'));
+      await userEvent.click(screen.getByRole('button', { name: 'Clear tag filter' }));
+      await waitFor(() => expect(screen.queryByRole('group', { name: 'Tag filter' })).not.toBeInTheDocument());
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep');
+    });
+
+    it('refetches with q and tags when search text changes', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      fetchMock
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')]));
+      render(<App />);
+      await userEvent.click(await screen.findByRole('button', { name: 'a' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?tag=a'));
+      await userEvent.type(screen.getByLabelText('Search tasks'), 'rep');
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep&tag=a'));
+    });
+
+    it('shows no-tag-match message and keeps the filter bar', async () => {
+      fetchMock.mockReturnValueOnce(json([tagged('a')])).mockReturnValueOnce(json([]));
+      render(<App />);
+      await userEvent.click(await screen.findByRole('button', { name: 'a' }));
+      expect(await screen.findByText('No tasks have the selected tags.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Clear tag filter' })).toBeInTheDocument();
+    });
+
+    it('refetches with tags after create', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json([tagged('a')]))
+        .mockReturnValueOnce(json(task({ id: ID_9, title: 'New' }), 201))
+        .mockReturnValueOnce(json([tagged('a')]));
+      render(<App />);
+      await userEvent.click(await screen.findByRole('button', { name: 'a' }));
+      await screen.findByRole('group', { name: 'Tag filter' });
+      await userEvent.type(screen.getByLabelText('Title'), 'New');
+      await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?tag=a'));
+      expect(screen.queryByText('New')).not.toBeInTheDocument();
     });
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tasksApi, type NewTask, type Task, type TaskStatus } from './api/tasks';
+import { TagFilterBar } from './components/TagFilterBar';
 import { TaskForm } from './components/TaskForm';
 import { TaskList } from './components/TaskList';
 import { TaskSearch } from './components/TaskSearch';
@@ -22,6 +23,8 @@ export default function App() {
   // The trimmed text the list on screen was last loaded with ('' = unfiltered).
   const [searched, setSearched] = useState('');
   const searchedRef = useRef('');
+  const [activeTags, setActiveTags] = useState<string[]>([]);
+  const activeTagsRef = useRef<string[]>([]);
   const mounted = useRef(false);
   // Bumped when the initial load, a search or a refetch starts; only the newest response is applied.
   const requestSeq = useRef(0);
@@ -67,7 +70,7 @@ export default function App() {
     const timer = setTimeout(() => {
       const id = ++requestSeq.current;
       tasksApi
-        .list(text)
+        .list({ q: text, tags: activeTagsRef.current })
         .then((loaded) => {
           if (id !== requestSeq.current) return;
           searchedRef.current = text;
@@ -84,13 +87,38 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [query]);
 
+  const applyTags = (next: string[]) => {
+    activeTagsRef.current = next;
+    setActiveTags(next);
+    const text = query.trim();
+    const id = ++requestSeq.current;
+    void run(async () => {
+      const loaded = await tasksApi.list({ q: text, tags: next });
+      if (id !== requestSeq.current) return;
+      searchedRef.current = text;
+      setTasks(loaded);
+      setSearched(text);
+      setLoading(false);
+    });
+  };
+
+  const toggleTag = (name: string) => {
+    const key = name.toLowerCase();
+    const current = activeTagsRef.current;
+    applyTags(
+      current.some((t) => t.toLowerCase() === key)
+        ? current.filter((t) => t.toLowerCase() !== key)
+        : [...current, name],
+    );
+  };
+
   const create = (task: NewTask) =>
     run(async () => {
       const created = await tasksApi.create(task);
-      if (searchedRef.current) {
-        // Only the server knows whether the new task matches the active search.
+      if (searchedRef.current || activeTagsRef.current.length > 0) {
+        // Only the server knows whether the new task matches the active search and tag filter.
         const id = ++requestSeq.current;
-        const loaded = await tasksApi.list(searchedRef.current);
+        const loaded = await tasksApi.list({ q: searchedRef.current, tags: activeTagsRef.current });
         if (id === requestSeq.current) setTasks(loaded);
       } else {
         setTasks((prev) => addIfAbsent(prev, created));
@@ -125,12 +153,15 @@ export default function App() {
         </p>
       )}
       <TaskSearch value={query} onChange={setQuery} />
+      <TagFilterBar tags={activeTags} onClear={() => applyTags([])} />
       {loading ? (
         <p>Loading…</p>
       ) : (
         <TaskList
           tasks={tasks}
           searching={searched !== ''}
+          tagFiltered={activeTags.length > 0}
+          onTagClick={toggleTag}
           onStatusChange={changeStatus}
           onDueDateChange={changeDueDate}
           onDelete={remove}

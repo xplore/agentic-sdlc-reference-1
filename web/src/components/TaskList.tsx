@@ -17,6 +17,8 @@ const LABEL: Record<TaskStatus, string> = {
 interface Props {
   tasks: Task[];
   searching?: boolean;
+  tagFiltered?: boolean;
+  onTagClick?: (name: string) => void;
   onStatusChange: (id: string, status: TaskStatus) => void;
   onDueDateChange: (id: string, dueDate: string | null) => void;
   onDelete: (id: string) => void;
@@ -30,7 +32,15 @@ function describe(entry: StatusHistoryEntry): string {
     : `Created as ${LABEL[entry.toStatus]}`;
 }
 
-export function TaskList({ tasks, searching = false, onStatusChange, onDueDateChange, onDelete }: Props) {
+export function TaskList({
+  tasks,
+  searching = false,
+  tagFiltered = false,
+  onTagClick,
+  onStatusChange,
+  onDueDateChange,
+  onDelete,
+}: Props) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [histories, setHistories] = useState<Record<string, HistoryState>>({});
 
@@ -52,6 +62,9 @@ export function TaskList({ tasks, searching = false, onStatusChange, onDueDateCh
     }
   }
 
+  if (tasks.length === 0 && tagFiltered) {
+    return <p className="empty">No tasks have the selected tags.</p>;
+  }
   if (tasks.length === 0 && searching) {
     return <p className="empty">No tasks match your search.</p>;
   }
@@ -67,6 +80,17 @@ export function TaskList({ tasks, searching = false, onStatusChange, onDueDateCh
             {task.overdue && <span className="overdue-badge">Overdue</span>}
             {task.description && <p>{task.description}</p>}
             {task.dueDate && <p className="due-date">Due {task.dueDate}</p>}
+            {task.tags?.length > 0 && (
+              <ul className="tags" aria-label="Tags">
+                {task.tags.map((tag) => (
+                  <li key={tag.id}>
+                    <button type="button" className="tag" onClick={() => onTagClick?.(tag.name)}>
+                      {tag.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="actions">
             <input
