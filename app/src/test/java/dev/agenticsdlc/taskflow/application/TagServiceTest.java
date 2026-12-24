@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -185,5 +186,18 @@ class TagServiceTest {
     when(tagRepository.existsById(1L)).thenReturn(true);
     service.delete(1);
     verify(tagRepository).deleteById(1L);
+  }
+
+  @Test
+  void overlongPrefixReturnsEmptyWithoutQuery() {
+    assertThat(service.suggest("x".repeat(31))).isEmpty();
+    verifyNoInteractions(tagRepository);
+  }
+
+  @Test
+  void suggestQueriesWithPatternAndLimitTen() {
+    when(tagRepository.searchByPrefix("ba%", PageRequest.of(0, 10))).thenReturn(List.of());
+    assertThat(service.suggest(" BA ")).isEmpty();
+    verify(tagRepository).searchByPrefix("ba%", PageRequest.of(0, 10));
   }
 }

@@ -26,4 +26,20 @@ class TagNameTest {
     assertThatThrownBy(() -> TagName.normalize("😀".repeat(31)))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void likePatternEscapesWildcards() {
+    assertThat(TagName.likePattern("  BA ")).contains("ba%");
+    assertThat(TagName.likePattern("a_")).contains("a\\_%");
+    assertThat(TagName.likePattern("%")).contains("\\%%");
+    assertThat(TagName.likePattern("\\")).contains("\\\\%");
+    assertThat(TagName.likePattern("")).contains("%");
+    assertThat(TagName.likePattern(null)).contains("%");
+  }
+
+  @Test
+  void likePatternEmptyWhenTooLong() {
+    assertThat(TagName.likePattern("x".repeat(31))).isEmpty();
+    assertThat(TagName.likePattern("x".repeat(30))).isPresent();
+  }
 }

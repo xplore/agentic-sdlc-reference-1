@@ -28,6 +28,7 @@ export interface NewTask {
   title: string;
   description?: string;
   dueDate?: string;
+  tags?: string[];
 }
 
 const BASE = '/api/tasks';

@@ -5,6 +5,7 @@ import dev.agenticsdlc.taskflow.domain.TagColor;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -44,4 +45,13 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
       from Tag t where t.id = :id
       """)
   Optional<TagUsage> findUsageById(@Param("id") long id);
+
+  @Query(
+      """
+      select t.id as id, t.name as name, t.color as color,
+             (select count(k) from Task k where t member of k.tags) as taskCount
+      from Tag t where lower(t.name) like :pattern escape '\\'
+      order by taskCount desc, lower(t.name), t.id
+      """)
+  List<TagUsage> searchByPrefix(@Param("pattern") String pattern, Pageable pageable);
 }

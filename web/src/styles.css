@@ -128,3 +128,53 @@ button.danger {
   outline: 2px solid #fff;
   outline-offset: -4px;
 }
+
+.tag-input {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1;
+}
+.tag-input input {
+  min-width: 8rem;
+}
+.tag-suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #c8ccd4;
+  border-radius: 6px;
+  min-width: 10rem;
+}
+.tag-suggestions [role='option'] {
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+}
+/* Not colour alone: the highlighted option is also bold and has a marker. */
+.tag-suggestions [role='option'][aria-selected='true'] {
+  font-weight: 700;
+  background: #e8ecf5;
+}
+.tag-suggestions [role='option'][aria-selected='true']::before {
+  content: '› ';
+}
+.tag-input-error {
+  flex-basis: 100%;
+  color: #b00020;
+  font-size: 0.85rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

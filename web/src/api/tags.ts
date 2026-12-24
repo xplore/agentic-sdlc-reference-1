@@ -34,6 +34,9 @@ async function handle<T>(response: Response): Promise<T> {
 export const tagsApi = {
   list: (): Promise<TagSummary[]> => fetch('/api/tags').then((r) => handle<TagSummary[]>(r)),
 
+  suggest: (prefix: string, signal?: AbortSignal): Promise<TagSummary[]> =>
+    fetch(`/api/tags?${new URLSearchParams({ prefix })}`, { signal }).then((r) => handle<TagSummary[]>(r)),
+
   rename: async (id: number, name: string): Promise<TagSummary> =>
     fetch(tagUrl(id), {
       method: 'PUT',
