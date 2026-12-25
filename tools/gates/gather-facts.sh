@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the facts JSON for check-merge-policy.sh. Read-only: only `gh api` GET calls.
 # Usage: GH_TOKEN=... tools/gates/gather-facts.sh <owner/repo> <pr>
+# GATEKEEPER_LOGIN: the gatekeeper app login, needed to count autonomous merges (fails closed if unset).
 # REQUIRED_CHECKS: '|'-separated check-run names (default: the CI and Security gates).
 set -euo pipefail
 
@@ -9,6 +10,10 @@ pr="${2:?pr number required}"
 required="${REQUIRED_CHECKS:-Build & test (./mvnw verify)|Guardrail hook tests|Secrets (Gitleaks)|SAST (Semgrep)|Dependency CVEs (OSV-Scanner)|Filesystem & IaC (Trivy)}"
 
 get() { gh api "$@"; }
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Fails closed: if the count is unknown the script exits here and writes no facts.
+merges_today=$("${here}/count-autonomous-merges.sh" "${repo}")
 
 pull=$(get "repos/${repo}/pulls/${pr}")
 head_sha=$(jq -r .head.sha <<<"${pull}")
@@ -64,7 +69,7 @@ review=$(jq '
 
 jq -n --argjson pull "${pull}" --argjson files "${files}" --argjson commits "${commits}" \
   --argjson checks "${checks}" --argjson review "${review}" --argjson migrations "${migrations}" \
-  --arg required "${required}" --arg issue "${issue}" --argjson spec_merged "${spec_merged}" '
+  --argjson merges "${merges_today}" --arg required "${required}" --arg issue "${issue}" --argjson spec_merged "${spec_merged}" '
   {
     head_sha: $pull.head.sha,
     required_checks: [($required | split("|"))[] as $n
@@ -78,5 +83,5 @@ jq -n --argjson pull "${pull}" --argjson files "${files}" --argjson commits "${c
     migrations: $migrations,
     labels: [$pull.labels[].name],
     ci_fixer_attempts: ([$commits[] | select(.commit.message | contains("[ci-fix]"))] | length),
-    autonomous_merges_today: 0
+    autonomous_merges_today: $merges
   }'

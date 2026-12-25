@@ -55,7 +55,13 @@ expect_fail "RENAME migration (AC2)" destructive_migration '.migrations += ["ALT
 expect_fail "TRUNCATE migration (AC2)" destructive_migration '.migrations += ["TRUNCATE TABLE t;"]'
 expect_fail "DELETE FROM migration (AC2)" destructive_migration '.migrations += ["delete from t where id = 1;"]'
 expect_fail "ALTER COLUMN TYPE migration (AC2)" destructive_migration '.migrations += ["ALTER TABLE t ALTER COLUMN c TYPE bigint;"]'
-expect_fail "5 merges today (AC2)" daily_cap '.autonomous_merges_today = 5'
+expect_fail "5 merges today (AC2, spec 020 AC3)" daily_cap '.autonomous_merges_today = 5'
+expect_fail "6 merges today (spec 020 AC3)" daily_cap '.autonomous_merges_today = 6'
+
+variant four '.autonomous_merges_today = 4'
+out=$("${script}" "${tmp}/four.json" 2>/dev/null)
+if [[ "$(jq -r '.items[] | select(.id == "daily_cap") | .ok' <<<"${out}")" == true ]]; then
+  pass "4 merges today keep daily_cap ok (spec 020 AC3)"; else fail "4 merges today keep daily_cap ok (spec 020 AC3)"; fi
 
 variant additive '.migrations = ["CREATE TABLE a (id int);", "ALTER TABLE a ADD COLUMN b int;", "CREATE INDEX i ON a (b);", "ALTER TABLE a ADD COLUMN c text NOT NULL DEFAULT '"'"''"'"';", "CREATE UNIQUE INDEX u ON a (c);"]'
 out=$("${script}" "${tmp}/additive.json" 2>/dev/null)
