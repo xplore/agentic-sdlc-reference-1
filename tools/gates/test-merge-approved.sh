@@ -17,6 +17,7 @@ case "$*" in
   "api repos/o/r/pulls/"[0-9]) echo '{"merged_by":{"login":"someone"}}' ;;
   *"-X PUT repos/o/r/pulls/5/merge"*)
     if [[ -n "${MERGE_FAIL:-}" ]]; then echo "gh: Head branch was modified (HTTP ${MERGE_FAIL})" >&2; exit 1; fi
+    if [[ -n "${MERGE_FAIL_TEXT:-}" ]]; then echo "${MERGE_FAIL_TEXT}" >&2; exit 1; fi
     echo '{"merged":true}' ;;
   *"/labels"*) [[ -n "${LABEL_FAIL:-}" ]] && exit 1; echo '[]' ;;
   *"/comments"*) [[ -n "${COMMENT_FAIL:-}" ]] && exit 1; echo '{}' ;;
@@ -46,6 +47,8 @@ check "unset mode never calls gh (AC8)" '[[ ${code} != 0 && ! -s "${GH_LOG}" ]]'
 
 MERGE_FAIL=409 run; code=$?
 check "409 is a distinct non-zero exit and nothing else is written (AC5)" '[[ ${code} == 3 && "$(wc -l <"${GH_LOG}")" == "$(grep -c "pulls" "${GH_LOG}")" ]] && ! grep -q "/labels\|/comments" "${GH_LOG}"'
+MERGE_FAIL_TEXT="gh: Server Error for sha 409abc4 (HTTP 500)" run; code=$?
+check "409 inside other error text is a plain failure, exit 1" '[[ ${code} == 1 ]] && ! grep -q "/labels\|/comments" "${GH_LOG}"'
 MERGE_FAIL=500 run; code=$?
 check "other merge failure exits 1 with no label or comment" '[[ ${code} == 1 ]] && ! grep -q "/labels\|/comments" "${GH_LOG}"'
 

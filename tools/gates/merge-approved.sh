@@ -9,6 +9,8 @@ repo="${1:?owner/repo required}"
 pr="${2:?pr number required}"
 sha="${3:?approved sha required}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=limits.sh disable=SC1091
+source "${here}/limits.sh"
 
 if [[ "${GATE_MODE_MERGE:-}" != "agent" ]]; then
   echo "merge-approved: GATE_MODE_MERGE is not exactly 'agent'; refusing to merge" >&2
@@ -17,13 +19,13 @@ fi
 
 # Recount right before merging: act jobs are serialized, so this sees the previous merge.
 count=$("${here}/count-autonomous-merges.sh" "${repo}") || { echo "merge-approved: autonomous merges unknown" >&2; exit 1; }
-if [[ ! "${count}" =~ ^[0-9]+$ ]] || ((count >= 5)); then
+if [[ ! "${count}" =~ ^[0-9]+$ ]] || ((count >= DAILY_MERGE_CAP)); then
   echo "merge-approved: daily_cap reached (${count})" >&2
   exit 4
 fi
 
 if ! resp=$(gh api -X PUT "repos/${repo}/pulls/${pr}/merge" -f merge_method=squash -f "sha=${sha}" 2>&1); then
-  if grep -q "409" <<<"${resp}"; then
+  if grep -q "HTTP 409" <<<"${resp}"; then
     echo "merge-approved: head moved since ${sha}; GitHub rejected the merge (409)" >&2
     exit 3
   fi
