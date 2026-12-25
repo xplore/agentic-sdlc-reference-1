@@ -15,7 +15,7 @@ sha=$(jq -r .head_sha policy.json)
 
 # agent <result text>: writes a transcript whose final result is that text.
 agent() { jq -n --arg r "$1" '[{type: "system"}, {type: "result", result: $r}]' >exec.json; }
-run() { DRY_RUN=1 PR=7 HEAD_SHA="${sha}" CODE="$1" EXEC_FILE="${2:-}" "${script}"; }
+run() { DRY_RUN=1 REQUIRED_REASONS="${REQUIRED_REASONS:-}" GATE_NAME="${GATE_NAME:-}" PR=7 HEAD_SHA="${sha}" CODE="$1" EXEC_FILE="${2:-}" "${script}"; }
 ok_reasons='[{"item":"spec_match","ok":true,"detail":"matches"},{"item":"tests_real","ok":true,"detail":"real"},{"item":"security","ok":true,"detail":"safe"},{"item":"review_findings","ok":true,"detail":"resolved"}]'
 
 agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":${ok_reasons}}"
@@ -62,8 +62,16 @@ check "credential-shaped text is redacted" '[[ "${out}" != *"sk-ant-"* && "${out
 check "agent text is capped" '[[ "$(grep "| security |" <<<"${out}" | wc -c)" -lt 400 ]]'
 printf 'not json' >exec.json
 check "an unreadable transcript escalates and still posts" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"*"could not be read"* ]]'
+# Spec mode: approve must carry the spec gate's four checks, not the merge gate's.
+spec_reasons='[{"item":"issue_fit","ok":true,"detail":"a"},{"item":"criteria_testable","ok":true,"detail":"b"},{"item":"scope","ok":true,"detail":"c"},{"item":"open_questions","ok":true,"detail":"d"}]'
+agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":${spec_reasons}}"
+check "spec mode: approve with the spec checks passes" '[[ "$(REQUIRED_REASONS=issue_fit,criteria_testable,scope,open_questions run 0 exec.json)" == *"Decision: \`approve\`"* ]]'
+check "merge mode: the same answer lacks the merge checks and escalates" '[[ "$(run 0 exec.json)" == *"Decision: \`escalate\`"* ]]'
+agent "{\"decision\":\"approve\",\"head_sha\":\"${sha}\",\"reasons\":${ok_reasons}}"
+check "spec mode: merge checks do not satisfy the spec gate" '[[ "$(REQUIRED_REASONS=issue_fit,criteria_testable,scope,open_questions run 0 exec.json)" == *"Decision: \`escalate\`"* ]]'
 check "no transcript escalates" '[[ "$(run 0 "")" == *"Decision: \`escalate\`"*"no answer"* ]]'
 check "a failed policy escalates without the agent" '[[ "$(run 1 "")" == *"Decision: \`escalate\`"*"merge policy failed"* ]]'
+check "spec gate wording names the spec policy" '[[ "$(GATE_NAME=spec run 1 "")" == *"spec policy failed"* ]]'
 check "unevaluable facts escalate" '[[ "$(run 2 "")" == *"Decision: \`escalate\`"*"could not be evaluated"* ]]'
 
 # Posting (not DRY_RUN) with a stubbed gh: first run creates the comment, a later run updates it,

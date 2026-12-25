@@ -26,8 +26,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
-      mode: ${{ steps.gate.outputs.mode }}
+      mode: ${{ steps.route.outputs.mine == 'true' && steps.gate.outputs.mode || 'human' }}
     steps:
+      # Exactly one gate per claude/* PR: claude/<n>-spec-* to the spec gate, all others to the
+      # merge gate. A PR routed to the other gate resolves to human here, so nothing runs.
+      - id: route
+        env:
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [[ "${HEAD_BRANCH}" =~ ^claude/[0-9]+-spec- ]]; then spec=true; else spec=false; fi
+          [[ "${spec}" == "false" ]] && mine=true || mine=false
+          echo "Branch ${HEAD_BRANCH} spec=${spec}: merge gate applies=${mine}"
+          echo "mine=${mine}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

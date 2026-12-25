@@ -1,0 +1,174 @@
+# Gate 1 (spec) in shadow mode (spec 017, #76). After CI, Security and the AI review finish on a
+# claude/<n>-spec-* pull request, this records what the gatekeeper WOULD decide, as one comment.
+# A person still merges. It never merges, labels, approves or dispatches; acting in agent mode is
+# a separate, later change. It runs the base branch's code only, never the pull request's: the
+# spec text is read as data from the contents API.
+name: Gate - spec
+
+on:
+  workflow_run:
+    workflows: ["CI", "Security", "Agent - review"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-spec-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  mode:
+    if: >-
+      vars.AGENTS_ENABLED == 'true' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'claude/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      mode: ${{ steps.route.outputs.mine == 'true' && steps.gate.outputs.mode || 'human' }}
+    steps:
+      # Exactly one gate per claude/* PR: claude/<n>-spec-* to the spec gate, all others to the
+      # merge gate. A PR routed to the other gate resolves to human here, so nothing runs.
+      - id: route
+        env:
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [[ "${HEAD_BRANCH}" =~ ^claude/[0-9]+-spec- ]]; then spec=true; else spec=false; fi
+          [[ "${spec}" == "true" ]] && mine=true || mine=false
+          echo "Branch ${HEAD_BRANCH} spec=${spec}: spec gate applies=${mine}"
+          echo "mine=${mine}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        uses: ./.github/actions/gate-mode
+        with:
+          gate: spec
+          global: ${{ vars.GATE_MODE }}
+          override: ${{ vars.GATE_MODE_SPEC }}
+
+  # Three jobs so that no job holding a write token runs the agent:
+  # policy (read) -> gatekeeper (read-only token, no OIDC) -> post (its one comment).
+  policy:
+    needs: mode
+    if: needs.mode.outputs.mode == 'shadow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      ready: ${{ steps.policy.outputs.ready }}
+      pr: ${{ steps.policy.outputs.pr }}
+      code: ${{ steps.policy.outputs.code }}
+      policy: ${{ steps.policy.outputs.policy }}
+    env:
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Not ready means no comment: the run for the last workflow to finish on this head decides.
+      # A PR whose required checks never report gets no shadow comment, which is the safe side;
+      # a person still merges it as today.
+      - name: Gather facts and run the merge policy
+        id: policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" \
+            | jq -r --arg ref "${HEAD_BRANCH}" '[.[] | select(.state == "open" and .head.ref == $ref)][0].number // empty')
+          if [[ -z "${pr}" ]]; then echo "No open PR for ${HEAD_BRANCH} at ${HEAD_SHA}."; echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "pr=${pr}" >> "$GITHUB_OUTPUT"
+          tools/gates/gather-spec-facts.sh "${GITHUB_REPOSITORY}" "${pr}" > facts.json
+          # The spec text, as data, at the head commit. A missing spec makes the policy exit 2.
+          spec=$(jq -r '.spec_file // empty' facts.json)
+          : > spec.md
+          if [[ -n "${spec}" ]]; then
+            gh api "repos/${GITHUB_REPOSITORY}/contents/${spec}?ref=${HEAD_SHA}" --jq .content | base64 -d > spec.md || : > spec.md
+          fi
+          # Decide only once every required check and the review have finished on this head.
+          current=$(jq -r .head_sha facts.json)
+          waiting=$(jq '[.required_checks[] | select(.conclusion == "missing" or .conclusion == null)] | length' facts.json)
+          if [[ "${current}" != "${HEAD_SHA}" || "${waiting}" != 0 || "$(jq -r '.review.sha // ""' facts.json)" != "${current}" ]]; then
+            echo "Not ready: head ${current}, ${waiting} required check(s) pending, review on $(jq -r '.review.sha // "none"' facts.json)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          set +e; tools/gates/check-spec-policy.sh spec.md facts.json > policy.json; code=$?; set -e
+          cat policy.json
+          { echo "code=${code}"; echo "policy=$(base64 -w0 policy.json)"; } >> "$GITHUB_OUTPUT"
+
+  gatekeeper:
+    needs: policy
+    if: needs.policy.outputs.ready == 'true' && needs.policy.outputs.code == '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Read-only on purpose. github_token is passed below, so the action does not exchange OIDC
+    # for the write-capable Claude app token, and this job has no id-token permission to do so.
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    outputs:
+      answer: ${{ steps.answer.outputs.answer }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Write the policy result for the agent
+        env:
+          POLICY: ${{ needs.policy.outputs.policy }}
+        run: base64 -d <<<"${POLICY}" > policy.json
+      - id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Decide Gate 1 (spec mode) for spec pull request #${{ needs.policy.outputs.pr }} in
+            ${{ github.repository }} at head ${{ github.event.workflow_run.head_sha }}. The deterministic
+            spec policy passed; its result is in policy.json in the working directory. Reply with only
+            the JSON object your instructions define for spec mode.
+          claude_args: >-
+            --agent gatekeeper
+            --allowedTools "Read,Grep,Glob,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh issue view *)"
+      # Only the final result text leaves this job, base64-encoded so it cannot break the output.
+      - name: Hand the answer to the post job
+        id: answer
+        if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: echo "answer=$(jq -c '[.[] | select(.type == "result") | {type, result}]' "${EXEC_FILE}" | base64 -w0)" >> "$GITHUB_OUTPUT"
+
+  post:
+    needs: [policy, gatekeeper]
+    # Posts even when the gatekeeper failed, timed out or was skipped: no answer becomes escalate.
+    if: ${{ !cancelled() && needs.policy.outputs.ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Post the shadow decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.policy.outputs.pr }}
+          CODE: ${{ needs.policy.outputs.code }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          POLICY: ${{ needs.policy.outputs.policy }}
+          ANSWER: ${{ needs.gatekeeper.outputs.answer }}
+          REQUIRED_REASONS: issue_fit,criteria_testable,scope,open_questions
+          GATE_NAME: spec
+        run: |
+          base64 -d <<<"${POLICY}" > policy.json
+          if [[ -n "${ANSWER}" ]]; then base64 -d <<<"${ANSWER}" > answer.json; export EXEC_FILE=answer.json; else export EXEC_FILE=""; fi
+          tools/gates/post-shadow-decision.sh
