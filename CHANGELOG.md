@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.14.0...v0.15.0) (2026-12-25)
+
+
+### Features
+
+* **gates:** spec gate in shadow mode ([#96](https://github.com/xplore/agentic-sdlc-reference-1/issues/96)) ([6bc1c41](https://github.com/xplore/agentic-sdlc-reference-1/commit/6bc1c414cfc494ef54c2fe6ba568bf51df4bc22c))
+
+
+### Documentation
+
+* describe deploy preflight check in runbook ([#94](https://github.com/xplore/agentic-sdlc-reference-1/issues/94)) ([57038d7](https://github.com/xplore/agentic-sdlc-reference-1/commit/57038d7cb8bcb77683f5220c9b67d9e553eedb5e))
+* note e2e Postgres pull fallback to Docker Hub ([#98](https://github.com/xplore/agentic-sdlc-reference-1/issues/98)) ([d56c048](https://github.com/xplore/agentic-sdlc-reference-1/commit/d56c04861602e64aa3412e3bbc0750c37551f28b))
+
 ## [0.14.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.13.0...v0.14.0) (2026-12-24)
 
 
