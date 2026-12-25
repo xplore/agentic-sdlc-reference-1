@@ -79,9 +79,23 @@ else
   grep -qE 'gh api|gh pr|curl|-X (POST|PUT|PATCH|DELETE)' <<<"${act}" && fail "the act job may write only through act-merge.sh"
   { grep -q 'tools/gates/decide-merge.sh' <<<"${act}" && grep -q 'tools/gates/act-merge.sh' <<<"${act}"; } ||
     fail "the act job must run decide-merge.sh and then act-merge.sh"
+  # The gate comes from the file name (gate-merge.yml, gate-spec.yml); its mode variable must carry
+  # the resolved mode, never a literal, so act-merge.sh refuses anything but agent.
+  gate=$(basename "${wf}" .yml); gate="${gate#gate-}"
+  [[ "${gate}" == merge || "${gate}" == spec ]] || fail "unknown gate workflow ${wf}"
   # shellcheck disable=SC2016  # literal ${{ }} expressions, not shell expansions
-  grep -qxF '          GATE_MODE_MERGE: ${{ needs.mode.outputs.mode }}' <<<"${act}" ||
-    fail "act-merge.sh must get the resolved mode, so it refuses anything but agent"
+  grep -qxF "          GATE_MODE_${gate^^}: \${{ needs.mode.outputs.mode }}" <<<"${act}" ||
+    fail "act-merge.sh must get the resolved ${gate} mode, so it refuses anything but agent"
+  [[ "$(grep -cE '^ +GATE_MODE_[A-Z]+:' <<<"${act}")" == 1 ]] || fail "the act job must set exactly one gate mode variable"
+  if [[ "${gate}" == spec ]]; then
+    # shellcheck disable=SC2016  # a literal ${{ }} expression, not a shell expansion
+    { grep -qxF '          GATE: spec' <<<"${act}" &&
+      grep -qxF '          REQUIRED_CHECKS: issue_fit,criteria_testable,scope,open_questions' <<<"${act}" &&
+      grep -qxF '          LINKED_ISSUE: ${{ needs.policy.outputs.issue }}' <<<"${act}"; } ||
+      fail "the spec act job must pass GATE=spec, the four spec checks and the linked issue"
+  else
+    grep -qE '^ +(GATE|REQUIRED_CHECKS|LINKED_ISSUE):' <<<"${act}" && fail "the merge act job must use the merge defaults"
+  fi
   grep -qE '^ +ref:' <<<"${act}" && fail "the act job must check out the base branch only"
 
   # AC7: the earlier request-changes count reaches decide-merge.sh, and an unreadable one is 99.

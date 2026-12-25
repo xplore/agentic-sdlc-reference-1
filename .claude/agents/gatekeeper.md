@@ -1,6 +1,6 @@
 ---
 name: gatekeeper
-description: Decides, on a person's behalf, whether a pull request that already passed the deterministic merge or spec policy should be merged. Read-only. Returns a structured decision; the workflow, never this agent, acts on it.
+description: Decides, on a person's behalf, whether a pull request that already passed the deterministic merge or spec policy should be approved. Read-only. Returns a structured decision; the workflow, never this agent, acts on it.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---

@@ -1,8 +1,11 @@
-# Gate 1 (spec) in shadow mode (spec 017, #76). After CI, Security and the AI review finish on a
-# claude/<n>-spec-* pull request, this records what the gatekeeper WOULD decide, as one comment.
-# A person still merges. It never merges, labels, approves or dispatches; acting in agent mode is
-# a separate, later change. It runs the base branch's code only, never the pull request's: the
-# spec text is read as data from the contents API.
+# Gate 1 (spec) for claude/<n>-spec-* pull requests, after CI, Security and the AI review finish.
+# - human (default): nothing runs.
+# - shadow (spec 017, #76): records what the gatekeeper WOULD decide, as one comment. A person merges.
+# - agent (spec 017 AC4-AC6): the act job carries the decision out: merge and add agent:implement
+#   to the linked issue, ask for changes, or hand the PR and issue to a person with needs-human.
+#   Only that job holds a write token, and only in agent mode.
+# It runs the base branch's code only, never the pull request's: the spec text is read as data
+# from the contents API.
 name: Gate - spec
 
 on:
@@ -53,7 +56,7 @@ jobs:
   # policy (read) -> gatekeeper (read-only token, no OIDC) -> post (its one comment).
   policy:
     needs: mode
-    if: needs.mode.outputs.mode == 'shadow'
+    if: needs.mode.outputs.mode == 'shadow' || needs.mode.outputs.mode == 'agent'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -65,6 +68,8 @@ jobs:
       pr: ${{ steps.policy.outputs.pr }}
       code: ${{ steps.policy.outputs.code }}
       policy: ${{ steps.policy.outputs.policy }}
+      issue: ${{ steps.policy.outputs.issue }}
+      prior: ${{ steps.prior.outputs.prior }}
     env:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
@@ -84,7 +89,7 @@ jobs:
       # Not ready means no comment: the run for the last workflow to finish on this head decides.
       # A PR whose required checks never report gets no shadow comment, which is the safe side;
       # a person still merges it as today.
-      - name: Gather facts and run the merge policy
+      - name: Gather facts and run the spec policy
         id: policy
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,8 +100,14 @@ jobs:
           if [[ -z "${pr}" ]]; then echo "No open PR for ${HEAD_BRANCH} at ${HEAD_SHA}."; echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "pr=${pr}" >> "$GITHUB_OUTPUT"
           tools/gates/gather-spec-facts.sh "${GITHUB_REPOSITORY}" "${pr}" > facts.json
-          # The spec text, as data, at the head commit. A missing spec makes the policy exit 2.
+          # The linked issue, for the act job (spec 017 AC4/AC5). Numbers only; anything else is empty.
+          issue=$(jq -r '.linked_issue // empty' facts.json)
+          [[ "${issue}" =~ ^[0-9]+$ ]] || issue=""
+          echo "issue=${issue}" >> "$GITHUB_OUTPUT"
+          # The spec text, as data, at the head commit. A missing or oddly named spec makes the policy exit 2.
           spec=$(jq -r '.spec_file // empty' facts.json)
+          [[ "${spec}" =~ ^specs/[0-9]+-[a-z0-9-]+\.md$ ]] || spec=""
+
           : > spec.md
           if [[ -n "${spec}" ]]; then
             gh api "repos/${GITHUB_REPOSITORY}/contents/${spec}?ref=${HEAD_SHA}" --jq .content | base64 -d > spec.md || : > spec.md
@@ -112,6 +123,19 @@ jobs:
           set +e; tools/gates/check-spec-policy.sh spec.md facts.json > policy.json; code=$?; set -e
           cat policy.json
           { echo "code=${code}"; echo "policy=$(base64 -w0 policy.json)"; } >> "$GITHUB_OUTPUT"
+      # Spec 017 AC6: earlier gatekeeper request-changes comments. A count that cannot be read
+      # becomes 99, so a further request-changes escalates to a person instead.
+      - name: Count earlier change requests
+        id: prior
+        if: steps.policy.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATEKEEPER_LOGIN: ${{ steps.app.outputs.app-slug }}[bot]
+          PR: ${{ steps.policy.outputs.pr }}
+        run: |
+          prior=$(tools/gates/count-prior-request-changes.sh "${GITHUB_REPOSITORY}" "${PR}") || prior=99
+          [[ "${prior}" =~ ^[0-9]+$ ]] || prior=99
+          echo "prior=${prior}" >> "$GITHUB_OUTPUT"
 
   gatekeeper:
     needs: policy
@@ -156,9 +180,9 @@ jobs:
         run: echo "answer=$(jq -c '[.[] | select(.type == "result") | {type, result}]' "${EXEC_FILE}" | base64 -w0)" >> "$GITHUB_OUTPUT"
 
   post:
-    needs: [policy, gatekeeper]
+    needs: [mode, policy, gatekeeper]
     # Posts even when the gatekeeper failed, timed out or was skipped: no answer becomes escalate.
-    if: ${{ !cancelled() && needs.policy.outputs.ready == 'true' }}
+    if: ${{ !cancelled() && needs.mode.outputs.mode == 'shadow' && needs.policy.outputs.ready == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -182,3 +206,72 @@ jobs:
           base64 -d <<<"${POLICY}" > policy.json
           if [[ -n "${ANSWER}" ]]; then base64 -d <<<"${ANSWER}" > answer.json; export EXEC_FILE=answer.json; else export EXEC_FILE=""; fi
           tools/gates/post-shadow-decision.sh
+
+  # Agent mode only (spec 017 AC4-AC6, AC9; spec 020 AC13). The one job with a write token: the
+  # gatekeeper app's, created here. It runs base-branch scripts on data from the jobs above and
+  # never runs the agent. It shares the gate-act queue with the merge gate, so the shared daily cap
+  # recount in merge-approved.sh always sees the previous autonomous merge.
+  act:
+    needs: [mode, policy, gatekeeper]
+    if: ${{ !cancelled() && needs.mode.outputs.mode == 'agent' && needs.policy.outputs.ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: gate-act
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No workflows permission. A spec PR may only touch specs/ (the policy checks that).
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.GATEKEEPER_APP_ID }}
+          private-key: ${{ secrets.GATEKEEPER_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - name: Decide and act
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GATEKEEPER_LOGIN: ${{ steps.app.outputs.app-slug }}[bot]
+          GATE: spec
+          GATE_MODE_SPEC: ${{ needs.mode.outputs.mode }}
+          REQUIRED_CHECKS: issue_fit,criteria_testable,scope,open_questions
+          LINKED_ISSUE: ${{ needs.policy.outputs.issue }}
+          PR: ${{ needs.policy.outputs.pr }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          POLICY: ${{ needs.policy.outputs.policy }}
+          ANSWER: ${{ needs.gatekeeper.outputs.answer }}
+          PRIOR_REQUEST_CHANGES: ${{ needs.policy.outputs.prior }}
+        run: |
+          base64 -d <<<"${POLICY}" > policy.json
+          if [[ -n "${ANSWER}" ]]; then base64 -d <<<"${ANSWER}" > answer.json; else : > answer.json; fi
+          tools/gates/decide-merge.sh policy.json "${HEAD_SHA}" answer.json > decision.json
+          cat decision.json
+          tools/gates/act-merge.sh "${GITHUB_REPOSITORY}" "${PR}" "${HEAD_SHA}" decision.json policy.json
+
+  # Spec 020 AC14: GitHub keeps one pending job per concurrency group, so a third act job in the
+  # queue is cancelled. Nothing is merged for that PR; a person is told instead. Outside gate-act.
+  act-dropped:
+    needs: [policy, act]
+    if: always() && needs.act.result == 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Hand the PR to a person
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.policy.outputs.pr }}
+        run: |
+          [[ "${PR}" =~ ^[0-9]+$ ]] || { echo "no PR number"; exit 1; }
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR}/labels" -f "labels[]=needs-human" >/dev/null
+          body="### Gate decision (agent, spec)"$'\n\n'"The spec gate was busy, so this run was dropped from its queue and nothing was merged. A person decides next, or re-runs the gate."
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" -f "body=${body}" >/dev/null
