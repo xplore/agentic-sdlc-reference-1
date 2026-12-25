@@ -2,7 +2,8 @@
 # Posts or updates the single "Gate decision (shadow)" comment on a pull request (spec 016 AC7).
 # Inputs (env): PR, HEAD_SHA, CODE (check-merge-policy exit code), EXEC_FILE (gatekeeper agent
 # transcript, empty when the agent was not asked), policy.json in the working directory, and
-# REQUIRED_REASONS (comma-separated checks an approve must pass; defaults to the merge gate's).
+# REQUIRED_REASONS (comma-separated checks an approve must pass; defaults to the merge gate's) and
+# GATE_NAME (merge or spec, for the wording; defaults to merge).
 # DRY_RUN=1 prints the comment instead of posting it. Its only write is that one PR comment.
 set -euo pipefail
 
@@ -30,8 +31,8 @@ agent_decision() {
 
 case "${CODE:-}" in
   0) decision=$(agent_decision) || decision='{"decision":"escalate","why":"the gatekeeper transcript could not be read"}' ;;
-  1) decision='{"decision":"escalate","why":"the merge policy failed, so the gatekeeper was not asked"}' ;;
-  *) decision='{"decision":"escalate","why":"the merge policy could not be evaluated (bad or missing facts)"}' ;;
+  1) decision=$(jq -nc --arg g "${GATE_NAME:-merge}" '{decision: "escalate", why: "the \($g) policy failed, so the gatekeeper was not asked"}') ;;
+  *) decision=$(jq -nc --arg g "${GATE_NAME:-merge}" '{decision: "escalate", why: "the \($g) policy could not be evaluated (bad or missing facts)"}') ;;
 esac
 
 # Agent-written text may echo an injected PR: break @mentions and render it as plain text.
