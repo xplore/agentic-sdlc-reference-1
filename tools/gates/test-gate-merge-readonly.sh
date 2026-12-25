@@ -59,8 +59,9 @@ for j in policy post mode act act-dropped; do [[ "$(job "${j}")" == *claude-code
 
 # The act jobs (spec 020). A workflow without an act job must have no act-dropped job and no
 # write token at all; one with an act job must pin every condition below.
-act=$(job act)
-dropped=$(job act-dropped)
+# Comments stripped, so a comment that mentions a command cannot fail or satisfy a check.
+act=$(job act | sed -E 's/^\s*#.*$//')
+dropped=$(job act-dropped | sed -E 's/^\s*#.*$//')
 if [[ -z "${act}" ]]; then
   [[ -z "${dropped}" ]] || fail "act-dropped without an act job"
   grep -q 'steps.app.outputs.token' <<<"${code}" && fail "no job may use an app token without an act job"
@@ -82,6 +83,16 @@ else
   grep -qxF '          GATE_MODE_MERGE: ${{ needs.mode.outputs.mode }}' <<<"${act}" ||
     fail "act-merge.sh must get the resolved mode, so it refuses anything but agent"
   grep -qE '^ +ref:' <<<"${act}" && fail "the act job must check out the base branch only"
+
+  # AC7: the earlier request-changes count reaches decide-merge.sh, and an unreadable one is 99.
+  pol=$(job policy)
+  # shellcheck disable=SC2016  # literal workflow text, not shell expansions
+  { grep -qF 'prior=$(tools/gates/count-prior-request-changes.sh "${GITHUB_REPOSITORY}" "${PR}") || prior=99' <<<"${pol}" &&
+    grep -qF '[[ "${prior}" =~ ^[0-9]+$ ]] || prior=99' <<<"${pol}"; } ||
+    fail "the policy job must count earlier change requests and use 99 when the count is unreadable"
+  # shellcheck disable=SC2016  # a literal ${{ }} expression, not a shell expansion
+  grep -qxF '          PRIOR_REQUEST_CHANGES: ${{ needs.policy.outputs.prior }}' <<<"${act}" ||
+    fail "the act job must pass the earlier request-changes count to decide-merge.sh"
 
   grep -qxF "    if: always() && needs.act.result == 'cancelled'" <<<"${dropped}" ||
     fail "act-dropped must run exactly when the act job is cancelled (AC14)"
