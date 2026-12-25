@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Issue | #52 (part of #7) |
-| Status | Draft |
+| Status | Implemented |
 | Author | Spec agent |
 
 ## Problem
@@ -41,11 +41,11 @@ Tag rules (decided on #7): names are trimmed, 1–30 characters (Unicode code po
 
 | AC | Test type | Where |
 |---|---|---|
-| AC1, AC2, AC10 | WebMvc | `TaskControllerTest#create_withTags_returnsTags`, `#create_withoutTags_returnsEmptyList`, `#responsesIncludeTags` |
-| AC3, AC9 | WebMvc | `TaskControllerTest#replaceTags_returnsNewSet`, `#replaceTags_unknownTask_returns404` |
+| AC1, AC2, AC10 | WebMvc | `TaskControllerTest#createWithTagsReturnsTags`, `#createWithoutTagsReturnsEmptyList`, `#responsesIncludeTags` |
+| AC3, AC9 | WebMvc | `TaskControllerTest#replaceTagsReturnsNewSet`, `#replaceTagsUnknownTaskReturns404` |
 | AC4, AC5, AC6 | unit | `TaskServiceTest#reusesExistingTagIgnoringCase`, `#removingTagKeepsIt`, `#duplicatesInRequestCollapse` |
-| AC7, AC8 | unit | `TagNameTest#rejectsBlankTooLongControlAndNull`, `#acceptsBoundary30`; `TaskTest#replaceTags_rejectsMoreThan10` |
-| AC7, AC8 | WebMvc | `TaskControllerTest#tags_invalid_returns400ProblemDetail` |
+| AC7, AC8 | unit | `TagNameTest#rejectsBlankTooLongControlAndNull`, `#acceptsBoundary30`; `TaskTest#replaceTagsRejectsMoreThan10` |
+| AC7, AC8 | WebMvc | `TaskControllerTest#tagsInvalidReturns400ProblemDetail` |
 | AC4, AC5, AC8, AC11 | Testcontainers | `TaskTagsIntegrationTest#createsTagOnFirstUse`, `#caseInsensitiveUniqueness`, `#removedTagSurvives`, `#invalidRequestPersistsNothing`, `#deletingTaskKeepsTags` |
 | AC12 | Testcontainers | `TaskTagsIntegrationTest#existingTasksHaveNoTags` (migrate to V3, insert task via SQL, migrate to latest) |
 | all | ArchUnit | existing `ArchitectureTest` stays green |

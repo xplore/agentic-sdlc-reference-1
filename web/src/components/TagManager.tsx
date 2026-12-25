@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { colourFor, TAG_COLOURS, TAG_TEXT } from '../tagColors';
 import { GENERIC_ERROR, ProblemError, tagsApi, type TagSummary } from '../api/tags';
 
@@ -17,6 +17,9 @@ export function TagManager({ onRenamed, onDeleted, onColorChanged, onBack }: Pro
   const [editing, setEditing] = useState<{ id: number; value: string } | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+  const [pending, setPending] = useState(false);
+  // The ref blocks a second click in the same tick, before state has re-rendered.
+  const inFlight = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,17 +42,28 @@ export function TagManager({ onRenamed, onDeleted, onColorChanged, onBack }: Pro
       return message === null ? rest : { ...rest, [id]: message };
     });
 
-  async function save(tag: TagSummary, value: string) {
+  async function runExclusive(tag: TagSummary, action: () => Promise<void>) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
     setRowError(tag.id, null);
     try {
+      await action();
+    } catch (e) {
+      setRowError(tag.id, messageOf(e));
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
+  const save = (tag: TagSummary, value: string) =>
+    runExclusive(tag, async () => {
       const updated = await tagsApi.rename(tag.id, value);
       setTags((prev) => prev && prev.map((t) => (t.id === tag.id ? updated : t)));
       setEditing(null);
       if (updated.name !== tag.name) onRenamed(tag.name, updated.name);
-    } catch (e) {
-      setRowError(tag.id, messageOf(e));
-    }
-  }
+    });
 
   async function pickColour(tag: TagSummary, color: string) {
     setRowError(tag.id, null);
@@ -62,17 +76,13 @@ export function TagManager({ onRenamed, onDeleted, onColorChanged, onBack }: Pro
     }
   }
 
-  async function confirmDelete(tag: TagSummary) {
-    setRowError(tag.id, null);
-    try {
+  const confirmDelete = (tag: TagSummary) =>
+    runExclusive(tag, async () => {
       await tagsApi.remove(tag.id);
       setTags((prev) => prev && prev.filter((t) => t.id !== tag.id));
       setConfirming(null);
       onDeleted(tag.name);
-    } catch (e) {
-      setRowError(tag.id, messageOf(e));
-    }
-  }
+    });
 
   const plural = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
 
@@ -100,7 +110,7 @@ export function TagManager({ onRenamed, onDeleted, onColorChanged, onBack }: Pro
                     value={editing.value}
                     onChange={(e) => setEditing({ id: tag.id, value: e.target.value })}
                   />
-                  <button type="button" onClick={() => void save(tag, editing.value)}>
+                  <button type="button" disabled={pending} onClick={() => void save(tag, editing.value)}>
                     Save
                   </button>
                   <button
@@ -165,7 +175,7 @@ export function TagManager({ onRenamed, onDeleted, onColorChanged, onBack }: Pro
                   <p>
                     Delete tag "{tag.name}"? It is used by {plural(tag.taskCount)}.
                   </p>
-                  <button type="button" onClick={() => void confirmDelete(tag)}>
+                  <button type="button" disabled={pending} onClick={() => void confirmDelete(tag)}>
                     Confirm delete
                   </button>
                   <button type="button" onClick={() => setConfirming(null)}>

@@ -15,8 +15,13 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -99,12 +104,20 @@ class TagManagementIntegrationTest {
     assertThat(tagNames(a)).containsExactly("Backend", "api");
   }
 
-  @Test
-  void renameInvalidLeavesNameUnchanged() {
+  static Stream<Arguments> invalidNames() {
+    return Stream.of(
+        Arguments.of(Named.of("31 code points", "a".repeat(31))),
+        Arguments.of(Named.of("blank", "   ")),
+        Arguments.of(Named.of("control character", "bad\u0007name")));
+  }
+
+  @ParameterizedTest
+  @MethodSource("invalidNames")
+  void renameInvalidLeavesNameUnchanged(String invalid) {
     taskService.create("a", null, null, List.of("api"));
     long id = idOf("api");
 
-    assertThatThrownBy(() -> tagService.rename(id, "a".repeat(31)))
+    assertThatThrownBy(() -> tagService.rename(id, invalid))
         .isInstanceOf(IllegalArgumentException.class);
 
     assertThat(tagService.list()).extracting(TagSummary::name).containsExactly("api");
@@ -113,10 +126,15 @@ class TagManagementIntegrationTest {
   @Test
   void deleteRemovesTagFromTasksButKeepsTasks() {
     Task a = taskService.create("a", null, null, List.of("gone", "kept"));
+    Task before = taskService.get(a.getId());
+    long versionBefore = version(a);
+
     tagService.delete(idOf("gone"));
 
     assertThat(tagService.list()).extracting(TagSummary::name).containsExactly("kept");
     assertThat(tagNames(a)).containsExactly("kept");
+    assertThat(version(a)).isEqualTo(versionBefore);
+    assertThat(taskService.get(a.getId()).getUpdatedAt()).isEqualTo(before.getUpdatedAt());
   }
 
   @Test
