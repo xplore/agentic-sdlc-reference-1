@@ -87,16 +87,19 @@ jobs:
           name: app-jar
           path: app/target
       # ECR Public sometimes refuses anonymous pulls from shared runner IPs ("Data limit
-      # exceeded"). Docker Hub serves the same official library image, so fall back to it.
-      - name: Pull Postgres (ECR Public, else Docker Hub)
-        env:
-          ECR_IMAGE: public.ecr.aws/docker/library/postgres:16-alpine
-          HUB_IMAGE: docker.io/library/postgres:16-alpine
+      # exceeded"). Docker Hub serves the same official library images, so fall back to it and
+      # tag the copy with the ECR name: compose and the default docker build driver then use the
+      # local image. Covers Postgres (compose) and the Dockerfile's BASE_IMAGE.
+      - name: Pull images (ECR Public, else Docker Hub)
         run: |
-          for _ in 1 2; do docker pull "${ECR_IMAGE}" && exit 0; sleep 10; done
-          echo "::warning::ECR Public pull failed; using ${HUB_IMAGE}"
-          docker pull "${HUB_IMAGE}"
-          docker tag "${HUB_IMAGE}" "${ECR_IMAGE}"
+          for name in postgres:16-alpine eclipse-temurin:21-jre-alpine; do
+            ecr="public.ecr.aws/docker/library/${name}"
+            hub="docker.io/library/${name}"
+            if docker pull "${ecr}" || { sleep 10; docker pull "${ecr}"; }; then continue; fi
+            echo "::warning::ECR Public pull failed for ${name}; using ${hub}"
+            docker pull "${hub}"
+            docker tag "${hub}" "${ecr}"
+          done
       - name: Start app + Postgres
         run: docker compose -f deploy/docker-compose.yml up -d --build --wait
       - name: Install Chromium for Playwright
