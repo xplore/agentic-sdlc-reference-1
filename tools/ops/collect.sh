@@ -24,8 +24,9 @@ probe_environment() { # staging|production
   [[ -z "${url}" ]] && return 0
   url="${url%/}"
   # Info first: it touches no dependency, so it wakes a sleeping free-tier instance and a slow
-  # cold start isn't mistaken for a hanging health check.
-  probe "${env}-info" "${url}/actuator/info"
+  # cold start isn't mistaken for a hanging health check. Cold starts of about 160 s were seen
+  # on #119, hence the long limit; the recorded seconds show how long the wake-up took.
+  probe "${env}-info" "${url}/actuator/info" 240
   probe "${env}-health" "${url}/actuator/health"
   # Each component alone, so a hanging health endpoint names its culprit (#119). 404 = not present.
   for component in db diskSpace ping ssl livenessState readinessState; do
