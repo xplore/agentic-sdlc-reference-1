@@ -89,7 +89,7 @@ jobs:
           ECR_IMAGE: public.ecr.aws/docker/library/postgres:16-alpine
           HUB_IMAGE: docker.io/library/postgres:16-alpine
         run: |
-          for i in 1 2; do docker pull "${ECR_IMAGE}" && exit 0; sleep 10; done
+          for _ in 1 2; do docker pull "${ECR_IMAGE}" && exit 0; sleep 10; done
           echo "::warning::ECR Public pull failed; using ${HUB_IMAGE}"
           docker pull "${HUB_IMAGE}"
           docker tag "${HUB_IMAGE}" "${ECR_IMAGE}"
