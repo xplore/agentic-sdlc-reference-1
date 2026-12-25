@@ -19,6 +19,7 @@ const task = (overrides: Partial<Task> = {}): Task => ({
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   tags: [],
+  assignee: null,
   ...overrides,
 });
 
@@ -506,6 +507,57 @@ describe('App', () => {
 
       expect(await screen.findByText('T b')).toBeInTheDocument();
       expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks');
+    });
+  });
+  describe('assignee', () => {
+    it('filters by assignee', async () => {
+      fetchMock.mockReturnValueOnce(json([task()])).mockReturnValueOnce(json([task({ assignee: 'Ana' })]));
+      render(<App />);
+      await screen.findByText('Write spec');
+      await userEvent.type(screen.getByLabelText('Filter by assignee'), 'Ana');
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?assignee=Ana'));
+      expect(await screen.findByText('Assigned to Ana')).toBeInTheDocument();
+    });
+
+    it('unassigned toggle', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([task()]))
+        .mockReturnValueOnce(json([task()]))
+        .mockReturnValueOnce(json([task()]));
+      render(<App />);
+      await screen.findByText('Write spec');
+      await userEvent.type(screen.getByLabelText('Filter by assignee'), 'Ana');
+      await userEvent.click(screen.getByLabelText('Unassigned'));
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?assignee='));
+      const input = screen.getByLabelText('Filter by assignee');
+      expect(input).toBeDisabled();
+      expect(input).toHaveValue('');
+      await userEvent.click(screen.getByLabelText('Unassigned'));
+      expect(input).toBeEnabled();
+      expect(input).toHaveValue('');
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks'));
+    });
+
+    it('no assignee match message', async () => {
+      fetchMock.mockReturnValueOnce(json([task()])).mockReturnValueOnce(json([]));
+      render(<App />);
+      await screen.findByText('Write spec');
+      await userEvent.type(screen.getByLabelText('Filter by assignee'), 'Zed');
+      expect(await screen.findByText('No tasks match the assignee filter.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Filter by assignee')).toBeInTheDocument();
+    });
+
+    it('shows the error on 400 and keeps the old value', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([task({ assignee: 'Ana' })]))
+        .mockReturnValueOnce(json({ detail: 'Assignee is invalid' }, 400));
+      render(<App />);
+      const input = await screen.findByLabelText(/Assignee for/);
+      await userEvent.clear(input);
+      await userEvent.type(input, 'Bad');
+      await userEvent.tab();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Assignee is invalid');
+      expect(screen.getByText('Assigned to Ana')).toBeInTheDocument();
     });
   });
 });

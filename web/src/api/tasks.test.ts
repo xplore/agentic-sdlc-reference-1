@@ -102,3 +102,12 @@ describe('searchUrl', () => {
     expect(() => searchUrl('a\nb')).toThrow('Invalid search text');
   });
 });
+
+describe('assignee URLs', () => {
+  it('builds the assignee parameter, empty meaning unassigned', () => {
+    expect(searchUrl(undefined, [], 'Ana S')).toBe('/api/tasks?assignee=Ana%20S');
+    expect(searchUrl(undefined, [], '')).toBe('/api/tasks?assignee=');
+    expect(searchUrl('x', ['t'], '50%_')).toBe('/api/tasks?q=x&tag=t&assignee=50%25_');
+    expect(taskUrl(id, 'assignee')).toBe(`/api/tasks/${id}/assignee`);
+  });
+});
