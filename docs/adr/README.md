@@ -14,5 +14,6 @@ To change a decision, add a new ADR that supersedes the old one; do not rewrite 
 | [0006](0006-terraform-for-governance-and-hosting.md) | Terraform for GitHub governance, hosting and monitoring | Accepted |
 | [0007](0007-render-free-tier-hosting.md) | Render free tier for staging and production | Accepted |
 | [0008](0008-signed-images-deployed-by-digest.md) | Signed images, deployed by digest | Accepted |
+| [0009](0009-unattended-production-deploys.md) | Production deploys and infrastructure applies run without an approval step | Accepted |
 
 Template: Context, Decision, Consequences (positive and negative), Alternatives considered.
