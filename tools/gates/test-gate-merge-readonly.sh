@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Spec 016 AC6/AC8 and spec 017 AC9: a gate workflow (default gate-merge.yml; pass
-# gate-spec.yml) and the gatekeeper agent stay decision-only. Text checks.
+# Spec 016 AC6/AC8, spec 017 AC9 and spec 020 AC8/AC10/AC13/AC14: a gate workflow (default
+# gate-merge.yml; pass gate-spec.yml) is decision-only outside its act and act-dropped jobs, and
+# those two act only in agent mode, through the scripts under tools/gates/. Text checks.
 set -euo pipefail
 
 wf="${1:-.github/workflows/gate-merge.yml}"
@@ -11,30 +12,41 @@ fail() {
   exit 1
 }
 
-# The workflow, comments stripped: no merge, label, approval, dispatch, app token or PR checkout.
-code=$(sed -E 's/^\s*#.*$//' "${wf}")
-if grep -nE 'pulls/[^ ]*/merge|gh pr (merge|review|edit)|/labels|--approve|dispatches|gh workflow run|ref: *\$\{\{ *github\.event\.workflow_run\.head' <<<"${code}"; then
-  fail "$(basename "${wf}") must not merge, label, approve, dispatch or check out the PR"
-fi
-[[ "$(sed -n '/^permissions:/,/^[a-z]/p' "${wf}" | grep -cE '^  [a-z-]+:')" == 1 ]] || fail "top-level permissions must be contents: read only"
-if grep -nE '^ +(contents|actions|checks|issues|deployments|statuses|packages): *write' "${wf}"; then fail "only pull-requests: write is allowed"; fi
-
 # job <name>: that job's block. perms <name>: its permissions as a sorted list.
 job() { awk -v j="  $1:" '$0 == j {on=1; print; next} on && /^  [a-z]/ {exit} on' "${wf}"; }
 perms() { job "$1" | sed -n '/^    permissions:/,/^    [a-z]/p' | grep -E '^      [a-z-]+:' | tr -d ' ' | sort | paste -sd,; }
-[[ "$(job policy)" == *"needs.mode.outputs.mode == 'shadow'"* ]] || fail "the decision job must run in shadow mode only (agent mode acts from #77)"
+
+# The workflow, comments stripped. decision: the same without the act and act-dropped jobs.
+code=$(sed -E 's/^\s*#.*$//' "${wf}")
+decision=$(awk '/^  act(-dropped)?:$/ {skip=1; next} skip && /^  [a-z]/ {skip=0} !skip' "${wf}" | sed -E 's/^\s*#.*$//')
+# Outside the act jobs: no merge, label, comment write, approval, dispatch or PR checkout.
+if grep -nE 'pulls/[^ ]*/merge|gh pr (merge|review|edit)|/labels|--approve|dispatches|gh workflow run|-X (POST|PUT|PATCH|DELETE)|act-merge\.sh|merge-approved\.sh|ref: *\$\{\{ *github\.event\.workflow_run\.head' <<<"${decision}"; then
+  fail "$(basename "${wf}") must not merge, label, approve, dispatch or check out the PR"
+fi
+[[ "$(sed -n '/^permissions:/,/^[a-z]/p' "${wf}" | grep -cE '^  [a-z-]+:')" == 1 ]] || fail "top-level permissions must be contents: read only"
+if grep -nE '^ +(contents|actions|checks|deployments|statuses|packages): *write' "${wf}"; then fail "contents, actions, checks, deployments, statuses and packages may never be write"; fi
+if grep -nE '^ +issues: *write' <<<"${decision}"; then fail "only act-dropped may hold issues: write"; fi
+
+policy_if=$(job policy | grep -m1 -E '^    if:')
+[[ "${policy_if}" == "    if: needs.mode.outputs.mode == 'shadow'" || "${policy_if}" == "    if: needs.mode.outputs.mode == 'shadow' || needs.mode.outputs.mode == 'agent'" ]] ||
+  fail "the policy job must run in shadow or agent mode only: ${policy_if}"
+# The shadow comment job: exactly this condition wherever the policy job can run in agent mode.
+if [[ "${policy_if}" == *agent* ]]; then
+  grep -qxF "    if: \${{ !cancelled() && needs.mode.outputs.mode == 'shadow' && needs.policy.outputs.ready == 'true' }}" <<<"$(job post)" ||
+    fail "the shadow post job must run in shadow mode only"
+fi
 [[ "$(perms policy)" == "checks:read,contents:read,pull-requests:read" ]] || fail "policy job permissions changed: $(perms policy)"
 [[ "$(perms gatekeeper)" == "contents:read,issues:read,pull-requests:read" ]] || fail "gatekeeper job must be read-only: $(perms gatekeeper)"
 [[ "$(perms post)" == "contents:read,pull-requests:write" ]] || fail "post job permissions changed: $(perms post)"
-# The one app token (spec 020 AC1): in the policy job only, metadata-only, and only its app-slug
-# output is used. Its token output is never read, so it cannot authenticate anything.
-[[ "$(grep -c 'create-github-app-token' <<<"${code}")" == 1 ]] || fail "exactly one app token step is allowed"
+# The policy job's app token (spec 020 AC1): metadata-only, and only its app-slug output is used.
+# A second app token may exist only in the act job; no token output is read outside it.
+[[ "$(grep -c 'create-github-app-token' <<<"${decision}")" == 1 ]] || fail "exactly one app token step is allowed outside the act job"
 [[ "$(job policy)" == *create-github-app-token* ]] || fail "the app token step must be in the policy job"
 [[ "$(job policy | grep -cE '^ +permission-[a-z-]+:')" == 1 && "$(job policy)" == *"permission-metadata: read"* ]] ||
   fail "the policy job's app token must be metadata: read only"
-grep -qE 'steps\.app\.outputs\.token' <<<"${code}" && fail "the app token itself must never be used"
+grep -qE 'steps\.app\.outputs\.token' <<<"${decision}" && fail "the app token itself must never be used outside the act job"
 # shellcheck disable=SC2016  # a literal ${{ }} expression, not a shell expansion
-[[ "$(grep -c 'GATEKEEPER_LOGIN: ${{ steps.app.outputs.app-slug }}\[bot\]' <<<"${code}")" == 1 ]] ||
+[[ "$(grep -c 'GATEKEEPER_LOGIN: ${{ steps.app.outputs.app-slug }}\[bot\]' <<<"$(job policy)")" -ge 1 ]] ||
   fail "the gather step must get GATEKEEPER_LOGIN from the app-slug output"
 grep -q "id-token" <<<"${code}" && fail "no job may hold id-token: it would let the action mint the write-capable app token"
 # Job text is captured first, so no early-exiting grep can hit SIGPIPE under pipefail.
@@ -43,7 +55,44 @@ gk=$(job gatekeeper)
 [[ "${gk}" == *'github_token: ${{ github.token }}'* ]] || fail "the gatekeeper must get the read-only GITHUB_TOKEN explicitly"
 [[ "${gk}" == *GH_TOKEN* ]] && fail "the gatekeeper job may not set GH_TOKEN"
 [[ "${gk}" == *claude-code-action* ]] || fail "the agent must run in the gatekeeper job"
-for j in policy post mode; do [[ "$(job "${j}")" == *claude-code-action* ]] && fail "the agent may run only in the gatekeeper job, not ${j}"; done
+for j in policy post mode act act-dropped; do [[ "$(job "${j}")" == *claude-code-action* ]] && fail "the agent may run only in the gatekeeper job, not ${j}"; done
+
+# The act jobs (spec 020). A workflow without an act job must have no act-dropped job and no
+# write token at all; one with an act job must pin every condition below.
+act=$(job act)
+dropped=$(job act-dropped)
+if [[ -z "${act}" ]]; then
+  [[ -z "${dropped}" ]] || fail "act-dropped without an act job"
+  grep -q 'steps.app.outputs.token' <<<"${code}" && fail "no job may use an app token without an act job"
+else
+  grep -qxF "    if: \${{ !cancelled() && needs.mode.outputs.mode == 'agent' && needs.policy.outputs.ready == 'true' }}" <<<"${act}" ||
+    fail "the act job must run only in agent mode on a ready policy result (AC8)"
+  { grep -qxF '      group: gate-act' <<<"${act}" && grep -qxF '      cancel-in-progress: false' <<<"${act}"; } ||
+    fail "the act job must queue in the shared gate-act group without cancelling (AC13)"
+  [[ "$(perms act)" == "contents:read" ]] || fail "the act job's GITHUB_TOKEN must be contents: read only: $(perms act)"
+  [[ "$(grep -c create-github-app-token <<<"${act}")" == 1 ]] || fail "the act job must create exactly one app token"
+  [[ "$(grep -E '^ +permission-[a-z-]+:' <<<"${act}" | tr -d ' ' | sort | paste -sd,)" == \
+    "permission-contents:write,permission-issues:write,permission-pull-requests:write" ]] ||
+    fail "the act job's app token must be contents, issues and pull-requests write only (no workflows)"
+  # Every write goes through the reviewed scripts; the job itself makes no API call.
+  grep -qE 'gh api|gh pr|curl|-X (POST|PUT|PATCH|DELETE)' <<<"${act}" && fail "the act job may write only through act-merge.sh"
+  { grep -q 'tools/gates/decide-merge.sh' <<<"${act}" && grep -q 'tools/gates/act-merge.sh' <<<"${act}"; } ||
+    fail "the act job must run decide-merge.sh and then act-merge.sh"
+  # shellcheck disable=SC2016  # literal ${{ }} expressions, not shell expansions
+  grep -qxF '          GATE_MODE_MERGE: ${{ needs.mode.outputs.mode }}' <<<"${act}" ||
+    fail "act-merge.sh must get the resolved mode, so it refuses anything but agent"
+  grep -qE '^ +ref:' <<<"${act}" && fail "the act job must check out the base branch only"
+
+  grep -qxF "    if: always() && needs.act.result == 'cancelled'" <<<"${dropped}" ||
+    fail "act-dropped must run exactly when the act job is cancelled (AC14)"
+  grep -qE '^    needs: .*\bact\b' <<<"${dropped}" || fail "act-dropped must need the act job"
+  [[ "$(perms act-dropped)" == "issues:write,pull-requests:write" ]] || fail "act-dropped permissions changed: $(perms act-dropped)"
+  grep -qE 'concurrency|create-github-app-token|/merge|act-merge|merge-approved' <<<"${dropped}" &&
+    fail "act-dropped must sit outside gate-act, hold no app token and never merge"
+  { [[ "$(grep -cE -- '-X (POST|PUT|PATCH|DELETE)' <<<"${dropped}")" == 2 ]] &&
+    grep -q 'labels\[\]=needs-human' <<<"${dropped}"; } ||
+    fail "act-dropped may only add needs-human and post one comment"
+fi
 
 # The agent's tools in the workflow: read-only gh only, no git, no edits, no MCP writers.
 tools=$(grep -oE -- '--allowedTools "[^"]*"' "${wf}")
