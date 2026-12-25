@@ -33,7 +33,10 @@ with `service.name=taskflow`, `service.version` and `deployment.environment.name
 
 - The **ops-investigator** runs daily. First a deterministic step (`tools/ops/collect.sh`)
   gathers health and version from both environments, recent deploy runs, and unresolved
-  Sentry issues (with a read-only token that only that step sees). The agent then reads those
+  Sentry issues (with a read-only token that only that step sees). Per environment it calls
+  `/actuator/info` first (240 s limit, so a cold start is not mistaken for a hang), then
+  `/actuator/health` (90 s limit) and each health component alone (15 s limit), recording the seconds each
+  took. The two environments are checked in parallel. The agent then reads those
   files and opens or updates an issue for each problem, mapped to the code, with reproduction
   steps. It has no network access and no secrets, and cannot restart, roll back or change anything.
 - Run it on demand: *Actions, Agent - ops, Run workflow*, with a question such as
