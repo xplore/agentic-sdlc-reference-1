@@ -22,6 +22,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  // The latest search text, readable from timers and callbacks that would otherwise see a stale render.
+  const queryRef = useRef('');
   // The trimmed text the list on screen was last loaded with ('' = unfiltered).
   const [searched, setSearched] = useState('');
   const searchedRef = useRef('');
@@ -97,21 +99,29 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const applyAssignee = (next: string | undefined) => {
-    if (next === assigneeRef.current) return;
-    assigneeRef.current = next;
-    setAssigneeFiltered(next !== undefined);
-    const text = query.trim();
+  // Reloads the list with the current search text, tags and assignee, all read from refs.
+  const reload = useCallback(() => {
+    const text = queryRef.current.trim();
     const id = ++requestSeq.current;
     void run(async () => {
-      const loaded = await tasksApi.list({ q: text, tags: activeTagsRef.current, assignee: next });
+      const loaded = await tasksApi.list({ q: text, tags: activeTagsRef.current, assignee: assigneeRef.current });
       if (id !== requestSeq.current) return;
       searchedRef.current = text;
       setTasks(loaded);
       setSearched(text);
       setLoading(false);
     });
-  };
+  }, [run]);
+
+  const applyAssignee = useCallback(
+    (next: string | undefined) => {
+      if (next === assigneeRef.current) return;
+      assigneeRef.current = next;
+      setAssigneeFiltered(next !== undefined);
+      reload();
+    },
+    [reload],
+  );
 
   useEffect(() => {
     // Typing in the filter is debounced like search; the toggle applies at once.
@@ -119,8 +129,7 @@ export default function App() {
     if (unassigned || next === assigneeRef.current) return;
     const timer = setTimeout(() => applyAssignee(next), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assigneeText]);
+  }, [assigneeText, unassigned, applyAssignee]);
 
   const toggleUnassigned = (on: boolean) => {
     setUnassigned(on);
@@ -131,16 +140,7 @@ export default function App() {
   const applyTags = (next: string[]) => {
     activeTagsRef.current = next;
     setActiveTags(next);
-    const text = query.trim();
-    const id = ++requestSeq.current;
-    void run(async () => {
-      const loaded = await tasksApi.list({ q: text, tags: next, assignee: assigneeRef.current });
-      if (id !== requestSeq.current) return;
-      searchedRef.current = text;
-      setTasks(loaded);
-      setSearched(text);
-      setLoading(false);
-    });
+    reload();
   };
 
   const toggleTag = (name: string) => {
@@ -257,7 +257,13 @@ export default function App() {
           {error}
         </p>
       )}
-      <TaskSearch value={query} onChange={setQuery} />
+      <TaskSearch
+        value={query}
+        onChange={(value) => {
+          queryRef.current = value;
+          setQuery(value);
+        }}
+      />
       <AssigneeFilter
         text={assigneeText}
         unassigned={unassigned}

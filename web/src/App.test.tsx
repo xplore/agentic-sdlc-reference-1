@@ -547,6 +547,38 @@ describe('App', () => {
       expect(screen.getByLabelText('Filter by assignee')).toBeInTheDocument();
     });
 
+    it('carries both q and assignee when both are typed within the debounce window', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        fetchMock.mockImplementation(() => json([task()]));
+        render(<App />);
+        await screen.findByText('Write spec');
+        await userEvent.type(screen.getByLabelText('Filter by assignee'), 'Ana');
+        await userEvent.type(screen.getByLabelText('Search tasks'), 'rep');
+        await act(() => vi.advanceTimersByTimeAsync(300));
+        await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=rep&assignee=Ana'));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('refetches with the assignee filter after create', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([task()]))
+        .mockReturnValueOnce(json([task({ assignee: 'Ana' })]))
+        .mockReturnValueOnce(json(task({ id: ID_9, title: 'New' }), 201))
+        .mockReturnValueOnce(json([task({ assignee: 'Ana' })]));
+      render(<App />);
+      await screen.findByText('Write spec');
+      await userEvent.type(screen.getByLabelText('Filter by assignee'), 'Ana');
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?assignee=Ana'));
+      await userEvent.type(screen.getByLabelText('Title'), 'New');
+      await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?assignee=Ana');
+      expect(screen.queryByText('New')).not.toBeInTheDocument();
+    });
+
     it('shows the error on 400 and keeps the old value', async () => {
       fetchMock
         .mockReturnValueOnce(json([task({ assignee: 'Ana' })]))

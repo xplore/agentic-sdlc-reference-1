@@ -110,4 +110,22 @@ describe('assignee URLs', () => {
     expect(searchUrl('x', ['t'], '50%_')).toBe('/api/tasks?q=x&tag=t&assignee=50%25_');
     expect(taskUrl(id, 'assignee')).toBe(`/api/tasks/${id}/assignee`);
   });
+
+  it('accepts 40 characters and empty, refuses 41 and control characters', () => {
+    expect(searchUrl(undefined, [], 'x'.repeat(40))).toBe(`/api/tasks?assignee=${'x'.repeat(40)}`);
+    expect(searchUrl(undefined, [], '')).toBe('/api/tasks?assignee=');
+    expect(() => searchUrl(undefined, [], 'x'.repeat(41))).toThrow('Invalid assignee filter');
+    expect(() => searchUrl(undefined, [], 'a\u0007b')).toThrow('Invalid assignee filter');
+  });
+
+  it('refuses an invalid assignee filter without calling the server', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await expect(tasksApi.list({ assignee: 'x'.repeat(41) })).rejects.toThrow('Invalid assignee filter');
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

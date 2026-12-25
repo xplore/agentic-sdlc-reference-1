@@ -53,6 +53,9 @@ export const MAX_QUERY_LENGTH = 100;
 // No control characters, 1-100 characters (keep the 100 in step with MAX_QUERY_LENGTH).
 const SEARCH_TEXT = /^[^\p{Cc}]{1,100}$/u;
 
+// No control characters, 0-40 characters (empty = unassigned; keep the 40 in step with the server).
+const ASSIGNEE_TEXT = /^[^\p{Cc}]{0,40}$/u;
+
 /**
  * URL of the task list, optionally filtered by text. The text ends up in the query string, so it is
  * trimmed, length-limited like the server, and always percent-encoded.
@@ -66,7 +69,11 @@ export function searchUrl(q?: string, tags: string[] = [], assignee?: string): s
   }
   for (const tag of tags) params.push(`tag=${encodeURIComponent(tag)}`);
   // undefined = no filter; '' = unassigned tasks (the server reads an empty value that way).
-  if (assignee !== undefined) params.push(`assignee=${encodeURIComponent(assignee.trim())}`);
+  if (assignee !== undefined) {
+    const who = assignee.trim();
+    if (!ASSIGNEE_TEXT.test(who)) throw new Error('Invalid assignee filter');
+    params.push(`assignee=${encodeURIComponent(who)}`);
+  }
   return params.length ? `${BASE}?${params.join('&')}` : BASE;
 }
 
