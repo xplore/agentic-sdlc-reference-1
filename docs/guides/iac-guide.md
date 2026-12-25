@@ -33,6 +33,7 @@ Agents cannot do any of this: `infra/` is a protected path, and `terraform apply
 |---|---|---|
 | `repo_is_public` | `false` | Makes the repo public and switches on platform-enforced protections |
 | `prod_approvers` | bootstrap user | Who can deploy to production and apply infrastructure |
+| `require_environment_approval` | `true` | Whether production deploys and applies also wait for a reviewer in GitHub. This repo sets `false` in `iac.yml` |
 | `agents_enabled` | `true` | Default value of the `AGENTS_ENABLED` kill switch |
 | `enable_sentry` | `true` | Create the Sentry project and inject its DSN |
 | `otlp_endpoint`, `otlp_headers` | empty | Optional OpenTelemetry export (Grafana Cloud) |

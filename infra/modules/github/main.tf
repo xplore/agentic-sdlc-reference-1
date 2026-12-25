@@ -112,13 +112,15 @@ resource "github_repository_environment" "staging" {
 
 # Production requires a human approval. On a private GitHub Free repo, environment reviewers
 # are unavailable, so deploy.yml enforces PROD_APPROVERS itself (compensating control).
+# require_environment_approval = false removes the approval click here and on infrastructure;
+# only a PROD_APPROVERS member can still start either one, which no agent is.
 resource "github_repository_environment" "production" {
   repository          = github_repository.this.name
   environment         = "production"
   prevent_self_review = false
 
   dynamic "reviewers" {
-    for_each = var.repo_is_public ? [1] : []
+    for_each = var.repo_is_public && var.require_environment_approval ? [1] : []
     content {
       users = [for u in data.github_user.approver : u.id]
     }
@@ -131,7 +133,7 @@ resource "github_repository_environment" "infrastructure" {
   environment = "infrastructure"
 
   dynamic "reviewers" {
-    for_each = var.repo_is_public ? [1] : []
+    for_each = var.repo_is_public && var.require_environment_approval ? [1] : []
     content {
       users = [for u in data.github_user.approver : u.id]
     }
