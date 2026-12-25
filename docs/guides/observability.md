@@ -25,8 +25,9 @@ the project's *Settings, Client Keys*), then open *Issues*.
 
 The image contains the OpenTelemetry Java agent (version and checksum pinned in
 `deploy/Dockerfile`), but it only attaches when `JDK_JAVA_OPTIONS` names it, to keep the free
-tier's 512 MB for the app. Setting `otlp_endpoint` in Terraform sets that and the exporter
-variables for both services. Traces then show every HTTP request and SQL statement, tagged
+tier's 512 MB for the app. Setting `otlp_endpoint` in Terraform sets that, with
+`-XX:MaxMetaspaceSize=192m` (the agent loads many extra classes, so it needs a higher metaspace
+cap than the image's own), and the exporter variables for both services. Traces then show every HTTP request and SQL statement, tagged
 with `service.name=taskflow`, `service.version` and `deployment.environment.name`.
 
 ## How the agents use it
