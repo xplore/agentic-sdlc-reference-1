@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.17.0...v0.17.1) (2026-12-25)
+
+
+### Bug fixes
+
+* **ops:** time each health component in the ops check ([#123](https://github.com/xplore/agentic-sdlc-reference-1/issues/123)) ([30688a1](https://github.com/xplore/agentic-sdlc-reference-1/commit/30688a12bfee237cabc6b7382ab92e29cca1ad18))
+
 ## [0.17.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.16.0...v0.17.0) (2026-12-25)
 
 
