@@ -104,8 +104,10 @@ class TagManagementIntegrationTest {
     taskService.create("a", null, null, List.of("api"));
     long id = idOf("api");
 
-    assertThatThrownBy(() -> tagService.rename(id, "a".repeat(31)))
-        .isInstanceOf(IllegalArgumentException.class);
+    for (String invalid : List.of("a".repeat(31), "   ", "bad\u0007name")) {
+      assertThatThrownBy(() -> tagService.rename(id, invalid))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
 
     assertThat(tagService.list()).extracting(TagSummary::name).containsExactly("api");
   }
@@ -113,10 +115,15 @@ class TagManagementIntegrationTest {
   @Test
   void deleteRemovesTagFromTasksButKeepsTasks() {
     Task a = taskService.create("a", null, null, List.of("gone", "kept"));
+    Task before = taskService.get(a.getId());
+    long versionBefore = version(a);
+
     tagService.delete(idOf("gone"));
 
     assertThat(tagService.list()).extracting(TagSummary::name).containsExactly("kept");
     assertThat(tagNames(a)).containsExactly("kept");
+    assertThat(version(a)).isEqualTo(versionBefore);
+    assertThat(taskService.get(a.getId()).getUpdatedAt()).isEqualTo(before.getUpdatedAt());
   }
 
   @Test

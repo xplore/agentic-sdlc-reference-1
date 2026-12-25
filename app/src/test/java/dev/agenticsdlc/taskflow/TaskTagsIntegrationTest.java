@@ -3,6 +3,7 @@ package dev.agenticsdlc.taskflow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.agenticsdlc.taskflow.application.TagConflictException;
 import dev.agenticsdlc.taskflow.application.TaskService;
 import dev.agenticsdlc.taskflow.domain.Tag;
 import dev.agenticsdlc.taskflow.domain.Task;
@@ -11,8 +12,14 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +52,39 @@ class TaskTagsIntegrationTest {
     Task task = service.create("t", null, null, List.of("first-use"));
     assertThat(tagCount("first-use")).isEqualTo(1);
     assertThat(service.get(task.getId()).getTags()).extracting(Tag::getName).contains("first-use");
+  }
+
+  @Test
+  void concurrentFirstUseCreatesOneTag() throws Exception {
+    CyclicBarrier barrier = new CyclicBarrier(2);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      List<Future<Task>> futures = new ArrayList<>();
+      for (int i = 0; i < 2; i++) {
+        Callable<Task> call =
+            () -> {
+              barrier.await();
+              return service.create("t", null, null, List.of("race"));
+            };
+        futures.add(pool.submit(call));
+      }
+      List<Task> created = new ArrayList<>();
+      for (Future<Task> f : futures) {
+        try {
+          created.add(f.get());
+        } catch (java.util.concurrent.ExecutionException e) {
+          assertThat(e.getCause()).isInstanceOf(TagConflictException.class);
+        }
+      }
+      assertThat(tagCount("race")).isEqualTo(1);
+      for (Task task : created) {
+        assertThat(service.get(task.getId()).getTags())
+            .extracting(Tag::getName)
+            .containsExactly("race");
+      }
+    } finally {
+      pool.shutdownNow();
+    }
   }
 
   @Test

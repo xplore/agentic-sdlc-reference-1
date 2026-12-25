@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TagManager } from './TagManager';
@@ -169,6 +169,74 @@ describe('TagManager', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
     expect(screen.getByRole('button', { name: 'Rename Backend' })).toBeEnabled();
+  });
+
+  const deferred = () => {
+    let resolve!: (r: Response) => void;
+    const promise = new Promise<Response>((r) => (resolve = r));
+    return { promise, resolve };
+  };
+
+  const startRename = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename api' }));
+    const input = screen.getByLabelText('New name for api');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Server');
+  };
+
+  it('saveIsDisabledWhileRenameInFlight', async () => {
+    const d = deferred();
+    fetchMock.mockReturnValueOnce(json(TAGS)).mockReturnValueOnce(d.promise);
+    renderIt();
+    await startRename();
+    const save = screen.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    expect(save).toBeDisabled();
+    await userEvent.click(save);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    d.resolve(
+      new Response(JSON.stringify({ id: 1, name: 'Server', taskCount: 1 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    expect(await screen.findByText('Server')).toBeInTheDocument();
+  });
+
+  it('confirmDeleteIsDisabledWhileDeleteInFlight', async () => {
+    const d = deferred();
+    fetchMock.mockReturnValueOnce(json(TAGS)).mockReturnValueOnce(d.promise);
+    renderIt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Backend' }));
+    const confirm = screen.getByRole('button', { name: 'Confirm delete' });
+    await userEvent.click(confirm);
+    expect(confirm).toBeDisabled();
+    await userEvent.click(confirm);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    d.resolve(new Response(null, { status: 204 }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+  });
+
+  it('saveReenabledAfterFailure', async () => {
+    fetchMock
+      .mockReturnValueOnce(json(TAGS))
+      .mockReturnValueOnce(Promise.resolve(new Response('oops', { status: 500 })));
+    renderIt();
+    await startRename();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('confirmDeleteReenabledAfterFailure', async () => {
+    fetchMock
+      .mockReturnValueOnce(json(TAGS))
+      .mockReturnValueOnce(Promise.resolve(new Response('oops', { status: 500 })));
+    renderIt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete api' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm delete' })).toBeEnabled();
   });
 
   it('shows a generic error when the list cannot be loaded', async () => {
