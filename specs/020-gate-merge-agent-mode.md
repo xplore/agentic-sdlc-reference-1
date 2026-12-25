@@ -12,7 +12,7 @@ A person merges every `claude/*` PR. With `GATE_MODE_MERGE=agent` the gatekeeper
 
 ## Acceptance criteria
 
-- **AC1**: Given N distinct PRs merged in the last 24 hours (rolling window) that count as autonomous, when `gather-facts.sh` and `gather-spec-facts.sh` run, then `autonomous_merges_today` equals N. A merged PR counts if its `merged_by.login` equals the gatekeeper login **or** it has the `gate:auto` label (the union; a PR matching both is counted once). The gatekeeper login is not hard-coded: the helper reads it from the `GATEKEEPER_LOGIN` input, which the workflow sets from the app token step's `app-slug` output plus `[bot]`. There is one cap for both gates: spec-gate merges and merge-gate merges count against the same daily 5.
+- **AC1**: Given N distinct PRs merged in the last 24 hours (rolling window) that count as autonomous, when `gather-facts.sh` and `gather-spec-facts.sh` run, then `autonomous_merges_today` equals N. A merged PR counts if its `merged_by.login` equals the gatekeeper login **or** it has the `gate:auto` label (the union; a PR matching both is counted once). The gatekeeper login is not hard-coded: the helper reads it from the `GATEKEEPER_LOGIN` input, which the workflow sets from the app token step's `app-slug` output plus `[bot]`. There is one cap for both gates: spec-gate merges and merge-gate merges count against the same daily 5. Both gates add `gate:auto` when they merge: the merge-gate act step (AC4) and the spec-gate act step (slice 3, #76 part B).
 - **AC2**: Given the count cannot be determined, when the facts are gathered, then the script exits non-zero and writes no facts file, so the gate escalates. The count is never defaulted to 0. This covers: an API error, malformed JSON, a result that may be truncated, and an empty or unset `GATEKEEPER_LOGIN`. A page may be truncated only when it is full (100 items) **and** its oldest `updated_at` is still inside the 24-hour window, because older merges may exist; then the helper reads the next page, up to a fixed limit of 5 pages, and fails closed past that. A full page whose oldest `updated_at` is older than the window is complete and is counted normally. `merged_by` is read (`GET pulls/{n}`) only for PRs whose `merged_at` is inside the window, at most 50 such detail reads per run; more than 50 fails closed. PRs merged outside the window cause no detail reads.
 - **AC3**: Given 5 autonomous merges in the window, when `check-merge-policy.sh` runs on an otherwise passing PR, then `daily_cap` is `ok:false` and the result is `escalate`. Given 4, then it is `ok:true`. A sixth merge attempt therefore escalates.
 - **AC4**: Given `GATE_MODE_MERGE=agent`, the policy passes and the gatekeeper answers `approve` for the current head SHA, when the gate-merge workflow runs on a `claude/*` PR, then it squash-merges with `sha=<approved head>`, then adds the `gate:auto` label and posts one "Gate decision (agent)" comment (policy table, reasons, head SHA). If the merge succeeds and the label or comment then fails, the merge stands: the step logs the failure in the job summary and exits zero for the merge. The cap still counts the PR through `merged_by`.
@@ -39,9 +39,20 @@ The implementer agent may only write under `tools/`. Human-owned paths are done 
   - `.github/workflows/gate-merge.yml`: add an `act` job (gatekeeper App token from `GATEKEEPER_PRIVATE_KEY`) that runs only when mode is `agent`, calling the scripts above; extend `tools/gates/test-gate-merge-readonly.sh` so write verbs are allowed only in that job and only behind the `agent` condition.
   - `infra/modules/github/main.tf`: a conditional `bypass_actors` entry (`pull_request` mode only) when the merge mode is `agent`.
   - Both act jobs (`gate-merge.yml`, `gate-spec.yml`) use the concurrency group `gate-act` with `cancel-in-progress: false`, and recount with `count-autonomous-merges.sh` right before `merge-approved.sh`, escalating without merging at 5 or more. `tools/gates/test-gate-merge-readonly.sh` gets a static check that both act jobs use the `gate-act` group.
+  - The spec-gate act step (slice 3, #76 part B) also adds the `gate:auto` label when it merges, as the merge-gate act step does.
+  - The existing workflow-level per-branch concurrency groups (`gate-merge-<branch>`, `gate-spec-<branch>`) stay as they are. The new job-level `gate-act` group sits on the act jobs only.
   - Confirm the login from the first Gatekeeper check run before setting any gate to `agent`.
   - The policy job steps that produce the `decide-merge.sh` inputs, read-only: the request-changes comment count (marker `<!-- gate-request-changes -->`, author = gatekeeper login) and `release-commits.json` (commit subjects between the last release tag and the head).
 - No Java, DTO, Flyway or UI change. Hooks and deny rules stay unchanged.
+
+## Delivery
+
+The implementer opens two PRs, each with `Refs #77`:
+
+1. The counter and gather changes (AC1 to AC3, and the counting part of the AC13 serialization test).
+2. Then `merge-approved.sh` and `decide-merge.sh` with their tests.
+
+The maintainer's workflow and Terraform PR closes #77.
 
 ## Test plan
 
