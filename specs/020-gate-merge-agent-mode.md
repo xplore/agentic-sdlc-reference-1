@@ -12,8 +12,8 @@ A person merges every `claude/*` PR. With `GATE_MODE_MERGE=agent` the gatekeeper
 
 ## Acceptance criteria
 
-- **AC1**: Given the gatekeeper app merged N PRs in the last 24 hours, when `gather-facts.sh` and `gather-spec-facts.sh` run, then `autonomous_merges_today` equals N. A merge counts if the PR's `merged_by` login is `taskflow-gatekeeper[bot]`.
-- **AC2**: Given the merged-PR list cannot be read (API error, malformed JSON, or the result hits the page limit and may be truncated), when the facts are gathered, then the script exits non-zero and writes no facts file, so the gate escalates. The count is never defaulted to 0.
+- **AC1**: Given N distinct PRs merged in the last 24 hours (rolling window) that count as autonomous, when `gather-facts.sh` and `gather-spec-facts.sh` run, then `autonomous_merges_today` equals N. A merged PR counts if its `merged_by.login` equals the gatekeeper login **or** it has the `gate:auto` label (the union; a PR matching both is counted once). The gatekeeper login is not hard-coded: the helper reads it from the `GATEKEEPER_LOGIN` input, which the workflow sets from the app token step's `app-slug` output plus `[bot]`. There is one cap for both gates: spec-gate merges and merge-gate merges count against the same daily 5.
+- **AC2**: Given the count cannot be determined, when the facts are gathered, then the script exits non-zero and writes no facts file, so the gate escalates. The count is never defaulted to 0. This covers: an API error, malformed JSON, a result that hits the page limit and may be truncated, and an empty or unset `GATEKEEPER_LOGIN`.
 - **AC3**: Given 5 autonomous merges in the window, when `check-merge-policy.sh` runs on an otherwise passing PR, then `daily_cap` is `ok:false` and the result is `escalate`. Given 4, then it is `ok:true`. A sixth merge attempt therefore escalates.
 - **AC4**: Given `GATE_MODE_MERGE=agent`, the policy passes and the gatekeeper answers `approve` for the current head SHA, when the gate-merge workflow runs on a `claude/*` PR, then it squash-merges with `sha=<approved head>`, then adds the `gate:auto` label and posts one "Gate decision (agent)" comment (policy table, reasons, head SHA).
 - **AC5**: Given a push after the decision, so the PR head differs from the approved SHA, when the merge call runs, then GitHub rejects it (409), nothing is merged, and the workflow escalates with `needs-human` and a comment. The merge call always passes the SHA explicitly.
@@ -30,10 +30,11 @@ A person merges every `claude/*` PR. With `GATE_MODE_MERGE=agent` the gatekeeper
 The implementer agent may only write under `tools/`. Human-owned paths are done by the maintainer in their own PRs.
 
 - **Agent may write** (`tools/gates/`):
-  - `gather-facts.sh` and `gather-spec-facts.sh`: replace the hard-coded `0` with a shared helper (`count-autonomous-merges.sh`). It does read-only `gh api` GETs of closed PRs on `main` sorted by update time, with `per_page=100`, filters `merged_at` in the last 24 hours and `merged_by.login == taskflow-gatekeeper[bot]`, and fails closed on any error or a full last page. Because a PR list does not carry `merged_by`, the helper reads it from each candidate PR (`GET pulls/{n}`); the candidate set is bounded by the page limit.
+  - `gather-facts.sh` and `gather-spec-facts.sh`: replace the hard-coded `0` with a shared helper (`count-autonomous-merges.sh`). It does read-only `gh api` GETs of closed PRs on `main` sorted by update time, with `per_page=100`, filters `merged_at` in the last 24 hours and keeps PRs whose `merged_by.login` equals `$GATEKEEPER_LOGIN` or that carry the `gate:auto` label (deduplicated by PR number), and fails closed on any error, an empty `GATEKEEPER_LOGIN`, or a full last page. Because a PR list does not carry `merged_by`, the helper reads it from each candidate PR (`GET pulls/{n}`); the candidate set is bounded by the page limit.
   - `merge-approved.sh <owner/repo> <pr> <approved-sha>`: the only write step. It calls `PUT pulls/{n}/merge` with `merge_method=squash` and `sha`, refuses to run unless `GATE_MODE_MERGE` is exactly `agent`, and maps 409 to a clear non-zero exit. `decide-merge.sh` maps policy result plus gatekeeper output to one action (`merge`, `request-changes`, `escalate`), including the release-please rule.
   - Tests: `test-count-autonomous-merges.sh`, extended `test-check-merge-policy.sh`, `test-gather-facts.sh`, `test-gather-spec-facts.sh`, `test-merge-approved.sh`, `test-decide-merge.sh`, all with stubbed `gh` and canned JSON, same style as the existing tests.
 - **Maintainer implements**:
+  - Workflows that run the gather scripts set `GATEKEEPER_LOGIN` from the app token step's `app-slug` output plus `[bot]`. The real slug is only known once the owner runs the Gatekeeper check, whose summary prints it.
   - `.github/workflows/gate-merge.yml`: add an `act` job (gatekeeper App token from `GATEKEEPER_PRIVATE_KEY`) that runs only when mode is `agent`, calling the scripts above; extend `tools/gates/test-gate-merge-readonly.sh` so write verbs are allowed only in that job and only behind the `agent` condition.
   - `infra/modules/github/main.tf`: a conditional `bypass_actors` entry (`pull_request` mode only) when the merge mode is `agent`.
   - Release-please `feat`/`fix` rule input, if it needs a workflow step.
@@ -43,7 +44,7 @@ The implementer agent may only write under `tools/`. Human-owned paths are done 
 
 | AC | Test type | Where |
 |---|---|---|
-| AC1, AC2 | Bash test with stubbed `gh` (counts, API error, malformed, truncated page) | `tools/gates/test-count-autonomous-merges.sh`, `tools/gates/test-gather-facts.sh`, `tools/gates/test-gather-spec-facts.sh` |
+| AC1, AC2 | Bash test with stubbed `gh` (counts, API error, malformed, truncated page, empty `GATEKEEPER_LOGIN` fails closed, login-only and label-only merges both counted, overlapping login and `gate:auto` sets counted once, spec-gate and merge-gate merges in one shared count) | `tools/gates/test-count-autonomous-merges.sh`, `tools/gates/test-gather-facts.sh`, `tools/gates/test-gather-spec-facts.sh` |
 | AC3 | Bash table test with fixtures (4 passes, 5 and 6 escalate) | `tools/gates/test-check-merge-policy.sh` |
 | AC4, AC5 | Bash test with stubbed `gh`: merge call carries `sha`, 409 handled; then a manual run on a real PR with mode `agent` | `tools/gates/test-merge-approved.sh`; manual, recorded in the maintainer PR |
 | AC6 | Bash fixtures with carve-out paths and `security` label plus static check that the agent is not called on failure | `tools/gates/test-check-merge-policy.sh`, `tools/gates/test-decide-merge.sh` |
@@ -59,13 +60,19 @@ The implementer agent may only write under `tools/`. Human-owned paths are done 
 - Deploy gate (slice 5/5), circuit breaker (#78), spec gate changes, creating the App, changing the flag values, docs and ADR 0009.
 - Merging PRs that touch human-owned paths or carry `security`, which always go to a person.
 - Enforcing the cap with a stored counter; the cap is derived from merge history.
+- Switching any gate to `agent`; the owner decides, after reviewing the shadow metrics.
 
 ## Risks and open questions
 
-- A merge by an agent removes the human check on code. Reviewer to confirm `agent` is allowed before shadow metrics (spec 016, AC9) show enough agreement.
-- The count relies on `merged_by` being the app. A person using the app token, or a merge by another identity, is not counted. Reviewer to decide if counting `gate:auto` labelled merges as well is wanted.
-- The window is rolling 24 hours, not a calendar day. Reviewer to confirm.
-- Counting needs up to 100 extra reads per gate run; failing closed on a full page means a very busy repo escalates. Acceptable and the safe side.
-- Precondition from the owner: no gate may be set to `agent` until AC1 to AC3 are implemented. #78 may take the counter instead; if so, this spec must be adjusted before approval.
+Decided at Gate 1:
+
+- The window is a rolling 24 hours, not a calendar day (confirmed).
+- A very busy repo escalates when the page is full. Accepted; it is the safe side. Counting needs up to 100 extra reads per gate run.
+- This spec owns the counter (AC1 to AC3); #78 reuses it.
+- The count is the union of `merged_by` = gatekeeper login and the `gate:auto` label, so a merge made with the app token under another identity still counts.
+- When to switch a gate to `agent` is the owner's decision in Terraform, not this spec's. Precondition: no gate may be set to `agent` until AC1 to AC3 are implemented.
+
+Still open:
+
 - Terraform `bypass_actors` lets the app skip code-owner approval; the maintainer must apply it before the first `agent` run.
 - Bash tests in CI are the only automation; the Maven gates do not cover this slice.
