@@ -61,6 +61,9 @@ jobs:
       - run: tools/gates/test-check-merge-policy.sh
       - run: tools/gates/test-gather-facts.sh
       - run: tools/gates/test-count-autonomous-merges.sh
+      - run: tools/gates/test-decide-merge.sh
+      - run: tools/gates/test-merge-approved.sh
+      - run: tools/gates/test-no-literal-cap.sh
       - run: tools/gates/test-post-shadow-decision.sh
       - run: tools/gates/test-gate-merge-readonly.sh
       - run: tools/gates/test-gate-merge-readonly.sh .github/workflows/gate-spec.yml
