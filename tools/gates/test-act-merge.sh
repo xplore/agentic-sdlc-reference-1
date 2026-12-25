@@ -153,4 +153,33 @@ check "a non-numeric pr is refused with no call" '[[ ${code} == 2 && ! -s "${MA_
 out=$(GATE_MODE_MERGE=agent "${script}" o/r 5 "zz" "${tmp}/decision.json" "${tmp}/policy.json" 2>&1); code=$?
 check "a non-hex sha is refused with no call" '[[ ${code} == 2 && ! -s "${MA_LOG}" ]]'
 
+# Credential shapes in agent-written text never reach a posted comment (injected PR text may echo a token)
+# The tokens are built at run time so no secret-shaped literal sits in the repo.
+tok_ghp="ghp_$(printf 'a%.0s' {1..36})"
+tok_ant="sk-ant-api03-$(printf 'b%.0s' {1..30})"
+tok_pat="github_pat_11$(printf 'c%.0s' {1..30})"
+tok_b64="$(printf 'Zm9v%.0s' {1..10})"
+tokens=("${tok_ghp}" "${tok_ant}" "${tok_pat}" "${tok_b64}")
+secret_why="leaked ${tok_ghp} and ${tok_ant} and ${tok_pat} and ${tok_b64}"
+secret_reasons=$(jq -nc --arg a "${tok_ghp}" --arg b "${tok_ant}" --arg c "${tok_pat}" --arg d "${tok_b64}" \
+  '[{item:"spec_match",ok:false,detail:"saw \($a) and \($b)"}, {item:"tests_real",ok:false,detail:"saw \($c) and \($d)"}, "plain \($a) \($d)"]')
+cat >"${tmp}/policy.json" <<JSON
+{"result":"pass","head_sha":"abc1234","items":[{"id":"ci_green","ok":false,"detail":"saw ${tok_ghp} ${tok_ant} ${tok_pat} ${tok_b64}"}]}
+JSON
+redacted_only() { # redacted_only <file>: no token appears whole and REDACTED does
+  local t
+  for t in "${tokens[@]}"; do ! grep -qF -- "${t}" "$1" || return 1; done
+  grep -q "REDACTED" "$1"
+}
+decision escalate "${secret_why}" "${secret_reasons}"
+run
+check "escalate: credential shapes in why and policy detail are redacted from the posted body" 'redacted_only "${GH_BODY}"'
+decision request-changes "${secret_why}" "${secret_reasons}"
+run
+check "request-changes: credential shapes in why and reasons are redacted from the posted body" 'redacted_only "${GH_BODY}"'
+decision merge "${secret_why}" "${secret_reasons}"
+run
+check "merge: credential shapes in why and reasons are redacted from the decision comment" 'redacted_only "${MA_COMMENT}"'
+check "merge: the redacted comment still names the head sha" 'grep -q "abc1234" "${MA_COMMENT}"'
+
 ((failures == 0))
