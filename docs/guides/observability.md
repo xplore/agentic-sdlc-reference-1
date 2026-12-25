@@ -35,7 +35,7 @@ with `service.name=taskflow`, `service.version` and `deployment.environment.name
   gathers health and version from both environments, recent deploy runs, and unresolved
   Sentry issues (with a read-only token that only that step sees). Per environment it calls
   `/actuator/info` first (240 s limit, so a cold start is not mistaken for a hang), then
-  `/actuator/health` and each health component alone (15 s limit), recording the seconds each
+  `/actuator/health` (90 s limit) and each health component alone (15 s limit), recording the seconds each
   took. The two environments are checked in parallel. The agent then reads those
   files and opens or updates an issue for each problem, mapped to the code, with reproduction
   steps. It has no network access and no secrets, and cannot restart, roll back or change anything.
