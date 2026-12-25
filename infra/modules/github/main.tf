@@ -53,12 +53,15 @@ resource "github_repository_vulnerability_alerts" "this" {
 }
 
 locals {
+  merge_gate_mode = lookup(var.gate_mode_overrides, "merge", var.gate_mode)
+
   labels = {
     "agent:spec"      = { color = "7C3AED", description = "Ask the Spec agent to write a spec for this issue" }
     "agent:implement" = { color = "7C3AED", description = "Ask the Implementer agent to build an approved spec" }
     "agent-authored"  = { color = "C4B5FD", description = "Pull request written by an agent" }
     "needs-triage"    = { color = "FBBF24", description = "Not yet triaged" }
     "needs-human"     = { color = "D97706", description = "An agent stopped and handed off to a person" }
+    "gate:auto"       = { color = "0EA5E9", description = "Merged by the gatekeeper app in agent mode (counts toward the daily cap)" }
     "security"        = { color = "DB2777", description = "Needs security review" }
     "governance"      = { color = "475569", description = "Guardrail or process issue" }
     "type:feature"    = { color = "16A34A", description = "New capability" }
@@ -151,6 +154,19 @@ resource "github_repository_ruleset" "main" {
     actor_id    = 5 # built-in repository role: admin (role IDs: GitHub REST docs, "rulesets")
     actor_type  = "RepositoryRole"
     bypass_mode = "pull_request"
+  }
+
+  # Spec 020 AC12: only while the effective merge gate mode is agent, the gatekeeper app may merge
+  # a pull request without a code-owner review (it cannot give one). Pull requests only, never a
+  # push. Its act job merges only after the policy saw every required check pass and the head SHA
+  # it approved. In human or shadow mode this block does not exist.
+  dynamic "bypass_actors" {
+    for_each = local.merge_gate_mode == "agent" ? [var.gatekeeper_app_id] : []
+    content {
+      actor_id    = tonumber(bypass_actors.value)
+      actor_type  = "Integration"
+      bypass_mode = "pull_request"
+    }
   }
 
   conditions {
