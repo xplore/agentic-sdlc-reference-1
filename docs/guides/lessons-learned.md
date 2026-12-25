@@ -174,7 +174,7 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 | An ArchUnit rule `..persistence..` matched `jakarta.persistence` | Package wildcard too broad | Scope rules to fully qualified project packages |
 | SpotBugs `CT_CONSTRUCTOR_THROW` | Validation in a constructor | Validate in a static factory before constructing (also a CLAUDE.md rule) |
 | An XML comment broke the e2e pom | A `--` inside an XML comment | Never put `--` in XML comments |
-| Docker Hub 429, then "Data limit exceeded" from `public.ecr.aws` | Anonymous pull limits on CI runners | Use ECR Public for base images. Allow one re-run for registry limits; it is an infrastructure fault, not a code fault |
+| Docker Hub 429, then "Data limit exceeded" from `public.ecr.aws` | Anonymous pull limits on CI runners | Use ECR Public for base images. The e2e job retries the Postgres pull, then falls back to Docker Hub's `library/postgres:16-alpine` and shows a warning annotation. Allow one re-run for other registry limits; it is an infrastructure fault, not a code fault |
 | OTel agent unreadable in the image | `ADD --chmod` left the directory unreadable | Create the directory with `mkdir -m 755` first |
 | A test named `*IT` would never run | There is no failsafe plugin; Surefire runs only `*Test` | Name integration tests `*IntegrationTest`, or add failsafe deliberately |
 | An HTTP-level test of `?q=%20` got `[]` | MockMvc's `get(String)` treats the string as a URI template and encodes it again, so `%20` arrives as the text `%20` | Pass query values with `.param("q", " ")`, never pre-encoded in the URL string |
