@@ -30,7 +30,11 @@ if grep -nE '^ +issues: *write' <<<"${decision}"; then fail "only act-dropped ma
 policy_if=$(job policy | grep -m1 -E '^    if:')
 [[ "${policy_if}" == "    if: needs.mode.outputs.mode == 'shadow'" || "${policy_if}" == "    if: needs.mode.outputs.mode == 'shadow' || needs.mode.outputs.mode == 'agent'" ]] ||
   fail "the policy job must run in shadow or agent mode only: ${policy_if}"
-[[ "$(job post)" == *"needs.mode.outputs.mode == 'shadow' && "* || "${policy_if}" != *agent* ]] || fail "the shadow post job must not run in agent mode"
+# The shadow comment job: exactly this condition wherever the policy job can run in agent mode.
+if [[ "${policy_if}" == *agent* ]]; then
+  grep -qxF "    if: \${{ !cancelled() && needs.mode.outputs.mode == 'shadow' && needs.policy.outputs.ready == 'true' }}" <<<"$(job post)" ||
+    fail "the shadow post job must run in shadow mode only"
+fi
 [[ "$(perms policy)" == "checks:read,contents:read,pull-requests:read" ]] || fail "policy job permissions changed: $(perms policy)"
 [[ "$(perms gatekeeper)" == "contents:read,issues:read,pull-requests:read" ]] || fail "gatekeeper job must be read-only: $(perms gatekeeper)"
 [[ "$(perms post)" == "contents:read,pull-requests:write" ]] || fail "post job permissions changed: $(perms post)"
