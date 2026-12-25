@@ -16,7 +16,7 @@ The image runs on Render's 512 MB free tier. `deploy/Dockerfile` sets only `-XX:
 - **AC2**: Given the image running with `--memory=512m`, when a short load (default 60 s, at least 20 concurrent requests across list, create, search and health endpoints) runs, then the container is not OOM-killed (`State.OOMKilled=false`), has not restarted, and every request gets a non-5xx answer. A deliberate rate-limit answer (429) counts as non-5xx, but the load must still be meaningful: at least 90% of the requests must get a 2xx answer.
 - **AC3**: Given that same run, when the container's peak memory is read from its cgroup (`memory.peak`, not a single reading at the end, which can miss the peak), then it is at most 460 MB (about 90% of the limit). The measured value and the 460 MB ceiling are recorded in `docs/guides/`.
 - **AC4**: Given `-XX:+ExitOnOutOfMemoryError` is kept, when the JVM throws an `OutOfMemoryError` (forced with a deliberately tiny `-Xmx` via `JAVA_TOOL_OPTIONS` override), then the process exits non-zero.
-- **AC5**: Given an operator sets `JAVA_TOOL_OPTIONS` or `JDK_JAVA_OPTIONS` in the environment (for example the OTel `-javaagent` setting in `docs/guides/observability.md`), then the image still starts, the override applies, and the image's memory flags are kept. This is tested for each variable separately.
+- **AC5**: Given an operator sets `JAVA_TOOL_OPTIONS` or `JDK_JAVA_OPTIONS` in the environment (for example the OTel `-javaagent` setting in `docs/guides/observability.md`), then the image still starts and the override applies. `JDK_JAVA_OPTIONS` adds to the image's memory flags, so they are kept. `JAVA_TOOL_OPTIONS` replaces them, because the image sets that same variable; the guide says so. Each variable is tested separately.
 - **AC6**: Given the chosen flags, then `docs/guides/` records the measurement method, the raw numbers (heap, metaspace, RSS, threads), and why each flag has its value.
 
 ## Design
@@ -35,7 +35,7 @@ The image runs on Render's 512 MB free tier. `deploy/Dockerfile` sets only `-XX:
 | AC2 | shell load check with `--memory=512m` | `deploy/memory-check.sh` |
 | AC3 | shell check of cgroup `memory.peak` against 460 MB | `deploy/memory-check.sh` |
 | AC4 | shell test: run with tiny `-Xmx`, assert non-zero exit | `deploy/test-memory-check.sh` |
-| AC5 | shell test: run once with a `JAVA_TOOL_OPTIONS` override and once with a `JDK_JAVA_OPTIONS` override, assert each applies and the image's memory flags are kept | `deploy/test-memory-check.sh` |
+| AC5 | shell test: run once with a `JAVA_TOOL_OPTIONS` override and once with a `JDK_JAVA_OPTIONS` override, assert each applies, and that the image's memory flags are kept with `JDK_JAVA_OPTIONS` | `deploy/test-memory-check.sh` |
 | AC6 | review of the doc (no automated test) | `docs/guides/` |
 
 ## Out of scope
