@@ -24,6 +24,10 @@ for ((page = 1; page <= max_pages; page++)); do
   jq -e 'type == "array"' <<<"${list}" >/dev/null || { echo "unexpected pull list response" >&2; exit 1; }
 
   # Candidates: merged inside the window. Tab-separated: number, has gate:auto label.
+  # Computed into a variable first so that a jq failure aborts (set -e) instead of undercounting.
+  candidates=$(jq -r --arg c "${cutoff_iso}" '.[] | select(.merged_at != null and .merged_at >= $c)
+    | [.number, ([.labels[]?.name] | index("gate:auto") != null)] | @tsv' <<<"${list}")
+
   while IFS=$'\t' read -r n auto; do
     [[ -z "${n}" || -n "${seen[${n}]:-}" ]] && continue
     seen[${n}]=1
@@ -39,8 +43,7 @@ for ((page = 1; page <= max_pages; page++)); do
     by=$(gh api "repos/${repo}/pulls/${n}" | jq -er '.merged_by.login // ""') \
       || { echo "cannot read PR #${n}" >&2; exit 1; }
     [[ "${by}" == "${login}" ]] && counted[${n}]=1
-  done < <(jq -r --arg c "${cutoff_iso}" '.[] | select(.merged_at != null and .merged_at >= $c)
-    | [.number, ([.labels[]?.name] | index("gate:auto") != null)] | @tsv' <<<"${list}")
+  done <<<"${candidates}"
 
   size=$(jq length <<<"${list}")
   ((size < 100)) && break

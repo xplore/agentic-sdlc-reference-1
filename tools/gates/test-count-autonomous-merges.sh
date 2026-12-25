@@ -99,6 +99,11 @@ fresh; jq -s . <(pr 1 "${IN}" "${IN}") >"${D}/page-1.json"; detail 1 "gk[bot]"
 jq -s . <(pr 1 "${IN}" "${IN}") >"${D}/page-2.json"
 out=$(run); check "a PR seen twice across pages counts once (AC1)" '[[ "${out}" == 1 ]]'
 
+# A label entry that is a string makes the candidate filter fail; it must not undercount silently.
+fresh; jq -n --arg m "${IN}" '[{number:1,merged_at:$m,updated_at:$m,labels:["gate:auto"]}]' >"${D}/page-1.json"
+run >"${tmp}/o"; code=$?
+check "candidate filter failure fails closed with no output (AC2)" '[[ ${code} != 0 && ! -s "${tmp}/o" ]]'
+
 if ((failures > 0)); then
   echo "${failures} case(s) failed"
   exit 1
