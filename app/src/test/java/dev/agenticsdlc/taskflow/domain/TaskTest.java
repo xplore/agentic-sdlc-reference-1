@@ -85,4 +85,20 @@ class TaskTest {
     assertThat(task.getTags()).hasSize(1);
     assertThat(task.getUpdatedAt()).isEqualTo(task.getCreatedAt());
   }
+
+  @Test
+  void changeAssigneeUpdatesTimestampOnlyOnChange() {
+    Task task = Task.create("t", null, null, "Ana", clock);
+    Clock later = Clock.fixed(clock.instant().plusSeconds(60), ZoneOffset.UTC);
+
+    task.changeAssignee("  Ana ", later);
+    assertThat(task.getUpdatedAt()).isEqualTo(clock.instant());
+
+    task.changeAssignee("Cy", later);
+    assertThat(task.getAssignee()).isEqualTo("Cy");
+    assertThat(task.getUpdatedAt()).isEqualTo(later.instant());
+
+    task.changeAssignee("  ", later);
+    assertThat(task.getAssignee()).isNull();
+  }
 }

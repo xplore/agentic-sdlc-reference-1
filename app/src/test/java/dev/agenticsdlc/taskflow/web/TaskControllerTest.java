@@ -42,7 +42,8 @@ class TaskControllerTest {
 
   @Test
   void listsTasks() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of())).thenReturn(List.of(task));
+    when(service.list(Optional.empty(), Optional.empty(), List.of(), Optional.empty()))
+        .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks"))
         .andExpect(status().isOk())
@@ -52,7 +53,8 @@ class TaskControllerTest {
 
   @Test
   void listPassesQueryAndStatusToService() throws Exception {
-    when(service.list(Optional.of(TaskStatus.DONE), Optional.of("rep"), List.of()))
+    when(service.list(
+            Optional.of(TaskStatus.DONE), Optional.of("rep"), List.of(), Optional.empty()))
         .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks").param("q", "rep").param("status", "DONE"))
@@ -62,7 +64,7 @@ class TaskControllerTest {
 
   @Test
   void overlongSearchReturns400() throws Exception {
-    when(service.list(Optional.empty(), Optional.of("x".repeat(101)), List.of()))
+    when(service.list(Optional.empty(), Optional.of("x".repeat(101)), List.of(), Optional.empty()))
         .thenThrow(new IllegalArgumentException("too long"));
 
     mvc.perform(get("/api/tasks").param("q", "x".repeat(101)))
@@ -73,7 +75,7 @@ class TaskControllerTest {
   @Test
   void overlongEmojiSearchReturns400() throws Exception {
     String query = "😀".repeat(101);
-    when(service.list(Optional.empty(), Optional.of(query), List.of()))
+    when(service.list(Optional.empty(), Optional.of(query), List.of(), Optional.empty()))
         .thenThrow(new IllegalArgumentException("too long"));
 
     mvc.perform(get("/api/tasks").param("q", query))
@@ -83,7 +85,7 @@ class TaskControllerTest {
 
   @Test
   void createsTaskAndReturnsLocation() throws Exception {
-    when(service.create(eq("Write spec"), any(), any(), any())).thenReturn(task);
+    when(service.create(eq("Write spec"), any(), any(), any(), any())).thenReturn(task);
 
     mvc.perform(
             post("/api/tasks")
@@ -154,7 +156,7 @@ class TaskControllerTest {
   @Test
   void createWithDueDateReturnsIt() throws Exception {
     Task due = dueTask("2026-12-31");
-    when(service.create(eq("Due"), any(), eq(LocalDate.parse("2026-12-31")), any()))
+    when(service.create(eq("Due"), any(), eq(LocalDate.parse("2026-12-31")), any(), any()))
         .thenReturn(due);
 
     mvc.perform(
@@ -167,7 +169,7 @@ class TaskControllerTest {
 
   @Test
   void createWithoutDueDateHasNullAndNotOverdue() throws Exception {
-    when(service.create(eq("Write spec"), any(), any(), any())).thenReturn(task);
+    when(service.create(eq("Write spec"), any(), any(), any(), any())).thenReturn(task);
 
     mvc.perform(
             post("/api/tasks")
@@ -203,7 +205,7 @@ class TaskControllerTest {
 
   @Test
   void tooFarDueDateReturns400() throws Exception {
-    when(service.create(any(), any(), any(), any()))
+    when(service.create(any(), any(), any(), any(), any()))
         .thenThrow(new IllegalArgumentException("dueDate too far"));
     when(service.changeDueDate(any(), any()))
         .thenThrow(new IllegalArgumentException("dueDate too far"));
@@ -333,7 +335,7 @@ class TaskControllerTest {
 
   @Test
   void createWithTagsReturnsTags() throws Exception {
-    when(service.create(eq("Tagged"), any(), any(), eq(List.of("urgent", "Backend"))))
+    when(service.create(eq("Tagged"), any(), any(), eq(List.of("urgent", "Backend")), any()))
         .thenReturn(taggedTask("urgent", "Backend"));
 
     mvc.perform(
@@ -351,7 +353,7 @@ class TaskControllerTest {
 
   @Test
   void createWithoutTagsReturnsEmptyList() throws Exception {
-    when(service.create(eq("Plain"), any(), any(), any())).thenReturn(task);
+    when(service.create(eq("Plain"), any(), any(), any(), any())).thenReturn(task);
 
     mvc.perform(
             post("/api/tasks")
@@ -363,7 +365,8 @@ class TaskControllerTest {
 
   @Test
   void responsesIncludeTags() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of())).thenReturn(List.of(task));
+    when(service.list(Optional.empty(), Optional.empty(), List.of(), Optional.empty()))
+        .thenReturn(List.of(task));
     when(service.get(task.getId())).thenReturn(task);
 
     mvc.perform(get("/api/tasks")).andExpect(jsonPath("$[0].tags").isEmpty());
@@ -434,7 +437,7 @@ class TaskControllerTest {
 
   @Test
   void listPassesTagsToService() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of("a", "b")))
+    when(service.list(Optional.empty(), Optional.empty(), List.of("a", "b"), Optional.empty()))
         .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks").param("tag", "a").param("tag", "b"))
@@ -444,7 +447,7 @@ class TaskControllerTest {
 
   @Test
   void tagWithCommaIsNotSplit() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of("a,b")))
+    when(service.list(Optional.empty(), Optional.empty(), List.of("a,b"), Optional.empty()))
         .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks").param("tag", "a,b"))
@@ -454,10 +457,91 @@ class TaskControllerTest {
 
   @Test
   void tooManyTagsReturns400ProblemDetail() throws Exception {
-    when(service.list(any(), any(), any())).thenThrow(new IllegalArgumentException("too many"));
+    when(service.list(any(), any(), any(), any()))
+        .thenThrow(new IllegalArgumentException("too many"));
 
     mvc.perform(get("/api/tasks").param("tag", "a"))
         .andExpect(status().isBadRequest())
         .andExpect(header().string("Content-Type", "application/problem+json"));
+  }
+
+  @Test
+  void createTrimsAndReturnsAssignee() throws Exception {
+    Task assigned = Task.create("A", null, null, "  Ana  ", Clock.systemUTC());
+    when(service.create(eq("A"), any(), any(), any(), eq("  Ana  "))).thenReturn(assigned);
+
+    mvc.perform(
+            post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"A\",\"assignee\":\"  Ana  \"}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.assignee").value("Ana"));
+  }
+
+  @Test
+  void responsesIncludeAssignee() throws Exception {
+    when(service.get(task.getId())).thenReturn(task);
+
+    mvc.perform(get("/api/tasks/" + task.getId()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.assignee").isEmpty());
+  }
+
+  @Test
+  void invalidAssigneeReturns400ProblemDetail() throws Exception {
+    when(service.changeAssignee(any(), any())).thenThrow(new IllegalArgumentException("bad"));
+
+    mvc.perform(
+            put("/api/tasks/" + task.getId() + "/assignee")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"assignee\":\"x\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(header().string("Content-Type", "application/problem+json"));
+  }
+
+  @Test
+  void assigneeUnknownTaskReturns404() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(service.changeAssignee(eq(id), any())).thenThrow(new TaskNotFoundException(id));
+
+    mvc.perform(
+            put("/api/tasks/" + id + "/assignee")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"assignee\":\"Ben\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(header().string("Content-Type", "application/problem+json"));
+  }
+
+  @Test
+  void putAssigneeReturnsUpdatedTask() throws Exception {
+    Task t = Task.create("A", null, null, "Ben", Clock.systemUTC());
+    when(service.changeAssignee(t.getId(), "Ben")).thenReturn(t);
+
+    mvc.perform(
+            put("/api/tasks/" + t.getId() + "/assignee")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"assignee\":\"Ben\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.assignee").value("Ben"));
+  }
+
+  @Test
+  void listPassesAssigneeFilterToService() throws Exception {
+    when(service.list(Optional.empty(), Optional.empty(), List.of(), Optional.of("ANA")))
+        .thenReturn(List.of(task));
+
+    mvc.perform(get("/api/tasks").param("assignee", "ANA"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].title").value("Write spec"));
+  }
+
+  @Test
+  void emptyAssigneeParamMeansUnassigned() throws Exception {
+    when(service.list(Optional.empty(), Optional.empty(), List.of(), Optional.of("")))
+        .thenReturn(List.of(task));
+
+    mvc.perform(get("/api/tasks").param("assignee", ""))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].title").value("Write spec"));
   }
 }

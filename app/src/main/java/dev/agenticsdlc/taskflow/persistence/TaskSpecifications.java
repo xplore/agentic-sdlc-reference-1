@@ -27,6 +27,15 @@ public final class TaskSpecifications {
     };
   }
 
+  /** Case-insensitive equality (not LIKE) on the assignee; the name is already lower-cased. */
+  public static Specification<Task> hasAssignee(String lowerCaseName) {
+    return (root, query, cb) -> cb.equal(cb.lower(root.<String>get("assignee")), lowerCaseName);
+  }
+
+  public static Specification<Task> isUnassigned() {
+    return (root, query, cb) -> cb.isNull(root.get("assignee"));
+  }
+
   public static Specification<Task> hasStatus(TaskStatus status) {
     return (root, query, cb) -> cb.equal(root.get("status"), status);
   }

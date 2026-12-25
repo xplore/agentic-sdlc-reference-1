@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -23,6 +24,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /** Full stack: HTTP to real Postgres (Docker), Flyway migrations included. */
 @SpringBootTest
 @AutoConfigureMockMvc
+@TestPropertySource(properties = "taskflow.rate-limit.create-per-minute=1000")
 @Testcontainers
 class TaskApiIntegrationTest {
 
@@ -308,5 +310,113 @@ class TaskApiIntegrationTest {
     mvc.perform(req)
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+  }
+
+  private String createTask(String title, String assignee, String status) throws Exception {
+    String a = assignee == null ? "null" : "\"" + assignee + "\"";
+    String body =
+        mvc.perform(
+                post("/api/tasks")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"" + title + "\",\"assignee\":" + a + "}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(body, "$.id");
+    if (status != null) {
+      mvc.perform(
+              put("/api/tasks/" + id + "/status")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"status\":\"" + status + "\"}"))
+          .andExpect(status().isOk());
+    }
+    return id;
+  }
+
+  private void putAssignee(String id, String json, int expected) throws Exception {
+    mvc.perform(
+            put("/api/tasks/" + id + "/assignee")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json))
+        .andExpect(status().is(expected));
+  }
+
+  @Test
+  void assigneeCanBeSetChangedAndCleared() throws Exception {
+    String id = createTask("asg-set", null, null);
+
+    putAssignee(id, "{\"assignee\":\"Ben\"}", 200);
+    mvc.perform(get("/api/tasks/" + id)).andExpect(jsonPath("$.assignee").value("Ben"));
+    putAssignee(id, "{\"assignee\":\"Cy\"}", 200);
+    mvc.perform(get("/api/tasks/" + id)).andExpect(jsonPath("$.assignee").value("Cy"));
+    putAssignee(id, "{\"assignee\":\"  \"}", 200);
+    mvc.perform(get("/api/tasks/" + id)).andExpect(jsonPath("$.assignee").isEmpty());
+    putAssignee(id, "{\"assignee\":\"" + "a".repeat(41) + "\"}", 400);
+    putAssignee(id, "{\"assignee\":\"a\\u0007b\"}", 400);
+  }
+
+  @Test
+  void assigneeFilterIgnoresCase() throws Exception {
+    String a1 = createTask("flt-ci-1", "Zed-Ci", null);
+    String a2 = createTask("flt-ci-2", "zed-ci", null);
+    createTask("flt-ci-3", "Other", null);
+    createTask("flt-ci-4", null, null);
+
+    mvc.perform(get("/api/tasks").param("assignee", " ZED-CI "))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$[0].id").value(a2))
+        .andExpect(jsonPath("$[1].id").value(a1));
+  }
+
+  @Test
+  void emptyAssigneeFilterReturnsUnassigned() throws Exception {
+    String free = createTask("flt-un", null, null);
+    createTask("flt-un-2", "Someone", null);
+
+    mvc.perform(get("/api/tasks").param("assignee", "  "))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.id == '" + free + "')]").exists())
+        .andExpect(jsonPath("$[?(@.assignee != null)]").isEmpty());
+  }
+
+  @Test
+  void invalidAssigneeFilterReturnsEmpty() throws Exception {
+    createTask("flt-inv", "100%", null);
+
+    mvc.perform(get("/api/tasks").param("assignee", "a".repeat(41)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(0));
+    mvc.perform(get("/api/tasks").param("assignee", "a\u0007b"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(0));
+    mvc.perform(get("/api/tasks").param("assignee", "1__%"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(0));
+    mvc.perform(get("/api/tasks").param("assignee", "100%"))
+        .andExpect(jsonPath("$.length()").value(1));
+  }
+
+  @Test
+  void assigneeCombinesWithStatusTagAndSearch() throws Exception {
+    String hit = createTask("mixfix-needle", "Mixer", "DONE");
+    createTask("mixfix-needle-todo", "Mixer", null);
+    createTask("mixfix-other", "Mixer", "DONE");
+    mvc.perform(
+        put("/api/tasks/" + hit + "/tags")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"tags\":[\"mixfix-a\",\"mixfix-b\"]}"));
+
+    mvc.perform(
+            get("/api/tasks")
+                .param("assignee", "mixer")
+                .param("status", "DONE")
+                .param("q", "needle")
+                .param("tag", "mixfix-a")
+                .param("tag", "mixfix-b"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(hit));
   }
 }

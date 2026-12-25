@@ -1,5 +1,6 @@
 package dev.agenticsdlc.taskflow.application;
 
+import dev.agenticsdlc.taskflow.domain.AssigneeName;
 import dev.agenticsdlc.taskflow.domain.Tag;
 import dev.agenticsdlc.taskflow.domain.TagName;
 import dev.agenticsdlc.taskflow.domain.Task;
@@ -71,20 +72,32 @@ public class TaskService {
   @Transactional(readOnly = true)
   public List<Task> list(
       Optional<TaskStatus> status, Optional<String> query, Collection<String> tags) {
+    return list(status, query, tags, Optional.empty());
+  }
+
+  /**
+   * Lists tasks, newest first. An empty {@code assignee} means no filter; a blank value means
+   * unassigned tasks; otherwise names match ignoring case. Values that cannot be a stored name
+   * match nothing.
+   */
+  @Transactional(readOnly = true)
+  public List<Task> list(
+      Optional<TaskStatus> status,
+      Optional<String> query,
+      Collection<String> tags,
+      Optional<String> assignee) {
     Set<String> tagKeys = normalizeFilterTags(tags);
     String text = query.map(String::strip).orElse("");
     if (!text.isEmpty() && text.codePointCount(0, text.length()) > MAX_QUERY_LENGTH) {
       throw new IllegalArgumentException(
           "Search text must be at most " + MAX_QUERY_LENGTH + " characters");
     }
-    if (!tagKeys.isEmpty()) {
-      Specification<Task> spec = TaskSpecifications.hasAnyTag(tagKeys);
-      if (status.isPresent()) {
-        spec = spec.and(TaskSpecifications.hasStatus(status.get()));
-      }
-      if (!text.isEmpty()) {
-        spec = spec.and(TaskSpecifications.matchesText(likePattern(text)));
-      }
+    String name = assignee.map(String::strip).orElse(null);
+    if (name != null && !name.isEmpty() && !AssigneeName.isValid(name)) {
+      return List.of();
+    }
+    if (!tagKeys.isEmpty() || name != null) {
+      Specification<Task> spec = filterSpec(status, text, tagKeys, name);
       // id breaks ties so tasks created in the same instant keep a stable order.
       return repository.findAll(spec, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
     }
@@ -97,6 +110,28 @@ public class TaskService {
     return status
         .map(s -> repository.searchByStatus(s, pattern))
         .orElseGet(() -> repository.search(pattern));
+  }
+
+  /** Combines the active filters with AND; {@code assignee} is stripped and null when absent. */
+  private static Specification<Task> filterSpec(
+      Optional<TaskStatus> status, String text, Set<String> tagKeys, String assignee) {
+    Specification<Task> spec = Specification.unrestricted();
+    if (assignee != null) {
+      spec =
+          assignee.isEmpty()
+              ? TaskSpecifications.isUnassigned()
+              : TaskSpecifications.hasAssignee(assignee.toLowerCase(Locale.ROOT));
+    }
+    if (!tagKeys.isEmpty()) {
+      spec = spec.and(TaskSpecifications.hasAnyTag(tagKeys));
+    }
+    if (status.isPresent()) {
+      spec = spec.and(TaskSpecifications.hasStatus(status.get()));
+    }
+    if (!text.isEmpty()) {
+      spec = spec.and(TaskSpecifications.matchesText(likePattern(text)));
+    }
+    return spec;
   }
 
   private static Set<String> normalizeFilterTags(Collection<String> tags) {
@@ -137,7 +172,12 @@ public class TaskService {
   }
 
   public Task create(String title, String description, LocalDate dueDate, List<String> tagNames) {
-    Task newTask = Task.create(title, description, dueDate, clock);
+    return create(title, description, dueDate, tagNames, null);
+  }
+
+  public Task create(
+      String title, String description, LocalDate dueDate, List<String> tagNames, String assignee) {
+    Task newTask = Task.create(title, description, dueDate, assignee, clock);
     // Validate every tag before touching the database so a bad request leaves nothing behind.
     Map<String, String> names = normalizeAll(tagNames);
     newTask.setInitialTags(resolveTags(names));
@@ -204,6 +244,12 @@ public class TaskService {
       found.put(TagName.key(tag.getName()), tag);
     }
     return found;
+  }
+
+  public Task changeAssignee(UUID id, String assignee) {
+    Task task = get(id);
+    task.changeAssignee(assignee, clock);
+    return task;
   }
 
   public Task changeDueDate(UUID id, LocalDate dueDate) {
