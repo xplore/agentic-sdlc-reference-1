@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -72,10 +73,11 @@ class TaskTagsIntegrationTest {
       for (Future<Task> f : futures) {
         try {
           created.add(f.get());
-        } catch (java.util.concurrent.ExecutionException e) {
+        } catch (ExecutionException e) {
           assertThat(e.getCause()).isInstanceOf(TagConflictException.class);
         }
       }
+      assertThat(created).isNotEmpty();
       assertThat(tagCount("race")).isEqualTo(1);
       for (Task task : created) {
         assertThat(service.get(task.getId()).getTags())

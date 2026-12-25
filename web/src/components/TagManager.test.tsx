@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TagManager } from './TagManager';
@@ -212,6 +212,41 @@ describe('TagManager', () => {
     await userEvent.click(confirm);
     expect(confirm).toBeDisabled();
     await userEvent.click(confirm);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    d.resolve(new Response(null, { status: 204 }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+  });
+
+  it('saveIgnoresSecondClickInSameTick', async () => {
+    const d = deferred();
+    fetchMock.mockReturnValueOnce(json(TAGS)).mockReturnValueOnce(d.promise);
+    renderIt();
+    await startRename();
+    const save = screen.getByRole('button', { name: 'Save' });
+    act(() => {
+      fireEvent.click(save);
+      fireEvent.click(save);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    d.resolve(
+      new Response(JSON.stringify({ id: 1, name: 'Server', taskCount: 1 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    expect(await screen.findByText('Server')).toBeInTheDocument();
+  });
+
+  it('confirmDeleteIgnoresSecondClickInSameTick', async () => {
+    const d = deferred();
+    fetchMock.mockReturnValueOnce(json(TAGS)).mockReturnValueOnce(d.promise);
+    renderIt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Backend' }));
+    const confirm = screen.getByRole('button', { name: 'Confirm delete' });
+    act(() => {
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     d.resolve(new Response(null, { status: 204 }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
