@@ -8,8 +8,10 @@ trap 'rm -rf "${tmp}"' EXIT
 failures=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; failures=$((failures + 1)); fi; }
 
-echo '{"result":"pass","items":[]}' >"${tmp}/pass.json"
-echo '{"result":"escalate","items":[]}' >"${tmp}/fail.json"
+echo '{"result":"pass","head_sha":"abc1234","items":[]}' >"${tmp}/pass.json"
+echo '{"result":"escalate","head_sha":"abc1234","items":[]}' >"${tmp}/fail.json"
+echo '{"result":"pass","head_sha":"old9999","items":[]}' >"${tmp}/stale.json"
+echo '{"result":"pass","items":[]}' >"${tmp}/nosha.json"
 reasons='[{"item":"spec_match","ok":true},{"item":"tests_real","ok":true},{"item":"security","ok":true},{"item":"review_findings","ok":true}]'
 # exec <name> <decision-json>: writes a gatekeeper transcript.
 exec_file() { jq -nc --arg r "$2" '[{type:"result",result:$r}]' >"${tmp}/$1"; }
@@ -26,6 +28,8 @@ act() { "${script}" "$@" | jq -r .action; }
 check "pass + approve for this sha merges" '[[ "$(act "${tmp}/pass.json" abc1234 "${tmp}/approve.json")" == merge ]]'
 check "policy failure escalates, gatekeeper answer ignored (AC6)" '[[ "$(act "${tmp}/fail.json" abc1234 "${tmp}/approve.json")" == escalate ]]'
 check "policy failure escalates without any gatekeeper answer (AC6)" '[[ "$(act "${tmp}/fail.json" abc1234)" == escalate ]]'
+check "policy pass for an older commit escalates" '[[ "$(act "${tmp}/stale.json" abc1234 "${tmp}/approve.json")" == escalate ]]'
+check "policy pass without head_sha escalates" '[[ "$(act "${tmp}/nosha.json" abc1234 "${tmp}/approve.json")" == escalate ]]'
 check "unreadable policy escalates" '[[ "$(act "${tmp}/nope.json" abc1234 "${tmp}/approve.json")" == escalate ]]'
 check "gatekeeper escalate escalates (AC7)" '[[ "$(act "${tmp}/pass.json" abc1234 "${tmp}/esc.json")" == escalate ]]'
 check "malformed output escalates (AC7)" '[[ "$(act "${tmp}/pass.json" abc1234 "${tmp}/junk.json")" == escalate ]]'
@@ -52,6 +56,8 @@ check "release PR with fix merges (AC9)" '[[ "$(rel "${tmp}/fix.json")" == merge
 check "release PR with only chore/docs escalates (AC9)" '[[ "$(rel "${tmp}/chore.json")" == escalate ]]'
 check "release PR with no commits escalates (AC9)" '[[ "$(rel "${tmp}/none.json")" == escalate ]]'
 check "release PR without commits file escalates (AC9)" '[[ "$(rel "${tmp}/missing.json")" == escalate ]]'
+echo '["feature: add y","fixup: z","fixes: w","Feat: v"]' >"${tmp}/lookalike.json"
+check "feature:/fixup: lookalike subjects do not count as feat or fix (AC9)" '[[ "$(rel "${tmp}/lookalike.json")" == escalate ]]'
 check "release rule does not apply to claude/* PRs" \
   '[[ "$(BRANCH=claude/1-x RELEASE_COMMITS="${tmp}/none.json" act "${tmp}/pass.json" abc1234 "${tmp}/approve.json")" == merge ]]'
 
