@@ -20,14 +20,14 @@ Name rules: trimmed, 1 to 40 code points, no control characters. Blank (after tr
 - **AC4**: Given `PUT .../assignee` for an unknown task, then `404` ProblemDetail.
 - **AC5**: Given any task endpoint (list, get, create, change status/due date/tags), then the response includes `assignee`.
 - **AC6**: Given tasks assigned to `Ana`, `ana`, `Ben` and one unassigned, when `GET /api/tasks?assignee=ANA`, then only the two Ana tasks return, newest first (ignoring case, value trimmed).
-- **AC7**: Given `GET /api/tasks?assignee=` (empty or only blanks), then only unassigned tasks return. With the parameter absent, the list is unfiltered.
+- **AC7**: Given `GET /api/tasks?assignee=` (empty or only blanks), then only unassigned tasks return. The filter value is stripped first (`String.strip`); if it is empty after stripping, it means unassigned. A value that still contains a control character after stripping is invalid (AC9), not unassigned. With the parameter absent, the list is unfiltered.
 - **AC8**: Given an assignee filter combined with `status`, `tag` and `q`, then results satisfy all of them (AND), with no duplicate tasks.
-- **AC9**: Given an assignee value that is over 40 code points or has control characters, then `200` with `[]` (not an error). `%` and `_` match literally (equality, not LIKE).
+- **AC9**: Given an assignee filter value that is, after being stripped first (`String.strip`, see AC7), still over 40 code points or still containing a control character, then it is invalid and the response is `200` with `[]` (not an error). A value that is empty after stripping is not invalid; it means unassigned (AC7). `%` and `_` match literally (equality, not LIKE).
 - **AC10**: Given the migration runs on a database with existing tasks, then they all have `assignee` null and remain readable.
 - **AC11**: Given the UI list, then each task shows its assignee (e.g. "Assigned to Ana"); an unassigned task shows "Unassigned".
 - **AC12**: Given the task form, when the user enters an assignee and submits, then the create request includes it; when left blank, it sends `null`. The input has `maxLength` 40.
 - **AC13**: Given a listed task, when the user edits its assignee in the list and saves, then `PUT /api/tasks/{id}/assignee` is sent and the list shows the new value; clearing the field unassigns it. A `400` shows the error message and keeps the old value.
-- **AC14**: Given the assignee filter control (a text input labelled "Filter by assignee" plus an "Unassigned" toggle), when the user types a name, then the list is re-fetched with `assignee=<encoded name>` (debounced like search, together with the current `q`, tags and status filters). The "Unassigned" toggle sends `assignee=`. Clearing the control removes the parameter.
+- **AC14**: Given the assignee filter control (a text input labelled "Filter by assignee" plus an "Unassigned" toggle), when the user types a name, then the list is re-fetched with `assignee=<encoded name>` (debounced like search, together with the current `q`, tags and status filters). The "Unassigned" toggle sends `assignee=`. The toggle and the text input are mutually exclusive: turning the toggle on clears and disables the text input, and turning it off re-enables the input, still empty. Clearing the control removes the parameter.
 - **AC15**: Given an active assignee filter matching no tasks, then the UI shows "No tasks match the assignee filter." and the control stays visible. Creating a task re-fetches with the current filter.
 
 ## Design
@@ -56,6 +56,13 @@ Name rules: trimmed, 1 to 40 code points, no control characters. Blank (after tr
 | AC14, AC15 | Vitest | `App.test.tsx` "filters by assignee", "unassigned toggle", "no assignee match message"; `tasks.test.ts` (URL building) |
 
 `ArchitectureTest` must stay green. Playwright journey is not extended.
+
+## Delivery
+
+The implementation is two PRs, in this order:
+
+1. **API PR** (AC1 to AC10): `Refs #8`.
+2. **UI PR** (AC11 to AC15): `Closes #8`.
 
 ## Out of scope
 
