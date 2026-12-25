@@ -32,7 +32,7 @@ Name rules: trimmed, 1 to 40 code points, no control characters. Blank (after tr
 
 ## Design
 
-- **Migration** `V7__add_task_assignee.sql`: `ALTER TABLE task ADD COLUMN assignee VARCHAR(160)` (nullable, no default). Add an index on `lower(assignee)`.
+- **Migration** `V7__add_task_assignee.sql`: `ALTER TABLE task ADD COLUMN assignee VARCHAR(40)` (nullable, no default; PostgreSQL counts characters, not bytes, so this matches the 40 code point limit, like `VARCHAR(30)` for tags in V4. The domain validates first). Add an index on `lower(assignee)`.
 - **domain**: `AssigneeName.normalize(String)` (like `TagName`) returns the trimmed name or `null` for blank, or throws `IllegalArgumentException`. `Task` gets an `assignee` field, a `Task.create(..., assignee, clock)` overload, `changeAssignee(String, Clock)` (no-op if unchanged) and a getter. No setters.
 - **application**: `TaskService.create(..., tags, assignee)` (existing overloads delegate with `null`); `changeAssignee(id, name)`; `list(status, query, tags, Optional<String> assignee)`, where an empty Optional means no filter and a blank value means unassigned. The existing overloads delegate. A new Specification `TaskSpecifications.hasAssignee(lowerCaseName)` (`lower(assignee) = ?`) and `isUnassigned()` compose with the existing specs, so the Specification path is used whenever an assignee filter is present. Invalid filter values yield an empty result (AC9) without a DB hit for names that can't exist.
 - **web**: `CreateTaskRequest` gains `String assignee` (the length check is done in the domain, counting code points, since `@Size` counts UTF-16 units); new `UpdateAssigneeRequest(String assignee)`; `TaskResponse` gains `assignee`. `PUT /api/tasks/{id}/assignee` follows the existing per-field PUT pattern. `list` gets `@RequestParam Optional<String> assignee`; note that Spring turns `assignee=` into an empty string, which must be passed through as "unassigned" and not treated as absent. Add OpenAPI docs. The existing `IllegalArgumentException` handler returns the 400.
@@ -49,7 +49,7 @@ Name rules: trimmed, 1 to 40 code points, no control characters. Blank (after tr
 | AC6, AC7, AC9 | Testcontainers | `TaskApiIntegrationTest#assigneeFilterIgnoresCase`, `#emptyAssigneeFilterReturnsUnassigned`, `#invalidAssigneeFilterReturnsEmpty` |
 | AC6, AC7 (contract) | WebMvc | `TaskControllerTest#listPassesAssigneeFilterToService`, `#emptyAssigneeParamMeansUnassigned` |
 | AC8 | Testcontainers | `TaskApiIntegrationTest#assigneeCombinesWithStatusTagAndSearch` |
-| AC10 | Testcontainers | `MigrationIntegrationTest#existingTasksBecomeUnassigned` (migrate to V6, insert, migrate to V7) |
+| AC10 | Testcontainers | `AssigneeMigrationIntegrationTest#existingTasksBecomeUnassigned` (migrate to V6, insert, migrate to V7) |
 | AC11 | Vitest | `TaskList.test.tsx` "shows assignee or Unassigned" |
 | AC12 | Vitest | `TaskForm.test.tsx` "sends assignee on create" |
 | AC13 | Vitest | `TaskList.test.tsx` "edits and clears assignee", "shows error on 400" |
