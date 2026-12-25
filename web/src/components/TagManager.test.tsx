@@ -184,72 +184,64 @@ describe('TagManager', () => {
     await userEvent.type(input, 'Server');
   };
 
-  it('saveIsDisabledWhileRenameInFlight', async () => {
+  // One case per mutating action; each opens its row, then settles the pending request.
+  const inFlightCases = [
+    {
+      disabledName: 'saveIsDisabledWhileRenameInFlight',
+      sameTickName: 'saveIgnoresSecondClickInSameTick',
+      open: async () => {
+        await startRename();
+        return screen.getByRole('button', { name: 'Save' });
+      },
+      settle: async (d: ReturnType<typeof deferred>) => {
+        d.resolve(
+          new Response(JSON.stringify({ id: 1, name: 'Server', taskCount: 1 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+        expect(await screen.findByText('Server')).toBeInTheDocument();
+      },
+    },
+    {
+      disabledName: 'confirmDeleteIsDisabledWhileDeleteInFlight',
+      sameTickName: 'confirmDeleteIgnoresSecondClickInSameTick',
+      open: async () => {
+        await userEvent.click(await screen.findByRole('button', { name: 'Delete Backend' }));
+        return screen.getByRole('button', { name: 'Confirm delete' });
+      },
+      settle: async (d: ReturnType<typeof deferred>) => {
+        d.resolve(new Response(null, { status: 204 }));
+        await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+      },
+    },
+  ];
+
+  it.each(inFlightCases)('$disabledName', async ({ open, settle }) => {
     const d = deferred();
     fetchMock.mockReturnValueOnce(json(TAGS)).mockReturnValueOnce(d.promise);
     renderIt();
-    await startRename();
-    const save = screen.getByRole('button', { name: 'Save' });
-    await userEvent.click(save);
-    expect(save).toBeDisabled();
-    await userEvent.click(save);
+    const button = await open();
+    await userEvent.click(button);
+    expect(button).toBeDisabled();
+    await userEvent.click(button);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    d.resolve(
-      new Response(JSON.stringify({ id: 1, name: 'Server', taskCount: 1 }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
-    expect(await screen.findByText('Server')).toBeInTheDocument();
+    await settle(d);
   });
 
-  it('confirmDeleteIsDisabledWhileDeleteInFlight', async () => {
+  // fireEvent (unlike userEvent) clicks regardless of state; both clicks sit in one act so
+  // React cannot re-render the button as disabled in between. Only the ref guard stops the second.
+  it.each(inFlightCases)('$sameTickName', async ({ open, settle }) => {
     const d = deferred();
     fetchMock.mockReturnValueOnce(json(TAGS)).mockReturnValueOnce(d.promise);
     renderIt();
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete Backend' }));
-    const confirm = screen.getByRole('button', { name: 'Confirm delete' });
-    await userEvent.click(confirm);
-    expect(confirm).toBeDisabled();
-    await userEvent.click(confirm);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    d.resolve(new Response(null, { status: 204 }));
-    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
-  });
-
-  it('saveIgnoresSecondClickInSameTick', async () => {
-    const d = deferred();
-    fetchMock.mockReturnValueOnce(json(TAGS)).mockReturnValueOnce(d.promise);
-    renderIt();
-    await startRename();
-    const save = screen.getByRole('button', { name: 'Save' });
+    const button = await open();
     act(() => {
-      fireEvent.click(save);
-      fireEvent.click(save);
+      fireEvent.click(button);
+      fireEvent.click(button);
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    d.resolve(
-      new Response(JSON.stringify({ id: 1, name: 'Server', taskCount: 1 }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
-    expect(await screen.findByText('Server')).toBeInTheDocument();
-  });
-
-  it('confirmDeleteIgnoresSecondClickInSameTick', async () => {
-    const d = deferred();
-    fetchMock.mockReturnValueOnce(json(TAGS)).mockReturnValueOnce(d.promise);
-    renderIt();
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete Backend' }));
-    const confirm = screen.getByRole('button', { name: 'Confirm delete' });
-    act(() => {
-      fireEvent.click(confirm);
-      fireEvent.click(confirm);
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    d.resolve(new Response(null, { status: 204 }));
-    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+    await settle(d);
   });
 
   it('saveReenabledAfterFailure', async () => {

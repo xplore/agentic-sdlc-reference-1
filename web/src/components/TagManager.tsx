@@ -42,16 +42,13 @@ export function TagManager({ onRenamed, onDeleted, onColorChanged, onBack }: Pro
       return message === null ? rest : { ...rest, [id]: message };
     });
 
-  async function save(tag: TagSummary, value: string) {
+  async function runExclusive(tag: TagSummary, action: () => Promise<void>) {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
     setRowError(tag.id, null);
     try {
-      const updated = await tagsApi.rename(tag.id, value);
-      setTags((prev) => prev && prev.map((t) => (t.id === tag.id ? updated : t)));
-      setEditing(null);
-      if (updated.name !== tag.name) onRenamed(tag.name, updated.name);
+      await action();
     } catch (e) {
       setRowError(tag.id, messageOf(e));
     } finally {
@@ -59,6 +56,14 @@ export function TagManager({ onRenamed, onDeleted, onColorChanged, onBack }: Pro
       setPending(false);
     }
   }
+
+  const save = (tag: TagSummary, value: string) =>
+    runExclusive(tag, async () => {
+      const updated = await tagsApi.rename(tag.id, value);
+      setTags((prev) => prev && prev.map((t) => (t.id === tag.id ? updated : t)));
+      setEditing(null);
+      if (updated.name !== tag.name) onRenamed(tag.name, updated.name);
+    });
 
   async function pickColour(tag: TagSummary, color: string) {
     setRowError(tag.id, null);
@@ -71,23 +76,13 @@ export function TagManager({ onRenamed, onDeleted, onColorChanged, onBack }: Pro
     }
   }
 
-  async function confirmDelete(tag: TagSummary) {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setPending(true);
-    setRowError(tag.id, null);
-    try {
+  const confirmDelete = (tag: TagSummary) =>
+    runExclusive(tag, async () => {
       await tagsApi.remove(tag.id);
       setTags((prev) => prev && prev.filter((t) => t.id !== tag.id));
       setConfirming(null);
       onDeleted(tag.name);
-    } catch (e) {
-      setRowError(tag.id, messageOf(e));
-    } finally {
-      inFlight.current = false;
-      setPending(false);
-    }
-  }
+    });
 
   const plural = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
 

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Issue | #60 (refs #52, #59, #67) |
-| Status | Draft |
+| Status | Implemented |
 | Author | Spec agent |
 
 ## Problem
