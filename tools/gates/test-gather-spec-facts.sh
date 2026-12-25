@@ -32,7 +32,8 @@ esac
 STUB
 chmod +x "${tmp}/bin/gh"
 
-export GH_LOG="${tmp}/log" GATEKEEPER_LOGIN="gk[bot]" NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+export GH_LOG="${tmp}/log" GATEKEEPER_LOGIN="gk[bot]" NOW
 out=$(PATH="${tmp}/bin:${PATH}" REQUIRED_CHECKS="build|lint" "${script}" o/r 7 2>"${tmp}/err")
 code=$?
 check "exits 0" '[[ ${code} == 0 ]] || { cat "${tmp}/err"; false; }'
