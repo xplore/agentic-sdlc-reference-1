@@ -50,7 +50,9 @@ locals {
     var.sentry_dsn == "" ? {} : { SENTRY_DSN = { value = var.sentry_dsn } },
     # Optional OpenTelemetry export (for example Grafana Cloud's OTLP gateway)
     var.otlp_endpoint == "" ? {} : {
-      JDK_JAVA_OPTIONS            = { value = "-javaagent:/otel/opentelemetry-javaagent.jar" }
+      # The agent loads many extra classes: the image's own metaspace cap is too small with it
+      # (measured for #122), and running out ends the process.
+      JDK_JAVA_OPTIONS            = { value = "-javaagent:/otel/opentelemetry-javaagent.jar -XX:MaxMetaspaceSize=192m" }
       OTEL_EXPORTER_OTLP_ENDPOINT = { value = var.otlp_endpoint }
       OTEL_EXPORTER_OTLP_PROTOCOL = { value = "http/protobuf" }
       OTEL_EXPORTER_OTLP_HEADERS  = { value = var.otlp_headers }
