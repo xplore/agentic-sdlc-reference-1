@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2016  # check() evals single-quoted conditions on purpose
+# shellcheck disable=SC2016,SC2034  # check() evals single-quoted conditions on purpose
 # Tests decide-merge.sh (spec 020 AC6, AC7, AC9). Run from the repo root.
 set -uo pipefail
 script="$PWD/tools/gates/decide-merge.sh"
@@ -60,5 +60,28 @@ echo '["feature: add y","fixup: z","fixes: w","Feat: v"]' >"${tmp}/lookalike.jso
 check "feature:/fixup: lookalike subjects do not count as feat or fix (AC9)" '[[ "$(rel "${tmp}/lookalike.json")" == escalate ]]'
 check "release rule does not apply to claude/* PRs" \
   '[[ "$(BRANCH=claude/1-x RELEASE_COMMITS="${tmp}/none.json" act "${tmp}/pass.json" abc1234 "${tmp}/approve.json")" == merge ]]'
+
+# Spec 017 AC4, AC5: REQUIRED_CHECKS lets the spec gate reuse the decision with its own checks.
+spec_checks=issue_fit,criteria_testable,scope,open_questions
+spec_reasons='[{"item":"issue_fit","ok":true},{"item":"criteria_testable","ok":true},{"item":"scope","ok":true},{"item":"open_questions","ok":true}]'
+exec_file spec-approve.json "{\"decision\":\"approve\",\"head_sha\":\"abc1234\",\"reasons\":${spec_reasons}}"
+exec_file spec-partial.json '{"decision":"approve","head_sha":"abc1234","reasons":[{"item":"issue_fit","ok":true},{"item":"criteria_testable","ok":true},{"item":"scope","ok":true}]}'
+exec_file spec-notok.json '{"decision":"approve","head_sha":"abc1234","reasons":[{"item":"issue_fit","ok":true},{"item":"criteria_testable","ok":true},{"item":"scope","ok":true},{"item":"open_questions","ok":false}]}'
+req() { REQUIRED_CHECKS="$1" act "${tmp}/pass.json" abc1234 "${tmp}/$2"; }
+check "spec approve with all four spec checks merges" '[[ "$(req "${spec_checks}" spec-approve.json)" == merge ]]'
+check "spec approve missing one spec check escalates" '[[ "$(req "${spec_checks}" spec-partial.json)" == escalate ]]'
+check "spec approve with a failed spec check escalates" '[[ "$(req "${spec_checks}" spec-notok.json)" == escalate ]]'
+check "spec checks under the default list escalate" '[[ "$(act "${tmp}/pass.json" abc1234 "${tmp}/spec-approve.json")" == escalate ]]'
+check "merge checks under the spec list escalate" '[[ "$(req "${spec_checks}" approve.json)" == escalate ]]'
+check "REQUIRED_CHECKS set to the default list behaves like unset" '[[ "$(req spec_match,tests_real,security,review_findings approve.json)" == merge ]]'
+check "a list with extra checks needs them too" '[[ "$(req "${spec_checks},spec_match" spec-approve.json)" == escalate ]]'
+for bad in "" "," "a,,b" ",a" "a," "a b" "A_B" "a;b" "1a" "a-b" " a"; do
+  check "malformed REQUIRED_CHECKS '${bad}' escalates even for a good approve" \
+    '[[ "$(req "${bad}" approve.json)" == escalate ]]'
+done
+check "malformed REQUIRED_CHECKS escalates even for a request-changes" '[[ "$(req "" rc.json)" == escalate ]]'
+check "request-changes still works under the spec list" '[[ "$(req "${spec_checks}" rc.json)" == request-changes ]]'
+check "spec policy failure still escalates under the spec list" \
+  '[[ "$(REQUIRED_CHECKS="${spec_checks}" act "${tmp}/fail.json" abc1234 "${tmp}/spec-approve.json")" == escalate ]]'
 
 ((failures == 0))

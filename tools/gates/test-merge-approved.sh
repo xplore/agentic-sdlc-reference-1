@@ -77,4 +77,49 @@ echo garbage >"${GH_MERGED}"
 run; code=$?
 check "unknown count fails closed without merging" '[[ ${code} != 0 && "$(merges)" == 0 ]]'
 
+# Spec 017 AC4, AC6: the spec gate. GATE=spec uses GATE_MODE_SPEC and labels the linked issue.
+sgate() { : >"${GH_LOG}"; GATE=spec GATE_MODE_SPEC="${SPEC_MODE-agent}" LINKED_ISSUE="${LI-7}" DECISION_COMMENT_FILE="${tmp}/comment.md" GITHUB_STEP_SUMMARY="${tmp}/summary" "${script}" o/r 5 abc1234 2>"${tmp}/err"; }
+autos 0 >"${GH_MERGED}"
+sgate; code=$?
+check "spec: merges and labels the linked issue agent:implement (AC4)" \
+  '[[ ${code} == 0 && "$(merges)" == 1 ]] && grep -q "repos/o/r/issues/7/labels -f labels\[\]=agent:implement" "${GH_LOG}"'
+check "spec: the merge is still squash with the approved sha" 'grep -q -- "-X PUT repos/o/r/pulls/5/merge -f merge_method=squash -f sha=abc1234" "${GH_LOG}"'
+check "spec: the PR still gets gate:auto and the decision comment" 'grep -q "issues/5/labels.*gate:auto" "${GH_LOG}" && grep -q "issues/5/comments" "${GH_LOG}"'
+check "spec: agent:implement goes only to the linked issue, not the PR" '! grep -q "issues/5/labels.*agent:implement" "${GH_LOG}"'
+run
+check "merge gate: never adds agent:implement" '! grep -q "agent:implement" "${GH_LOG}"'
+: >"${GH_LOG}"; GATE=merge GATE_MODE_MERGE=agent LINKED_ISSUE=7 "${script}" o/r 5 abc1234 2>/dev/null; code=$?
+check "GATE=merge ignores LINKED_ISSUE" '[[ ${code} == 0 ]] && ! grep -q "issues/7" "${GH_LOG}"'
+
+: >"${tmp}/summary"
+LABEL_FAIL=1 sgate; code=$?
+check "spec: label failure after the merge is logged, merge stands, exit zero" \
+  '[[ ${code} == 0 && "$(merges)" == 1 ]] && grep -q "agent:implement label to #7 failed" "${tmp}/summary"'
+for m in human shadow AGENT true ""; do
+  SPEC_MODE="${m}" sgate; code=$?
+  check "spec: GATE_MODE_SPEC '${m}' never calls gh" '[[ ${code} == 2 && ! -s "${GH_LOG}" ]]'
+done
+: >"${GH_LOG}"; GATE=spec LINKED_ISSUE=7 GATE_MODE_MERGE=agent env -u GATE_MODE_SPEC "${script}" o/r 5 abc1234 2>/dev/null; code=$?
+check "GATE_MODE_MERGE=agent alone does not let GATE=spec act" '[[ ${code} == 2 && ! -s "${GH_LOG}" ]]'
+: >"${GH_LOG}"; GATE_MODE_SPEC=agent env -u GATE_MODE_MERGE -u GATE "${script}" o/r 5 abc1234 2>/dev/null; code=$?
+check "GATE_MODE_SPEC=agent alone does not let the merge gate act" '[[ ${code} == 2 && ! -s "${GH_LOG}" ]]'
+: >"${GH_LOG}"; GATE_MODE_MERGE=agent GATE=merge env -u GATE_MODE_SPEC "${script}" o/r 5 abc1234 2>/dev/null; code=$?
+check "GATE=merge explicitly acts under GATE_MODE_MERGE" '[[ ${code} == 0 ]]'
+for g in "" Spec SPEC merge2 "spec " release; do
+  : >"${GH_LOG}"; GATE="${g}" GATE_MODE_MERGE=agent GATE_MODE_SPEC=agent LINKED_ISSUE=7 "${script}" o/r 5 abc1234 2>/dev/null; code=$?
+  check "bad GATE '${g}' exits 2 with no gh call" '[[ ${code} == 2 && ! -s "${GH_LOG}" ]]'
+done
+for li in "" "x" "7; rm" "-7" "7 8" "7.5"; do
+  LI="${li}" sgate; code=$?
+  check "spec: LINKED_ISSUE '${li}' merges nothing and calls nothing" '[[ ${code} == 5 && ! -s "${GH_LOG}" ]]'
+done
+: >"${GH_LOG}"; GATE=spec GATE_MODE_SPEC=agent env -u LINKED_ISSUE "${script}" o/r 5 abc1234 2>/dev/null; code=$?
+check "spec: unset LINKED_ISSUE merges nothing and calls nothing" '[[ ${code} == 5 && ! -s "${GH_LOG}" ]]'
+MERGE_FAIL=409 sgate; code=$?
+check "spec: 409 exits 3 and labels nothing" '[[ ${code} == 3 ]] && ! grep -q "/labels\|/comments" "${GH_LOG}"'
+autos 5 >"${GH_MERGED}"
+sgate; code=$?
+check "spec: the shared daily cap stops it with exit 4 and no merge call" '[[ ${code} == 4 && "$(merges)" == 0 ]]'
+autos 0 >"${GH_MERGED}"
+
 ((failures == 0))
