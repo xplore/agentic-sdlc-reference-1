@@ -71,6 +71,7 @@ jobs:
       - run: tools/gates/test-gate-merge-readonly.sh
       - run: tools/gates/test-gate-merge-readonly.sh .github/workflows/gate-spec.yml
       - run: tools/gates/test-gate-routing.sh
+      - run: tools/gates/test-spec-merged.sh
       - run: tools/gates/test-check-spec-policy.sh
       - run: tools/gates/test-gather-spec-facts.sh
       - run: tools/metrics/test-shadow-metrics.sh

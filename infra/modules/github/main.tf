@@ -53,7 +53,10 @@ resource "github_repository_vulnerability_alerts" "this" {
 }
 
 locals {
-  merge_gate_mode = lookup(var.gate_mode_overrides, "merge", var.gate_mode)
+  # The gates at which the gatekeeper app merges pull requests: spec PRs (gate 1), code PRs (gate 2)
+  gatekeeper_merges = anytrue([
+    for gate in ["spec", "merge"] : lookup(var.gate_mode_overrides, gate, var.gate_mode) == "agent"
+  ])
 
   labels = {
     "agent:spec"      = { color = "7C3AED", description = "Ask the Spec agent to write a spec for this issue" }
@@ -158,12 +161,12 @@ resource "github_repository_ruleset" "main" {
     bypass_mode = "pull_request"
   }
 
-  # Spec 020 AC12: only while the effective merge gate mode is agent, the gatekeeper app may merge
+  # Spec 020 AC12 and spec 017: only while the spec or merge gate mode is agent, the gatekeeper app may merge
   # a pull request without a code-owner review (it cannot give one). Pull requests only, never a
   # push. Its act job merges only after the policy saw every required check pass and the head SHA
-  # it approved. In human or shadow mode this block does not exist.
+  # it approved. With both in human or shadow mode this block does not exist.
   dynamic "bypass_actors" {
-    for_each = local.merge_gate_mode == "agent" ? [var.gatekeeper_app_id] : []
+    for_each = local.gatekeeper_merges ? [var.gatekeeper_app_id] : []
     content {
       actor_id    = tonumber(bypass_actors.value)
       actor_type  = "Integration"
