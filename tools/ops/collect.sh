@@ -9,23 +9,34 @@ repo="${1:?owner/repo required}"
 out="${2:?output directory required}"
 mkdir -p "${out}"
 
-probe() { # name, url
-  local code body
-  body=$(curl -sS --max-time 90 -w '\n%{http_code}' "$2" 2>&1) || true
-  code="${body##*$'\n'}"
-  body="${body%$'\n'*}"
-  jq -n --arg url "$2" --arg code "${code}" --arg body "${body:0:2000}" \
-    '{url: $url, http_status: $code, body: $body}' > "${out}/$1.json"
+probe() { # name, url, [max seconds]
+  local result meta body
+  result=$(curl -sS --max-time "${3:-90}" -w '\n%{http_code} %{time_total}' "$2" 2>&1) || true
+  meta="${result##*$'\n'}"
+  body="${result%$'\n'*}"
+  jq -n --arg url "$2" --arg code "${meta% *}" --arg seconds "${meta#* }" --arg body "${body:0:2000}" \
+    '{url: $url, http_status: $code, seconds: $seconds, body: $body}' > "${out}/$1.json"
 }
 
-for env in staging production; do
-  var="${env^^}_URL"
+probe_environment() { # staging|production
+  local env="$1" var="${1^^}_URL" url component
   url="${!var:-}"
-  [[ -z "${url}" ]] && continue
+  [[ -z "${url}" ]] && return 0
   url="${url%/}"
-  probe "${env}-health" "${url}/actuator/health"
+  # Info first: it touches no dependency, so it wakes a sleeping free-tier instance and a slow
+  # cold start isn't mistaken for a hanging health check.
   probe "${env}-info" "${url}/actuator/info"
-done
+  probe "${env}-health" "${url}/actuator/health"
+  # Each component alone, so a hanging health endpoint names its culprit (#119). 404 = not present.
+  for component in db diskSpace ping ssl livenessState readinessState; do
+    probe "${env}-health-${component}" "${url}/actuator/health/${component}" 15
+  done
+}
+
+# In parallel: a hanging environment takes minutes to time out
+probe_environment staging &
+probe_environment production &
+wait
 
 # Recent deploy runs (successes and failures) for context
 gh api "repos/${repo}/actions/workflows/deploy.yml/runs?per_page=10" \
