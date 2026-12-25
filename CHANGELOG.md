@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.15.0...v0.15.1) (2026-12-25)
+
+
+### Documentation
+
+* **spec:** tags follow-ups ([#100](https://github.com/xplore/agentic-sdlc-reference-1/issues/100)) ([d721081](https://github.com/xplore/agentic-sdlc-reference-1/commit/d721081ef808f39fdd9ce4e0958e776ba2ca155b))
+
 ## [0.15.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.14.0...v0.15.0) (2026-12-25)
 
 
