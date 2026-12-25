@@ -36,6 +36,10 @@ run() { : >"${GH_LOG}"; GATE_MODE_MERGE="${TEST_MODE-agent}" DECISION_COMMENT_FI
 run; code=$?
 check "merges when mode is agent (AC4)" '[[ ${code} == 0 && "$(merges)" == 1 ]]'
 check "merge call is squash and carries the approved sha (AC4, AC5)" 'grep -q -- "-X PUT repos/o/r/pulls/5/merge -f merge_method=squash -f sha=abc1234" "${GH_LOG}"'
+check "comment body comes from DECISION_COMMENT_FILE" 'grep -q -- "/comments -f body=comment body" "${GH_LOG}"'
+: >"${GH_LOG}"; GATE_MODE_MERGE=agent env -u DECISION_COMMENT_FILE GITHUB_STEP_SUMMARY="${tmp}/summary" "${script}" o/r 5 abc1234 2>/dev/null; code=$?
+check "no comment is posted when DECISION_COMMENT_FILE is unset" '[[ ${code} == 0 && "$(merges)" == 1 ]] && ! grep -q "/comments" "${GH_LOG}"'
+run
 check "adds gate:auto and posts one comment (AC4)" '[[ "$(grep -c "/labels.*gate:auto" "${GH_LOG}")" == 1 && "$(grep -c "/comments" "${GH_LOG}")" == 1 ]]'
 
 for m in human shadow AGENT true ""; do
@@ -52,8 +56,12 @@ check "409 inside other error text is a plain failure, exit 1" '[[ ${code} == 1 
 MERGE_FAIL=500 run; code=$?
 check "other merge failure exits 1 with no label or comment" '[[ ${code} == 1 ]] && ! grep -q "/labels\|/comments" "${GH_LOG}"'
 
-LABEL_FAIL=1 COMMENT_FAIL=1 run; code=$?
-check "label and comment failure after merge: logged, exit zero (AC4)" '[[ ${code} == 0 && "$(merges)" == 1 ]] && grep -q "label failed" "${tmp}/summary" && grep -q "comment failed" "${tmp}/summary"'
+: >"${tmp}/summary"
+LABEL_FAIL=1 run; code=$?
+check "label failure after merge: logged, comment still posted, exit zero (AC4)" '[[ ${code} == 0 && "$(merges)" == 1 ]] && grep -q "label failed" "${tmp}/summary" && ! grep -q "comment failed" "${tmp}/summary" && grep -q "/comments" "${GH_LOG}"'
+: >"${tmp}/summary"
+COMMENT_FAIL=1 run; code=$?
+check "comment failure after merge: logged, label still added, exit zero (AC4)" '[[ ${code} == 0 && "$(merges)" == 1 ]] && grep -q "comment failed" "${tmp}/summary" && ! grep -q "label failed" "${tmp}/summary" && grep -q "/labels" "${GH_LOG}"'
 
 # AC13: with a count of 4 the first act merges; the recount in the second sees 5 and escalates.
 autos 4 >"${GH_MERGED}"
@@ -62,6 +70,9 @@ autos 5 >"${GH_MERGED}"
 run; second=$?
 check "count 4 merges (AC13)" '[[ ${first} == 0 && ${first_merges} == 1 ]]'
 check "recount of 5 escalates without a merge call (AC13)" '[[ ${second} == 4 && "$(merges)" == 0 ]]'
+autos 6 >"${GH_MERGED}"
+run; code=$?
+check "count 6 (over the cap) escalates without a merge call" '[[ ${code} == 4 && "$(merges)" == 0 ]]'
 echo garbage >"${GH_MERGED}"
 run; code=$?
 check "unknown count fails closed without merging" '[[ ${code} != 0 && "$(merges)" == 0 ]]'

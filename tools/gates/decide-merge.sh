@@ -16,8 +16,9 @@ prior="${PRIOR_REQUEST_CHANGES:-0}"
 
 out() { jq -nc --arg a "$1" --arg w "$2" --argjson r "${3:-[]}" '{action: $a, why: $w, reasons: $r}'; }
 
-if ! jq -e '.result == "pass"' "${policy}" >/dev/null 2>&1; then
-  out escalate "the merge policy did not pass, so nothing is merged"
+# The policy result must be for the very commit being merged; a pass for an older commit is stale.
+if ! jq -e --arg sha "${sha}" '.result == "pass" and .head_sha == $sha' "${policy}" >/dev/null 2>&1; then
+  out escalate "the merge policy did not pass for this commit, so nothing is merged"
   exit 0
 fi
 
