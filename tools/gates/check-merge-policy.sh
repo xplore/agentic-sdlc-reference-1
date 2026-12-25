@@ -3,6 +3,8 @@
 # Usage: check-merge-policy.sh <facts.json>
 # Exit: 0 pass, 1 escalate, 2 invalid input. Prints JSON on stdout.
 set -uo pipefail
+# shellcheck source=limits.sh disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/limits.sh"
 
 facts="${1:-}"
 if [[ -z "${facts}" || ! -r "${facts}" ]]; then
@@ -30,7 +32,7 @@ if ! problem=$(jq -r '
   exit 2
 fi
 
-result=$(jq -c '
+result=$(jq -c --argjson cap "${DAILY_MERGE_CAP}" '
   def item(id; ok; detail): {id: id, ok: ok, detail: detail};
   . as $f
   | [
@@ -61,7 +63,7 @@ result=$(jq -c '
     ( [$f.migrations[] | select(test("\\b(DROP|RENAME|TRUNCATE)\\b|DELETE\\s+FROM|ALTER\\s+COLUMN\\b[^;]*\\bTYPE\\b"; "i"))] | length) as $d
       | item("destructive_migration"; $d == 0;
           if $d > 0 then "\($d) migration(s) contain DROP, RENAME, TRUNCATE, DELETE FROM or ALTER COLUMN TYPE" else "no destructive migration" end),
-    ( item("daily_cap"; $f.autonomous_merges_today < 5; "\($f.autonomous_merges_today) autonomous merge(s) today (cap 5)"))
+    ( item("daily_cap"; $f.autonomous_merges_today < $cap; "\($f.autonomous_merges_today) autonomous merge(s) today (cap \($cap))"))
   ] as $items
   | {result: (if all($items[]; .ok) then "pass" else "escalate" end), head_sha: $f.head_sha, items: $items}' "${facts}") || {
   echo "could not evaluate facts" >&2

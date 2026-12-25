@@ -4,6 +4,8 @@
 # Pure: no network, no writes. Usage: check-spec-policy.sh <spec.md> <facts.json>
 # Exit: 0 pass, 1 escalate, 2 invalid input. Prints JSON on stdout.
 set -uo pipefail
+# shellcheck source=limits.sh disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/limits.sh"
 
 spec="${1:-}"
 facts="${2:-}"
@@ -113,7 +115,7 @@ markers_item() {
   if [[ -n "${hits}" ]]; then echo "false|open marker(s): ${hits}"; else echo "true|no open markers"; fi
 }
 
-items=$(jq -n \
+items=$(jq -n --argjson cap "${DAILY_MERGE_CAP}" \
   --arg sections "$(sections_item)" --arg criteria "$(criteria_item)" --arg mapped "$(mapped_item)" \
   --arg tests "$(tests_item)" --arg markers "$(markers_item)" --slurpfile f "${facts}" '
   def item(id; s): (s | split("|")) as $p | {id: id, ok: ($p[0] == "true"), detail: ($p[1:] | join("|"))};
@@ -150,7 +152,7 @@ items=$(jq -n \
     ( [$f.labels[] | select(. == "security" or . == "needs-human" or . == "governance")] as $l
       | fact("blocking_labels"; ($l | length) == 0;
           if ($l | length) > 0 then "blocking label(s): \($l | join(", "))" else "no blocking labels" end)),
-    fact("daily_cap"; $f.autonomous_merges_today < 5; "\($f.autonomous_merges_today) autonomous merge(s) today (cap 5)")
+    fact("daily_cap"; $f.autonomous_merges_today < $cap; "\($f.autonomous_merges_today) autonomous merge(s) today (cap \($cap))")
   ] as $items
   | {result: (if all($items[]; .ok) then "pass" else "escalate" end), head_sha: $f.head_sha, items: $items}') || {
   echo "could not evaluate facts" >&2
