@@ -22,7 +22,10 @@ final class TaskDtos {
       @NotBlank @Size(max = Task.MAX_TITLE_LENGTH) String title,
       @Size(max = Task.MAX_DESCRIPTION_LENGTH) String description,
       LocalDate dueDate,
-      List<String> tags) {}
+      List<String> tags,
+      String assignee) {}
+
+  record UpdateAssigneeRequest(String assignee) {}
 
   record UpdateTagsRequest(@NotNull List<String> tags) {}
 
@@ -43,6 +46,7 @@ final class TaskDtos {
       String description,
       TaskStatus status,
       LocalDate dueDate,
+      String assignee,
       boolean overdue,
       List<TagResponse> tags,
       Instant createdAt,
@@ -55,6 +59,7 @@ final class TaskDtos {
           task.getDescription(),
           task.getStatus(),
           task.getDueDate(),
+          task.getAssignee(),
           overdue,
           task.getTags().stream()
               .sorted(

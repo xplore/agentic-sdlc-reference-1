@@ -51,6 +51,9 @@ public class Task {
   @Column(name = "due_date")
   private LocalDate dueDate;
 
+  @Column(length = AssigneeName.MAX_LENGTH)
+  private String assignee;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -71,11 +74,13 @@ public class Task {
   /** For JPA only. */
   protected Task() {}
 
-  private Task(UUID id, String title, String description, LocalDate dueDate, Instant now) {
+  private Task(
+      UUID id, String title, String description, LocalDate dueDate, String assignee, Instant now) {
     this.id = id;
     this.title = title;
     this.description = description;
     this.dueDate = dueDate;
+    this.assignee = assignee;
     this.status = TaskStatus.TODO;
     this.createdAt = now;
     this.updatedAt = now;
@@ -91,12 +96,29 @@ public class Task {
 
   /** Creates a new task with an optional due date, which may be at most five years ahead. */
   public static Task create(String title, String description, LocalDate dueDate, Clock clock) {
+    return create(title, description, dueDate, null, clock);
+  }
+
+  /** Creates a new task with an optional due date and assignee (blank means unassigned). */
+  public static Task create(
+      String title, String description, LocalDate dueDate, String assignee, Clock clock) {
     return new Task(
         UUID.randomUUID(),
         requireTitle(title),
         description,
         requireDueDateInRange(dueDate, clock),
+        AssigneeName.normalize(assignee),
         clock.instant());
+  }
+
+  /** Sets, changes or (with null or blank) clears the assignee; a no-op if unchanged. */
+  public void changeAssignee(String newAssignee, Clock clock) {
+    String normalized = AssigneeName.normalize(newAssignee);
+    if (Objects.equals(normalized, this.assignee)) {
+      return;
+    }
+    this.assignee = normalized;
+    this.updatedAt = clock.instant();
   }
 
   /** Sets, changes or (with null) clears the due date. */
@@ -186,6 +208,10 @@ public class Task {
 
   public LocalDate getDueDate() {
     return dueDate;
+  }
+
+  public String getAssignee() {
+    return assignee;
   }
 
   public Set<Tag> getTags() {

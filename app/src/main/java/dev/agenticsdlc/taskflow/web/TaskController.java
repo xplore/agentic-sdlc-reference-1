@@ -6,6 +6,7 @@ import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.web.TaskDtos.CreateTaskRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.StatusHistoryResponse;
 import dev.agenticsdlc.taskflow.web.TaskDtos.TaskResponse;
+import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateAssigneeRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateDueDateRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateStatusRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateTagsRequest;
@@ -52,11 +53,17 @@ class TaskController {
   List<TaskResponse> list(
       @RequestParam Optional<TaskStatus> status,
       @RequestParam Optional<String> q,
+      @Parameter(
+              description =
+                  "Assignee name, case-insensitive. An empty value (assignee=) means unassigned "
+                      + "tasks; omit the parameter for no filter. Invalid names match nothing.")
+          @RequestParam
+          Optional<String> assignee,
       @Parameter(hidden = true) HttpServletRequest request) {
     // Read raw values so a comma inside a tag name is not treated as a separator.
     String[] values = request.getParameterValues("tag");
     List<String> tags = values == null ? List.of() : Arrays.asList(values);
-    return service.list(status, q, tags).stream().map(this::toResponse).toList();
+    return service.list(status, q, tags, assignee).stream().map(this::toResponse).toList();
   }
 
   @GetMapping("/{id}")
@@ -74,7 +81,11 @@ class TaskController {
     TaskResponse created =
         toResponse(
             service.create(
-                request.title(), request.description(), request.dueDate(), request.tags()));
+                request.title(),
+                request.description(),
+                request.dueDate(),
+                request.tags(),
+                request.assignee()));
     return ResponseEntity.created(URI.create("/api/tasks/" + created.id())).body(created);
   }
 
@@ -87,6 +98,11 @@ class TaskController {
   @PutMapping("/{id}/due-date")
   TaskResponse changeDueDate(@PathVariable UUID id, @RequestBody UpdateDueDateRequest request) {
     return toResponse(service.changeDueDate(id, request.dueDate()));
+  }
+
+  @PutMapping("/{id}/assignee")
+  TaskResponse changeAssignee(@PathVariable UUID id, @RequestBody UpdateAssigneeRequest request) {
+    return toResponse(service.changeAssignee(id, request.assignee()));
   }
 
   @PutMapping("/{id}/tags")
