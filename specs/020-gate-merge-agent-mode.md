@@ -25,6 +25,7 @@ A person merges every `claude/*` PR. With `GATE_MODE_MERGE=agent` the gatekeeper
 - **AC11**: Given mode `human` or unset, `./mvnw verify` and the existing shadow behaviour are unchanged.
 - **AC12**: Given Terraform with the effective merge mode `agent`, then the ruleset `bypass_actors` includes the gatekeeper app for pull requests only; in any other mode it does not.
 - **AC13**: Given two approved PRs and a count of 4, when both gates act, then exactly one merges and the other escalates on `daily_cap`. The act jobs of `gate-merge.yml` and `gate-spec.yml` share one repository-wide concurrency group, `gate-act`, with `cancel-in-progress: false`. Inside the act job, `count-autonomous-merges.sh` is run again right before `merge-approved.sh`; if the count is 5 or more, the job escalates without merging.
+- **AC14**: Given an act job is cancelled (dropped from the `gate-act` queue or cancelled by hand), then nothing is merged for that PR. The PR gets `needs-human` and one comment saying the gate was busy and a person must decide or re-run the gate.
 
 ## Design
 
@@ -41,6 +42,7 @@ The implementer agent may only write under `tools/`. Human-owned paths are done 
   - Both act jobs (`gate-merge.yml`, `gate-spec.yml`) use the concurrency group `gate-act` with `cancel-in-progress: false`, and recount with `count-autonomous-merges.sh` right before `merge-approved.sh`, escalating without merging at 5 or more. `tools/gates/test-gate-merge-readonly.sh` gets a static check that both act jobs use the `gate-act` group.
   - The spec-gate act step (slice 3, #76 part B) also adds the `gate:auto` label when it merges, as the merge-gate act step does.
   - The existing workflow-level per-branch concurrency groups (`gate-merge-<branch>`, `gate-spec-<branch>`) stay as they are. The new job-level `gate-act` group sits on the act jobs only.
+  - Each gate workflow (`gate-merge.yml`, `gate-spec.yml`) gets an `act-dropped` job with `needs: act` and `if: always() && needs.act.result == 'cancelled'`. It sits outside the `gate-act` group and uses only `pull-requests: write` and `issues: write`. It adds `needs-human` and posts the "gate was busy" comment. It never merges. `tools/gates/test-gate-merge-readonly.sh` gets a static check that both workflows have an `act-dropped` job with that condition and that it makes no merge call.
   - Confirm the login from the first Gatekeeper check run before setting any gate to `agent`.
   - The policy job steps that produce the `decide-merge.sh` inputs, read-only: the request-changes comment count (marker `<!-- gate-request-changes -->`, author = gatekeeper login) and `release-commits.json` (commit subjects between the last release tag and the head).
 - No Java, DTO, Flyway or UI change. Hooks and deny rules stay unchanged.
@@ -69,6 +71,7 @@ The maintainer's workflow and Terraform PR closes #77.
 | AC11 | CI green; diff review | PR checklist |
 | AC12 | `terraform validate` and plan review in the maintainer PR | `infra/` (human-owned) |
 | AC13 | Bash test with a stubbed `gh` that runs the two act steps one after the other (count 4: first merges, second recounts 5 and escalates on `daily_cap`, no second merge call); static check that both workflows' act jobs use the `gate-act` group with `cancel-in-progress: false` | `tools/gates/test-merge-approved.sh`, `tools/gates/test-gate-merge-readonly.sh` |
+| AC14 | Static check that both workflows have an `act-dropped` job with `needs: act`, the condition `always() && needs.act.result == 'cancelled'`, only `pull-requests: write` / `issues: write`, outside the `gate-act` group, and no merge call | `tools/gates/test-gate-merge-readonly.sh` |
 
 ## Out of scope
 
@@ -86,6 +89,7 @@ Decided at Gate 1:
 - This spec owns the counter (AC1 to AC3); #78 reuses it.
 - The count is the union of `merged_by` = gatekeeper login and the `gate:auto` label, so a merge made with the app token under another identity still counts.
 - The cap is enforced by serializing the act jobs in the `gate-act` group and recounting before the merge (AC13).
+- GitHub keeps only one pending job per concurrency group, so a dropped act job fails safe and visible (AC14): it never merges, and a person is told. A burst of more than two approvals at once sends the extras to a person. Accepted: that is the safe side, and the daily cap is 5.
 - When to switch a gate to `agent` is the owner's decision in Terraform, not this spec's. Precondition: no gate may be set to `agent` until AC1 to AC3 are implemented.
 
 Still open:
