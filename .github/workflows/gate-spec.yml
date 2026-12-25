@@ -72,6 +72,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The gatekeeper's login, so the facts can count its merges (spec 020 AC1). This token is
+      # metadata-only: it can read nothing else and write nothing. Only its app-slug is used; if
+      # the app cannot mint a token, this step fails and nothing is decided (fail closed).
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.GATEKEEPER_APP_ID }}
+          private-key: ${{ secrets.GATEKEEPER_PRIVATE_KEY }}
+          permission-metadata: read
       # Not ready means no comment: the run for the last workflow to finish on this head decides.
       # A PR whose required checks never report gets no shadow comment, which is the safe side;
       # a person still merges it as today.
@@ -79,6 +88,7 @@ jobs:
         id: policy
         env:
           GH_TOKEN: ${{ github.token }}
+          GATEKEEPER_LOGIN: ${{ steps.app.outputs.app-slug }}[bot]
         run: |
           pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" \
             | jq -r --arg ref "${HEAD_BRANCH}" '[.[] | select(.state == "open" and .head.ref == $ref)][0].number // empty')
