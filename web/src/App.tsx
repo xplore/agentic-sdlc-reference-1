@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tasksApi, type NewTask, type Task, type TaskStatus } from './api/tasks';
+import { AssigneeFilter } from './components/AssigneeFilter';
 import { TagManager } from './components/TagManager';
 import { TagFilterBar } from './components/TagFilterBar';
 import { TaskForm } from './components/TaskForm';
@@ -21,11 +22,18 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  // The latest search text, readable from timers and callbacks that would otherwise see a stale render.
+  const queryRef = useRef('');
   // The trimmed text the list on screen was last loaded with ('' = unfiltered).
   const [searched, setSearched] = useState('');
   const searchedRef = useRef('');
   const [activeTags, setActiveTags] = useState<string[]>([]);
   const activeTagsRef = useRef<string[]>([]);
+  const [assigneeText, setAssigneeText] = useState('');
+  const [unassigned, setUnassigned] = useState(false);
+  // The assignee filter the list on screen was loaded with: undefined = none, '' = unassigned.
+  const assigneeRef = useRef<string | undefined>(undefined);
+  const [assigneeFiltered, setAssigneeFiltered] = useState(false);
   const [managingTags, setManagingTags] = useState(false);
   // Renames and deletions made in Manage tags, applied to the filter when the user returns.
   const tagChanges = useRef<{ renames: Map<string, string>; deleted: Set<string> } | null>(null);
@@ -74,7 +82,7 @@ export default function App() {
     const timer = setTimeout(() => {
       const id = ++requestSeq.current;
       tasksApi
-        .list({ q: text, tags: activeTagsRef.current })
+        .list({ q: text, tags: activeTagsRef.current, assignee: assigneeRef.current })
         .then((loaded) => {
           if (id !== requestSeq.current) return;
           searchedRef.current = text;
@@ -91,19 +99,48 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const applyTags = (next: string[]) => {
-    activeTagsRef.current = next;
-    setActiveTags(next);
-    const text = query.trim();
+  // Reloads the list with the current search text, tags and assignee, all read from refs.
+  const reload = useCallback(() => {
+    const text = queryRef.current.trim();
     const id = ++requestSeq.current;
     void run(async () => {
-      const loaded = await tasksApi.list({ q: text, tags: next });
+      const loaded = await tasksApi.list({ q: text, tags: activeTagsRef.current, assignee: assigneeRef.current });
       if (id !== requestSeq.current) return;
       searchedRef.current = text;
       setTasks(loaded);
       setSearched(text);
       setLoading(false);
     });
+  }, [run]);
+
+  const applyAssignee = useCallback(
+    (next: string | undefined) => {
+      if (next === assigneeRef.current) return;
+      assigneeRef.current = next;
+      setAssigneeFiltered(next !== undefined);
+      reload();
+    },
+    [reload],
+  );
+
+  useEffect(() => {
+    // Typing in the filter is debounced like search; the toggle applies at once.
+    const next = assigneeText.trim() || undefined;
+    if (unassigned || next === assigneeRef.current) return;
+    const timer = setTimeout(() => applyAssignee(next), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [assigneeText, unassigned, applyAssignee]);
+
+  const toggleUnassigned = (on: boolean) => {
+    setUnassigned(on);
+    setAssigneeText('');
+    applyAssignee(on ? '' : undefined);
+  };
+
+  const applyTags = (next: string[]) => {
+    activeTagsRef.current = next;
+    setActiveTags(next);
+    reload();
   };
 
   const toggleTag = (name: string) => {
@@ -136,10 +173,14 @@ export default function App() {
   const create = (task: NewTask) =>
     run(async () => {
       const created = await tasksApi.create(task);
-      if (searchedRef.current || activeTagsRef.current.length > 0) {
+      if (searchedRef.current || activeTagsRef.current.length > 0 || assigneeRef.current !== undefined) {
         // Only the server knows whether the new task matches the active search and tag filter.
         const id = ++requestSeq.current;
-        const loaded = await tasksApi.list({ q: searchedRef.current, tags: activeTagsRef.current });
+        const loaded = await tasksApi.list({
+          q: searchedRef.current,
+          tags: activeTagsRef.current,
+          assignee: assigneeRef.current,
+        });
         if (id === requestSeq.current) setTasks(loaded);
       } else {
         setTasks((prev) => addIfAbsent(prev, created));
@@ -157,6 +198,18 @@ export default function App() {
       const updated = await tasksApi.updateDueDate(id, dueDate);
       setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
     });
+
+  const changeAssignee = async (id: string, assignee: string | null): Promise<boolean> => {
+    setError(null);
+    try {
+      const updated = await tasksApi.setAssignee(id, assignee);
+      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  };
 
   const remove = (id: string) =>
     run(async () => {
@@ -204,7 +257,19 @@ export default function App() {
           {error}
         </p>
       )}
-      <TaskSearch value={query} onChange={setQuery} />
+      <TaskSearch
+        value={query}
+        onChange={(value) => {
+          queryRef.current = value;
+          setQuery(value);
+        }}
+      />
+      <AssigneeFilter
+        text={assigneeText}
+        unassigned={unassigned}
+        onTextChange={setAssigneeText}
+        onUnassignedChange={toggleUnassigned}
+      />
       <TagFilterBar tags={activeTags} onClear={() => applyTags([])} />
       {loading ? (
         <p>Loading…</p>
@@ -213,6 +278,8 @@ export default function App() {
           tasks={tasks}
           searching={searched !== ''}
           tagFiltered={activeTags.length > 0}
+          assigneeFiltered={assigneeFiltered}
+          onAssigneeChange={changeAssignee}
           onTagClick={toggleTag}
           onStatusChange={changeStatus}
           onDueDateChange={changeDueDate}

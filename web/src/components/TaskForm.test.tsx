@@ -35,3 +35,20 @@ describe('TaskForm tags', () => {
     expect(screen.queryByRole('button', { name: 'Remove api' })).not.toBeInTheDocument();
   });
 });
+
+describe('TaskForm assignee', () => {
+  it('sends assignee on create, null when blank', async () => {
+    const onCreate = vi.fn<(task: NewTask) => Promise<void>>().mockResolvedValue(undefined);
+    vi.spyOn(tagsApi, 'suggest').mockResolvedValue([]);
+    render(<TaskForm onCreate={onCreate} />);
+    expect(screen.getByLabelText('Assignee')).toHaveAttribute('maxLength', '40');
+    await userEvent.type(screen.getByLabelText('Title'), 'A');
+    await userEvent.type(screen.getByLabelText('Assignee'), ' Ana ');
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    expect(onCreate.mock.calls[0][0].assignee).toBe('Ana');
+
+    await userEvent.type(screen.getByLabelText('Title'), 'B');
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    expect(onCreate.mock.calls[1][0].assignee).toBeNull();
+  });
+});

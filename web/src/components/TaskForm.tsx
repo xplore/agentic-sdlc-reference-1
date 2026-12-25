@@ -10,6 +10,7 @@ export function TaskForm({ onCreate }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [assignee, setAssignee] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -23,11 +24,13 @@ export function TaskForm({ onCreate }: Props) {
         description: description.trim() || undefined,
         dueDate: dueDate || undefined,
         tags: tags.length ? tags : undefined,
+        assignee: assignee.trim() || null,
       });
       setTitle('');
       setDescription('');
       setDueDate('');
       setTags([]);
+      setAssignee('');
     } finally {
       setBusy(false);
     }
@@ -50,6 +53,13 @@ export function TaskForm({ onCreate }: Props) {
         onChange={(e) => setDescription(e.target.value)}
       />
       <input type="date" aria-label="Due date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+      <input
+        aria-label="Assignee"
+        placeholder="Assignee (optional)"
+        value={assignee}
+        maxLength={40}
+        onChange={(e) => setAssignee(e.target.value)}
+      />
       <TagInput value={tags} onChange={setTags} />
       <button type="submit" disabled={busy || !title.trim()}>
         Add task

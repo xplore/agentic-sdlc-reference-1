@@ -16,6 +16,7 @@ export interface Task {
   createdAt: string;
   updatedAt: string;
   tags: Tag[];
+  assignee: string | null;
 }
 
 export interface StatusHistoryEntry {
@@ -29,6 +30,7 @@ export interface NewTask {
   description?: string;
   dueDate?: string;
   tags?: string[];
+  assignee?: string | null;
 }
 
 const BASE = '/api/tasks';
@@ -39,7 +41,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * URL of one task. Ids come from the server, but they end up in a request path, so anything
  * other than a UUID is refused rather than allowed to change which endpoint is called.
  */
-export function taskUrl(id: string, action?: 'status' | 'due-date' | 'history'): string {
+export function taskUrl(id: string, action?: 'status' | 'due-date' | 'assignee' | 'history'): string {
   if (!UUID.test(id)) throw new Error(`Invalid task id: ${id}`);
   const path = `${BASE}/${encodeURIComponent(id)}`;
   return action ? `${path}/${action}` : path;
@@ -51,11 +53,14 @@ export const MAX_QUERY_LENGTH = 100;
 // No control characters, 1-100 characters (keep the 100 in step with MAX_QUERY_LENGTH).
 const SEARCH_TEXT = /^[^\p{Cc}]{1,100}$/u;
 
+// No control characters, 0-40 characters (empty = unassigned; keep the 40 in step with the server).
+const ASSIGNEE_TEXT = /^[^\p{Cc}]{0,40}$/u;
+
 /**
  * URL of the task list, optionally filtered by text. The text ends up in the query string, so it is
  * trimmed, length-limited like the server, and always percent-encoded.
  */
-export function searchUrl(q?: string, tags: string[] = []): string {
+export function searchUrl(q?: string, tags: string[] = [], assignee?: string): string {
   const text = (q ?? '').trim();
   const params: string[] = [];
   if (text) {
@@ -63,6 +68,12 @@ export function searchUrl(q?: string, tags: string[] = []): string {
     params.push(`q=${encodeURIComponent(text)}`);
   }
   for (const tag of tags) params.push(`tag=${encodeURIComponent(tag)}`);
+  // undefined = no filter; '' = unassigned tasks (the server reads an empty value that way).
+  if (assignee !== undefined) {
+    const who = assignee.trim();
+    if (!ASSIGNEE_TEXT.test(who)) throw new Error('Invalid assignee filter');
+    params.push(`assignee=${encodeURIComponent(who)}`);
+  }
   return params.length ? `${BASE}?${params.join('&')}` : BASE;
 }
 
@@ -81,8 +92,8 @@ async function handle<T>(response: Response): Promise<T> {
 }
 
 export const tasksApi = {
-  list: async ({ q, tags }: { q?: string; tags?: string[] } = {}): Promise<Task[]> =>
-    fetch(searchUrl(q, tags)).then((r) => handle<Task[]>(r)),
+  list: async ({ q, tags, assignee }: { q?: string; tags?: string[]; assignee?: string } = {}): Promise<Task[]> =>
+    fetch(searchUrl(q, tags, assignee)).then((r) => handle<Task[]>(r)),
 
   create: (task: NewTask): Promise<Task> =>
     fetch(BASE, {
@@ -103,6 +114,13 @@ export const tasksApi = {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dueDate }),
+    }).then((r) => handle<Task>(r)),
+
+  setAssignee: async (id: string, assignee: string | null): Promise<Task> =>
+    fetch(taskUrl(id, 'assignee'), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ assignee }),
     }).then((r) => handle<Task>(r)),
 
   history: async (id: string): Promise<StatusHistoryEntry[]> =>

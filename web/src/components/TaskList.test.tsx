@@ -14,6 +14,7 @@ const task: Task = {
   createdAt: '2026-01-01T10:00:00Z',
   updatedAt: '2026-01-01T10:00:00Z',
   tags: [],
+  assignee: null,
 };
 
 function renderList() {
@@ -86,5 +87,51 @@ describe('TaskList tags', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Backend' }));
     expect(onTagClick).toHaveBeenCalledWith('Backend');
     expect(screen.getAllByRole('list', { name: 'Tags' })).toHaveLength(1);
+  });
+});
+
+describe('TaskList assignee', () => {
+  const props = { onStatusChange: vi.fn(), onDueDateChange: vi.fn(), onDelete: vi.fn() };
+
+  it('shows assignee or Unassigned', () => {
+    render(
+      <TaskList
+        tasks={[
+          { ...task, assignee: 'Ana' },
+          { ...task, id: 'x', title: 'B' },
+        ]}
+        {...props}
+      />,
+    );
+    expect(screen.getByText('Assigned to Ana')).toBeInTheDocument();
+    expect(screen.getByText('Unassigned')).toBeInTheDocument();
+  });
+
+  it('edits and clears assignee', async () => {
+    const onAssigneeChange = vi.fn().mockResolvedValue(true);
+    render(<TaskList tasks={[{ ...task, assignee: 'Ana' }]} {...props} onAssigneeChange={onAssigneeChange} />);
+    const input = screen.getByLabelText(/Assignee for/);
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Ben');
+    await userEvent.tab();
+    expect(onAssigneeChange).toHaveBeenLastCalledWith(task.id, 'Ben');
+    await userEvent.clear(input);
+    await userEvent.tab();
+    expect(onAssigneeChange).toHaveBeenLastCalledWith(task.id, null);
+  });
+
+  it('restores the old value when the change is rejected', async () => {
+    const onAssigneeChange = vi.fn().mockResolvedValue(false);
+    render(<TaskList tasks={[{ ...task, assignee: 'Ana' }]} {...props} onAssigneeChange={onAssigneeChange} />);
+    const input = screen.getByLabelText(/Assignee for/);
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Bad');
+    await userEvent.tab();
+    await vi.waitFor(() => expect(input).toHaveValue('Ana'));
+  });
+
+  it('shows the no-match message', () => {
+    render(<TaskList tasks={[]} assigneeFiltered {...props} />);
+    expect(screen.getByText('No tasks match the assignee filter.')).toBeInTheDocument();
   });
 });

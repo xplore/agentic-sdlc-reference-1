@@ -19,6 +19,8 @@ interface Props {
   tasks: Task[];
   searching?: boolean;
   tagFiltered?: boolean;
+  assigneeFiltered?: boolean;
+  onAssigneeChange?: (id: string, assignee: string | null) => Promise<boolean> | void;
   onTagClick?: (name: string) => void;
   onStatusChange: (id: string, status: TaskStatus) => void;
   onDueDateChange: (id: string, dueDate: string | null) => void;
@@ -37,6 +39,8 @@ export function TaskList({
   tasks,
   searching = false,
   tagFiltered = false,
+  assigneeFiltered = false,
+  onAssigneeChange,
   onTagClick,
   onStatusChange,
   onDueDateChange,
@@ -63,6 +67,9 @@ export function TaskList({
     }
   }
 
+  if (tasks.length === 0 && assigneeFiltered) {
+    return <p className="empty">No tasks match the assignee filter.</p>;
+  }
   if (tasks.length === 0 && tagFiltered) {
     return <p className="empty">No tasks have the selected tags.</p>;
   }
@@ -81,6 +88,7 @@ export function TaskList({
             {task.overdue && <span className="overdue-badge">Overdue</span>}
             {task.description && <p>{task.description}</p>}
             {task.dueDate && <p className="due-date">Due {task.dueDate}</p>}
+            <p className="assignee">{task.assignee ? `Assigned to ${task.assignee}` : 'Unassigned'}</p>
             {task.tags?.length > 0 && (
               <ul className="tags" aria-label="Tags">
                 {task.tags.map((tag) => (
@@ -92,6 +100,21 @@ export function TaskList({
             )}
           </div>
           <div className="actions">
+            <input
+              aria-label={`Assignee for "${task.title}"`}
+              key={`assignee-${task.assignee ?? 'none'}-${task.updatedAt}`}
+              defaultValue={task.assignee ?? ''}
+              maxLength={40}
+              onBlur={(e) => {
+                const value = e.target.value.trim();
+                if (value !== (task.assignee ?? '')) {
+                  void Promise.resolve(onAssigneeChange?.(task.id, value || null)).then((ok) => {
+                    // A rejected change (400) keeps the old value on screen.
+                    if (ok === false) e.target.value = task.assignee ?? '';
+                  });
+                }
+              }}
+            />
             <input
               type="date"
               aria-label={`Due date for "${task.title}"`}
