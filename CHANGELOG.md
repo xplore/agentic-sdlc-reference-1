@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.16.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.15.1...v0.16.0) (2026-12-25)
+
+
+### Features
+
+* **api:** task assignees and assignee filter ([#105](https://github.com/xplore/agentic-sdlc-reference-1/issues/105)) ([1e2d580](https://github.com/xplore/agentic-sdlc-reference-1/commit/1e2d580026155db127d451418aedbf919d4c98c2))
+* **ui:** assign tasks and filter by assignee ([#106](https://github.com/xplore/agentic-sdlc-reference-1/issues/106)) ([b217a2f](https://github.com/xplore/agentic-sdlc-reference-1/commit/b217a2f22da4db17d8d5aee6dfad4989e57314e8))
+
+
+### Documentation
+
+* **spec:** task assignees ([#103](https://github.com/xplore/agentic-sdlc-reference-1/issues/103)) ([03aff67](https://github.com/xplore/agentic-sdlc-reference-1/commit/03aff674ebb8b9a70c906aca15766b6039f430ac))
+
 ## [0.15.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.15.0...v0.15.1) (2026-12-25)
 
 
