@@ -40,6 +40,12 @@ variable "gate_mode" {
   }
 }
 
+variable "require_environment_approval" {
+  description = "true: production deploys and infrastructure applies wait for a reviewer in GitHub. false: they start without one, but still only when a prod_approvers member triggers them."
+  type        = bool
+  default     = true
+}
+
 variable "gate_mode_overrides" {
   description = "Optional per-gate overrides of gate_mode, keyed by gate (spec, merge, deploy). Leave a gate out to use gate_mode."
   type        = map(string)

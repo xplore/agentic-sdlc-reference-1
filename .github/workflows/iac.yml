@@ -1,4 +1,4 @@
-# Infrastructure as code: plan on pull requests, apply after merge with human approval.
+# Infrastructure as code: plan on pull requests, apply after merge, by an approver.
 # Inactive until "make bootstrap" has run once (it sets the IAC_ENABLED repo variable).
 name: IaC
 
@@ -35,6 +35,9 @@ env:
   TF_VAR_sentry_organization: ${{ vars.SENTRY_ORGANIZATION }}
   TF_VAR_sentry_team: ${{ vars.SENTRY_TEAM }}
   TF_VAR_sentry_base_url: ${{ vars.SENTRY_BASE_URL || 'https://sentry.io/api/' }}
+  # The owner chose unattended production deploys and applies (2026-12-25). Remove this line to
+  # bring the approval step back (the default is true).
+  TF_VAR_require_environment_approval: "false"
 
 jobs:
   static:
@@ -99,14 +102,14 @@ jobs:
           gh pr comment "$PR" --body-file comment.md
 
   apply:
-    name: Terraform apply (human-approved)
+    name: Terraform apply
     needs: plan
     if: >-
       vars.IAC_ENABLED == 'true' &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
        (github.event_name == 'workflow_dispatch' && inputs.apply))
     runs-on: ubuntu-latest
-    environment: infrastructure   # required reviewers here once the repo is public
+    environment: infrastructure   # reviewers only if require_environment_approval is true
     defaults:
       run:
         working-directory: infra

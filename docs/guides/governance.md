@@ -17,7 +17,7 @@ What stops an AI agent, or a person, from shipping something harmful, and who is
 |---|---|---|---|
 | 1. Spec | *Should we build this, this way?* | A maintainer merges the spec PR | Implementer refuses without a merged spec |
 | 2. Merge | *Is this change correct and safe?* | A CODEOWNER merges | CODEOWNERS + required checks (public) / guard-main (private) |
-| 3. Production | *Ship this release now?* | Someone in `PROD_APPROVERS` | `deploy.yml` approver check + staging-first check (+ environment reviewers when public) |
+| 3. Production | *Ship this release now?* | Someone in `PROD_APPROVERS` | `deploy.yml` approver check + staging-first check (+ environment reviewers when public and `require_environment_approval` is true; this repo sets it to false in `iac.yml`, so the person who starts the deploy is the approval) |
 
 ## Guardrail layers
 

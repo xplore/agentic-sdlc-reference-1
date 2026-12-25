@@ -14,6 +14,10 @@ variable "agents_enabled" {
   type = bool
 }
 
+variable "require_environment_approval" {
+  type = bool
+}
+
 variable "gate_mode" {
   type = string
 }
