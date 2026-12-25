@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.17.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.16.0...v0.17.0) (2026-12-25)
+
+
+### Features
+
+* **gates:** add act-merge, request-changes count and release commit scripts ([#115](https://github.com/xplore/agentic-sdlc-reference-1/issues/115)) ([6bdae29](https://github.com/xplore/agentic-sdlc-reference-1/commit/6bdae2916d657832dcdc074ac28cf9b7f9d289c8))
+* **gates:** add decide-merge and merge-approved scripts ([#111](https://github.com/xplore/agentic-sdlc-reference-1/issues/111)) ([ea082aa](https://github.com/xplore/agentic-sdlc-reference-1/commit/ea082aaec3846035d318fa70748b237defc81608))
+* **gates:** add the merge gate act job for agent mode ([#117](https://github.com/xplore/agentic-sdlc-reference-1/issues/117)) ([961d2d6](https://github.com/xplore/agentic-sdlc-reference-1/commit/961d2d6bd4b0e5833efab7195263de107785a4d5))
+* **gates:** add the spec gate act job for agent mode ([#121](https://github.com/xplore/agentic-sdlc-reference-1/issues/121)) ([5e101a1](https://github.com/xplore/agentic-sdlc-reference-1/commit/5e101a125cc85fda99445223dadf24bd368b640f))
+* **gates:** count autonomous merges for the daily cap ([#109](https://github.com/xplore/agentic-sdlc-reference-1/issues/109)) ([0d892a9](https://github.com/xplore/agentic-sdlc-reference-1/commit/0d892a9a36e0822dacbbe92b6a9df09c22ac2320))
+* **gates:** let the merge scripts serve the spec gate ([#120](https://github.com/xplore/agentic-sdlc-reference-1/issues/120)) ([7c7e220](https://github.com/xplore/agentic-sdlc-reference-1/commit/7c7e2203372929094194ed951f6987f55f6d1e34))
+* **infra:** let the gatekeeper app merge pull requests in agent mode only ([#118](https://github.com/xplore/agentic-sdlc-reference-1/issues/118)) ([f2e8ce9](https://github.com/xplore/agentic-sdlc-reference-1/commit/f2e8ce9271b1964736b14fd9ca0bf9831662f5e1))
+
+
+### Bug fixes
+
+* **gates:** give the gather scripts the gatekeeper login ([#114](https://github.com/xplore/agentic-sdlc-reference-1/issues/114)) ([6639db7](https://github.com/xplore/agentic-sdlc-reference-1/commit/6639db77cfccb9d2166d9bc1540e14501cdb5bd5))
+* **gates:** require the policy result for the merged sha and tighten gate tests ([#113](https://github.com/xplore/agentic-sdlc-reference-1/issues/113)) ([c59d564](https://github.com/xplore/agentic-sdlc-reference-1/commit/c59d564e455660eb7cf479969d4cb4702eab5964))
+
+
+### Documentation
+
+* **spec:** gate modes 4/5, merge gate in agent mode ([#107](https://github.com/xplore/agentic-sdlc-reference-1/issues/107)) ([f410133](https://github.com/xplore/agentic-sdlc-reference-1/commit/f410133f01c8877a1ae1bde78c24dfe2e63db31a))
+
 ## [0.16.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.15.1...v0.16.0) (2026-12-25)
 
 
