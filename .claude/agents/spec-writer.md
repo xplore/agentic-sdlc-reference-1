@@ -28,6 +28,10 @@ fails if you end without a spec PR or a comment on the issue that says why.
      What happens to what is shown after **every** action that can change it (create, edit, delete,
      each field, another filter)? What if the list reloads halfway through? Which version of the data
      is sent? What can the user do after an error, with the controls that exist?
+   - For anything new on a screen, also say where it goes and how it is styled, and add a criterion that
+     it fits the window at 390 px and 1000 px wide. Vitest doesn't lay out the page, so test that with
+     Playwright.
+   - Agents can't run Docker or the browser tests. Give a check that needs them to CI or the maintainer.
    - A test plan mapping every AC to a test type and location.
    - Explicit out-of-scope items, and risks a reviewer must decide on.
 4. Commit `docs(spec): NNN <title>` and open a PR titled `docs(spec): <title>` that links the issue
