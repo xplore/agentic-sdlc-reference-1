@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.22.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.21.0...v0.22.0) (2026-12-26)
+
+
+### Features
+
+* **ops:** report failed checks on main every day ([#169](https://github.com/xplore/agentic-sdlc-reference-1/issues/169)) ([048c370](https://github.com/xplore/agentic-sdlc-reference-1/commit/048c370ec511143aa9d2e9c3d31f4c14a24276cd))
+
+
+### Bug fixes
+
+* **gates:** a match no longer turns into a failure under load ([#167](https://github.com/xplore/agentic-sdlc-reference-1/issues/167)) ([d0265cd](https://github.com/xplore/agentic-sdlc-reference-1/commit/d0265cd88c4cfe2f69292636c2bf4a6c35e9e02e))
+* **ops:** wait for a sleeping service before calling it down ([#172](https://github.com/xplore/agentic-sdlc-reference-1/issues/172)) ([1db4af6](https://github.com/xplore/agentic-sdlc-reference-1/commit/1db4af66b6cfdbf54296251d7da2034251337789))
+
+
+### Documentation
+
+* describe failed-checks report in observability guide ([#170](https://github.com/xplore/agentic-sdlc-reference-1/issues/170)) ([d2af2be](https://github.com/xplore/agentic-sdlc-reference-1/commit/d2af2be5be5fc9969702082be91103fdf4d8389e))
+
 ## [0.21.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.20.0...v0.21.0) (2026-12-26)
 
 
