@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.26.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.25.1...v0.26.0) (2026-12-26)
+
+
+### Features
+
+* **ui:** filter the task list by status ([#210](https://github.com/xplore/agentic-sdlc-reference-1/issues/210)) ([f11a4ca](https://github.com/xplore/agentic-sdlc-reference-1/commit/f11a4caea6d87f3c79601819f5967140ead6a75b))
+
+
+### Documentation
+
+* **spec:** filter the task list by status in the UI ([#208](https://github.com/xplore/agentic-sdlc-reference-1/issues/208)) ([7007dbe](https://github.com/xplore/agentic-sdlc-reference-1/commit/7007dbe65f572efb1a1b1c79823484c0915640aa))
+
 ## [0.25.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.25.0...v0.25.1) (2026-12-26)
 
 
