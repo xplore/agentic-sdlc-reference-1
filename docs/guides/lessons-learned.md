@@ -425,6 +425,17 @@ check it against every workflow that can act.
   error, and whether each test would fail without the feature. Not proven yet: no spec was written with them so far.
 - *Avoid:* at Gate 1, list every action that changes what is on the screen, and look for each one in the spec.
 
+**5.24 An agent finished before its work was pushed, and the run was green.**
+- *Symptom:* on #189 the agent made five fixes in under two minutes. Its last message said that `./mvnw verify` was
+  still running. Nothing was committed, so the work was lost with the runner. It took 40 minutes to notice.
+- *Root cause:* it had most likely started the build as a background command. A run in GitHub Actions ends with the
+  agent's last message, so nobody was there to commit when the build finished. This workflow also had no check on the
+  result, because the action's own progress comment was taken as proof.
+- *Fix:* `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` in every agent workflow, with a 15-minute limit per command. Every
+  agent that can push now fails if it leaves changes or commits behind.
+- *Avoid:* judge an agent by what it pushed, not by its comment. When you wait for an agent, watch its run too, not only
+  the branch.
+
 ## 6. Render free tier
 
 **6.1 "unable to fetch image" creating the services.**

@@ -17,6 +17,46 @@ while IFS= read -r wf; do
 done < <(grep -l 'uses: anthropics/claude-code-action@' .github/workflows/agent-*.yml)
 ((agents >= 8)) || fail "found only ${agents} agent workflows"
 
+# No agent may leave a command running in the background: it dies with the run (#189).
+while IFS= read -r wf; do
+  grep -qxF '  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' "${wf}" || fail "${wf} allows background commands"
+  grep -qxE '  BASH_DEFAULT_TIMEOUT_MS: "[0-9]{6,}"' "${wf}" || fail "${wf} stops commands after 2 minutes"
+done < <(grep -l 'uses: anthropics/claude-code-action@' .github/workflows/agent-*.yml)
+
+# Every agent that can push must fail when it leaves changes or commits behind.
+guard=$(mktemp -d)
+pushers=0
+while IFS= read -r wf; do
+  sed -n '/^      - name: Fail if the agent left work that is not pushed$/,/^      - name: Keep/p' "${wf}" |
+    sed -n '/^        run: |$/,/^          fi$/p' | sed '1d; s/^          //' >"${guard}/run.sh"
+  [[ -s "${guard}/run.sh" ]] || fail "${wf} doesn't check that the agent's work was pushed"
+  rm -rf "${guard}/remote" "${guard}/repo"
+  git init -q --bare "${guard}/remote"
+  git clone -q "${guard}/remote" "${guard}/repo" 2>/dev/null
+  (
+    cd "${guard}/repo"
+    git config user.email t@example.invalid
+    git config user.name t
+    git config commit.gpgsign false
+    mkdir web .claude
+    echo a >web/a
+    git add . && git commit -qm one && git push -q origin HEAD 2>/dev/null
+    check() { bash "${guard}/run.sh" >/dev/null; }
+    check || exit 11
+    echo x >.claude/x
+    check || exit 12
+    echo b >web/new
+    ! check || exit 13
+    git add web && git commit -qm two
+    ! check || exit 14
+    git push -q origin HEAD 2>/dev/null
+    check || exit 15
+  ) || fail "${wf}: wrong answer in the check for unpushed work (case $?)"
+  pushers=$((pushers + 1))
+done < <(grep -l 'Bash(git push' .github/workflows/agent-*.yml)
+rm -rf "${guard}"
+((pushers >= 4)) || fail "found only ${pushers} agents that can push"
+
 action=.github/actions/agent-finished/action.yml
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp}"' EXIT
