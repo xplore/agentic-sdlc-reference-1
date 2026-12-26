@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.23.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.22.2...v0.23.0) (2026-12-26)
+
+
+### Features
+
+* **api:** sort the task list by due date ([#185](https://github.com/xplore/agentic-sdlc-reference-1/issues/185)) ([4687ee8](https://github.com/xplore/agentic-sdlc-reference-1/commit/4687ee83f188bf263222b2dec75ccc719c7b3252))
+
+
+### Bug fixes
+
+* **agents:** triage the issues our own ops agent opens ([#182](https://github.com/xplore/agentic-sdlc-reference-1/issues/182)) ([99c5399](https://github.com/xplore/agentic-sdlc-reference-1/commit/99c5399b80d40fd1654f9870c41534a7ac61c353))
+
+
+### Documentation
+
+* **spec:** Sort the task list by due date ([#183](https://github.com/xplore/agentic-sdlc-reference-1/issues/183)) ([bfe9b0a](https://github.com/xplore/agentic-sdlc-reference-1/commit/bfe9b0ac05cface387a49e901eb653a908b8d007))
+
 ## [0.22.2](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.22.1...v0.22.2) (2026-12-26)
 
 
