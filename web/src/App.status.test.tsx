@@ -22,6 +22,15 @@ const otherFilters: [string, () => Promise<void>, string][] = [
   ],
 ];
 
+// A response the test answers itself, to hold a request in flight.
+function deferred() {
+  let resolve: (r: Response) => void = () => {};
+  const promise = new Promise<Response>((r) => (resolve = r));
+  return { promise, answer: (body: unknown, status = 200) => resolve(new Response(JSON.stringify(body), { status })) };
+}
+
+const isListRequest = ([url, init]: [string, RequestInit?]) => init === undefined && /^\/api\/tasks(\?|$)/.test(url);
+
 const HIDDEN_BY_FILTERS = 'Created "Fresh". It is not shown, because it does not match the filters.';
 
 describe('App status filter', () => {
@@ -255,7 +264,102 @@ describe('App status filter', () => {
     expect(select().value).toBe('DONE');
   });
 
-  it('failure of a search request reverts the status to the remembered one', async () => {
+  it('a slower successful answer of an older request is ignored', async () => {
+    const slow = deferred();
+    fetchMock
+      .mockReturnValueOnce(json([task()]))
+      .mockReturnValueOnce(slow.promise)
+      .mockReturnValueOnce(json([task({ title: 'Done one' })]));
+    await loaded();
+    await choose('TODO');
+    await choose('DONE');
+    await screen.findByText('Done one');
+    slow.answer([task({ title: 'Old one' })]);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(screen.queryByText('Old one')).toBeNull();
+    expect(screen.getByText('Done one')).toBeInTheDocument();
+    expect(select().value).toBe('DONE');
+  });
+
+  it('the select shows the new choice while its request is running', async () => {
+    const pending = deferred();
+    fetchMock.mockReturnValueOnce(json([task()])).mockReturnValueOnce(pending.promise);
+    await loaded();
+    await choose('DONE');
+    expect(select().value).toBe('DONE');
+    expect(screen.getByText('Write spec')).toBeInTheDocument();
+    pending.answer([]);
+    await screen.findByText('No tasks have this status.');
+  });
+
+  it.each(otherFilters)(
+    'a failed %s request puts the select back on the status of the list on screen',
+    async (_name, change) => {
+      const pending = deferred();
+      fetchMock
+        .mockReturnValueOnce(json([tagged]))
+        .mockReturnValueOnce(pending.promise)
+        .mockImplementation(() => json({ detail: 'down' }, 500));
+      await loaded();
+      await choose('DONE');
+      expect(select().value).toBe('DONE');
+      await change();
+      expect(await screen.findByRole('alert')).toHaveTextContent('down');
+      expect(select().value).toBe('ALL');
+    },
+  );
+
+  const mutationAnswer = (_url: string, init?: RequestInit) =>
+    init?.method === 'DELETE' ? Promise.resolve(new Response(null, { status: 204 })) : json(task({ title: 'Changed' }));
+  const mutations: [string, () => Promise<unknown>][] = [
+    [
+      'edit',
+      async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Edit "Write spec"' }));
+        await userEvent.clear(screen.getByLabelText('Edit title'));
+        await userEvent.type(screen.getByLabelText('Edit title'), 'Changed');
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        return screen.findByText('Changed');
+      },
+    ],
+    [
+      'assignee',
+      async () => {
+        await userEvent.type(screen.getByLabelText('Assignee for "Write spec"'), 'Ana');
+        await userEvent.tab();
+        return screen.findByText('Changed');
+      },
+    ],
+    [
+      'due date',
+      async () => {
+        await userEvent.type(screen.getByLabelText('Due date for "Write spec"'), '2026-02-03');
+        await userEvent.tab();
+        return screen.findByText('Changed');
+      },
+    ],
+    [
+      'delete',
+      async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Delete "Write spec"' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+        return waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Deleted "Write spec".'));
+      },
+    ],
+  ];
+
+  it.each(mutations)('%s under a status filter makes no extra list request', async (_name, mutate) => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      init?.method ? mutationAnswer(url, init) : json([task()]),
+    );
+    await loaded();
+    await choose('DONE');
+    await waitFor(() => expect(fetchMock.mock.calls.filter(isListRequest)).toHaveLength(2));
+    await mutate();
+    expect(fetchMock.mock.calls.filter(isListRequest)).toHaveLength(2);
+  });
+
+  it('a failed status change reverts the select to the status of the list on screen', async () => {
     fetchMock
       .mockReturnValueOnce(json([task()]))
       .mockReturnValueOnce(json([task()]))
