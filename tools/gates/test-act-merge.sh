@@ -145,7 +145,7 @@ for a in escalate request-changes bogus; do
 done
 decision escalate why; run
 check "writes go only through POSTs to issues/<pr>/comments and issues/<pr>/labels" \
-  '! grep "^api " "${GH_LOG}" | grep -qvE "^api -X POST repos/o/r/issues/5/(comments|labels) "'
+  '[[ -z "$(grep "^api " "${GH_LOG}" | grep -vE "^api -X POST repos/o/r/issues/5/(comments|labels) ")" ]]'
 
 # Argument checks
 decision merge ok

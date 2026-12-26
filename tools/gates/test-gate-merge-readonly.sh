@@ -133,7 +133,7 @@ for d in approve request-changes escalate; do grep -q "${d}" "${agent}" || fail 
 # The posting script: its only writes are one PR comment (create or update).
 writes=$(grep -cE -- '-X (POST|PATCH|PUT|DELETE)' "${post}")
 [[ "${writes}" == 2 ]] || fail "post-shadow-decision.sh must have exactly two writes (create or update one comment)"
-grep -E -- '-X (POST|PATCH|PUT|DELETE)' "${post}" | grep -vqE 'issues/(\$\{PR\}/comments|comments/\$\{existing\})' && fail "post-shadow-decision.sh may only write its PR comment"
+grep -vqE 'issues/(\$\{PR\}/comments|comments/\$\{existing\})' <<<"$(grep -E -- '-X (POST|PATCH|PUT|DELETE)' "${post}")" && fail "post-shadow-decision.sh may only write its PR comment"
 
 # Only the reviewer may post PR reviews, and no agent may call the API directly, so a verdict
 # marker cannot be forged by another agent under the same claude[bot] login (spec 016).

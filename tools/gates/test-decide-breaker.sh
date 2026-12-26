@@ -31,7 +31,7 @@ two="[$(rv r1 'Revert "a"' "${recent}"),$(rv r2 'revert: b' "${recent}")]"
 
 facts true true "${recent}" '[]' null 0
 decide
-check "red main begun by a gatekeeper merge trips and names the commit (AC7)" '[[ ${code} == 0 && "$(trip)" == true ]] && jq -r .reason <<<"${out}" | grep -q abc123'
+check "red main begun by a gatekeeper merge trips and names the commit (AC7)" '[[ ${code} == 0 && "$(trip)" == true ]] && grep -q abc123 <<<"$(jq -r .reason <<<"${out}")"'
 
 facts true false "${recent}" '[]' null 0
 decide
@@ -47,7 +47,7 @@ check "green head trips nothing (AC7)" '[[ ${code} == 0 && "$(trip)" == false ]]
 
 facts false false "${recent}" "${two}" null 0
 decide
-check "two reverts trip and name them (AC8)" '[[ ${code} == 0 && "$(trip)" == true ]] && jq -r .reason <<<"${out}" | grep -q "r1"'
+check "two reverts trip and name them (AC8)" '[[ ${code} == 0 && "$(trip)" == true ]] && grep -q "r1" <<<"$(jq -r .reason <<<"${out}")"'
 
 facts false false "${recent}" "[$(rv r1 'Revert "a"' "${recent}")]" null 0
 decide
@@ -77,7 +77,7 @@ check "one mode other than human still reads the facts (AC9.3)" '[[ "$(trip)" ==
 
 jq '.unreadable = ["commits of main unreadable"]' "${f}" >"${tmp}/u.json" && mv "${tmp}/u.json" "${f}"
 decide
-check "unreadable facts: no trip, exit non-zero, reason names it (AC9.4)" '[[ ${code} != 0 && "$(trip)" == false ]] && jq -r .reason <<<"${out}" | grep -q "commits of main"'
+check "unreadable facts: no trip, exit non-zero, reason names it (AC9.4)" '[[ ${code} != 0 && "$(trip)" == false ]] && grep -q "commits of main" <<<"$(jq -r .reason <<<"${out}")"'
 
 facts true true "${recent}" '[]' null 0
 jq '.red_run_oldest.gatekeeper = "yes"' "${f}" >"${tmp}/u.json" && mv "${tmp}/u.json" "${f}"

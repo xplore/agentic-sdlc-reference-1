@@ -31,7 +31,8 @@ if [[ -n "${issue}" ]]; then
   specs=$(get "repos/${repo}/contents/specs?ref=main" | jq -r '.[].name')
   for s in ${specs}; do
     [[ "${s}" == 000-* || "${s}" == README* ]] && continue
-    if get "repos/${repo}/contents/specs/${s}?ref=main" --jq .content | base64 -d | grep -Eq "#${issue}\b"; then
+    # Not piped into grep -q: it stops at the first match, and pipefail then reports a failure.
+    if grep -Eq "#${issue}\b" <<<"$(get "repos/${repo}/contents/specs/${s}?ref=main" --jq .content | base64 -d)"; then
       spec_merged=true
       break
     fi
