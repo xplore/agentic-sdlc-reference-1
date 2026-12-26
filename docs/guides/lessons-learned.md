@@ -471,6 +471,9 @@ check it against every workflow that can act.
   state open. The spec says where a new element goes, and a Playwright test compares
   `document.documentElement.scrollWidth` with the window. Those tests came with #203 (`ResponsiveLayoutE2eIT`): run
   against the version before the fix, 12 of the 16 fail. The other four cover *Manage tags*, which already fitted.
+  Such a test only sees what it measures. The form for a task's tags (#215) had the right width, but a large empty gap,
+  because a flexible width of 8rem became a height in a column, and its errors were grey instead of red. Only looking at
+  the screenshots showed that.
 
 **5.28 A spec asked the agent for a check it can't do.**
 - *Symptom:* spec 029 said "the implementer confirms that each browser test fails before the change". Agents have no
@@ -492,7 +495,8 @@ check it against every workflow that can act.
 - *Root cause:* the instructions said "write tests named after each AC", not that the whole plan is part of the work.
   The reviewer had no rule for a missing test.
 - *Avoid:* the implementer writes every test in the plan, and the reviewer blocks when one is missing. For a test that
-  protects one line, ask the agent to remove that line and show that the test fails.
+  protects one line, ask the agent to remove that line and show that the test fails. The next feature (#215), written
+  with these instructions, had every planned test in its first version and explained where it deviated from the plan.
 
 **5.31 All web tests passed, and the build failed on a type error.**
 - *Symptom:* on #210 the agent ran 242 web tests and the linter, both clean. CI failed in `npm run build`.
@@ -507,6 +511,15 @@ check it against every workflow that can act.
   a new task already does this with tags (#212, open).
 - *Root cause:* the specs described what is sent, not what the user believes when something isn't.
 - *Avoid:* the spec-writer now asks both questions. A result that isn't visible gets a message.
+
+**5.33 The browser tests failed twice before any test ran.**
+- *Symptom:* on #215, Maven Central answered 429, and 403 after a re-run, for `exec-maven-plugin`, which installs Chromium.
+- *Root cause:* the build job and the browser test job had the same cache key. The build job finished first and saved a
+  cache without that plugin. The browser test job then found an exact match, and in that case nothing new is saved. So
+  every run downloaded the plugin, which nobody noticed until Maven Central refused.
+- *Avoid:* a job that needs other dependencies gets its own cache key (`cache-dependency-path` in `ci.yml`, #216). Later
+  runs restored that cache. A release changes the version in every `pom.xml`, and with it the key, so the first runs after
+  a release still download everything.
 
 ## 6. Render free tier
 
