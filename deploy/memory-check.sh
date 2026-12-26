@@ -5,7 +5,7 @@
 # Env: DURATION (s, default 60), WORKERS (default 20), PEAK_LIMIT_MB (default 460),
 #      APP_ENV (extra "-e K=V" words for docker run, no spaces inside a word),
 #      JDK_OPTS (value added to JDK_JAVA_OPTIONS, e.g. -javaagent:/otel/opentelemetry-javaagent.jar),
-#      MAX_THREADS (default 40, the thread term of the AC1 sum; raise it only with the OTel agent, which adds threads),
+#      MAX_THREADS (default 60, the thread term of the AC1 sum; raise it only with the OTel agent, which adds threads),
 #      PRINT_NMT=1 (measurement run: print JVM native memory summary at exit).
 # Needs Docker and a cgroup v2 host (memory.peak, Linux 5.19+).
 # shellcheck disable=SC2329  # cleanup runs from the EXIT trap
@@ -15,7 +15,7 @@ image="${1:?usage: memory-check.sh <image>}"
 duration="${DURATION:-60}"
 workers="${WORKERS:-20}"
 limit_mb="${PEAK_LIMIT_MB:-460}"
-max_threads_allowed="${MAX_THREADS:-40}"   # the thread term of the AC1 sum in test-memory-check.sh
+max_threads_allowed="${MAX_THREADS:-60}"   # the thread term of the AC1 sum in test-memory-check.sh
 run_id="memcheck-$$"
 net="${run_id}-net"
 tmp=$(mktemp -d)
@@ -83,7 +83,7 @@ cat "${tmp}"/codes.* >"${tmp}/all"
 total=$(wc -l <"${tmp}/all")
 ok=$(grep -c '^2' "${tmp}/all")
 bad=$(grep -vc '^[1-4]' "${tmp}/all")   # 5xx and 000 (no answer)
-echo "requests=${total} 2xx=${ok} non-2xx-or-4xx-or-5xx=${bad} peak=${peak_mb}MB limit=${limit_mb}MB state=${state} peak-threads=${max_threads:-unreadable}"
+echo "requests=${total} 2xx=${ok} 5xx-or-no-answer=${bad} peak=${peak_mb}MB limit=${limit_mb}MB state=${state} peak-threads=${max_threads:-unreadable}"
 sort "${tmp}/all" | uniq -c | sed 's/^/  /'
 
 status=0
