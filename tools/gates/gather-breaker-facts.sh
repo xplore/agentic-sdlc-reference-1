@@ -41,13 +41,13 @@ list() { # <path>: prints one JSON array
   out=$(gh api "$1" --paginate 2>/dev/null) || return 1
   jq -cs 'if length > 0 and all(.[]; type == "array") then add else error("not arrays") end' <<<"${out}" 2>/dev/null
 }
-# red: a required check completed with something other than success. green: every required check
-# completed with success. Anything else (running, missing) is neither.
+# red: a required check failed. green: every required check completed with success. Anything else
+# (running, missing, or cancelled because a newer commit replaced the run) is neither.
 classify() { # <checks json>: prints red|green|other
   jq -er --arg req "${required}" '
     ($req | split("|")) as $r | . as $c
     | [$r[] as $n | ([$c[] | select(.name == $n)] | .[0])] as $e
-    | if any($e[]; . != null and .status == "completed" and .conclusion != "success") then "red"
+    | if any($e[]; . != null and .status == "completed" and .conclusion != "success" and .conclusion != "cancelled") then "red"
       elif all($e[]; . != null and .status == "completed" and .conclusion == "success") then "green"
       else "other" end' <<<"$1" 2>/dev/null
 }
@@ -114,7 +114,7 @@ if ((${#unreadable[@]} == 0)); then
         if [[ ! "${odate}" < "${day_ago}" ]]; then
           # Same test as count-autonomous-merges.sh: merged_by, or the gate:auto label.
           if prs=$(gh api "repos/${repo}/commits/${osha}/pulls" 2>/dev/null) \
-            && pr=$(jq -ce --arg s "${osha}" '[.[] | select(.merge_commit_sha == $s and .merged_at != null)] | .[0] // null' <<<"${prs}" 2>/dev/null); then
+            && [[ -n "${prs}" ]] && pr=$(jq -c --arg s "${osha}" '[.[] | select(.merge_commit_sha == $s and .merged_at != null)] | .[0] // null' <<<"${prs}" 2>/dev/null); then
             if [[ "${pr}" == null ]]; then
               gk=false
             elif jq -e '[.labels[]?.name] | index("gate:auto") != null' <<<"${pr}" >/dev/null; then

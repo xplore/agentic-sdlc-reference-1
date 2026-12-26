@@ -26,7 +26,7 @@ facts() {
  "red_run_oldest":${oldest},"reverts":${reverts},"unreadable":[]}
 JSON
 }
-rv() { printf '{"sha":"%s","subject":"%s","committed_at":"%s"}' "$1" "$2" "$3"; }
+rv() { jq -cn --arg s "$1" --arg t "$2" --arg d "$3" '{sha: $s, subject: $t, committed_at: $d}'; }
 two="[$(rv r1 'Revert "a"' "${recent}"),$(rv r2 'revert: b' "${recent}")]"
 
 facts true true "${recent}" '[]' null 0

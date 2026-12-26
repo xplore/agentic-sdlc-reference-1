@@ -12,12 +12,14 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [[ -n "${repo}" ]] || { echo "open-breaker-issue: repo name is empty" >&2; exit 1; }
 [[ -n "${decision}" && -r "${decision}" ]] || { echo "open-breaker-issue: decision file is not readable" >&2; exit 1; }
 
-trip=$(jq -er 'if type == "object" and (.trip | type) == "boolean" then .trip else error("no trip") end' "${decision}" 2>/dev/null) \
+# No -e: it reports `false` as a failure.
+trip=$(jq -r 'if type == "object" and (.trip | type) == "boolean" then .trip else error("no trip") end' "${decision}" 2>/dev/null) \
   || { echo "open-breaker-issue: decision is not valid JSON with a trip" >&2; exit 1; }
-if [[ "${trip}" != true ]]; then
+if [[ "${trip}" == false ]]; then
   echo "open-breaker-issue: no trigger; nothing opened"
   exit 0
 fi
+[[ "${trip}" == true ]] || { echo "open-breaker-issue: decision is empty" >&2; exit 1; }
 reason=$(jq -er 'if (.reason | type) == "string" and .reason != "" then .reason else error("no reason") end' "${decision}" 2>/dev/null) \
   || { echo "open-breaker-issue: decision has no reason" >&2; exit 1; }
 

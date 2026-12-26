@@ -51,6 +51,10 @@ echo '{"trip":"true","reason":"x"}' >"${dec}"
 run; code=$?
 check "a non-boolean trip opens nothing and fails" '[[ ${code} != 0 && ! -s "${CALLS_FILE}" ]]'
 
+: >"${dec}"
+run; code=$?
+check "an empty decision opens nothing and fails (AC9.4)" '[[ ${code} != 0 && ! -s "${CALLS_FILE}" ]]'
+
 echo '{"trip":true}' >"${dec}"
 run; code=$?
 check "a trip without a reason opens nothing and fails" '[[ ${code} != 0 && "$(creates)" == 0 ]]'

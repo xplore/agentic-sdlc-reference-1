@@ -95,6 +95,11 @@ out=$(run)
 check "a running check is not red (AC7)" '[[ "$(jq -r .head_red <<<"${out}")" == false ]]'
 
 reset
+put checks-c1 "${red//failure/cancelled}"
+out=$(run)
+check "a cancelled check is not red (AC7)" '[[ "$(jq -r .head_red <<<"${out}")" == false ]]'
+
+reset
 put checks-c2 "${running}"
 out=$(run)
 check "a running check inside the run does not end it (AC7)" '[[ "$(jq -r .red_run_oldest.sha <<<"${out}")" == c2 ]]'
@@ -143,7 +148,7 @@ check "a closed issue without closed_at is unreadable (AC9.2)" 'jq -e ".unreadab
 reset
 put open '{"message":"nope"}'
 out=$(run)
-check "a non-array answer is unreadable, not nothing found (AC9.4)" 'jq -e ".unreadable | length > 0 and .open_paused == null" <<<"${out}" >/dev/null'
+check "a non-array answer is unreadable, not nothing found (AC9.4)" 'jq -e "(.unreadable | length > 0) and .open_paused == null" <<<"${out}" >/dev/null'
 
 GK="" out=$(run)
 check "an empty gatekeeper login is unreadable (AC9.4)" 'jq -e ".unreadable | length > 0" <<<"${out}" >/dev/null'
