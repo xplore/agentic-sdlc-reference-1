@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      IMAGE: rhysd/actionlint:1.7.12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The image exists only on Docker Hub, so there is no other registry to fall back to.
@@ -34,9 +36,7 @@ jobs:
             sleep "${wait}"
           done
           exit 1
-        env:
-          IMAGE: rhysd/actionlint:1.7.12
-      - run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+      - run: docker run --rm -v "$PWD:/repo" --workdir /repo "${IMAGE}" -color
 
   size:
     name: Small batch check
