@@ -1,0 +1,81 @@
+# Measures the container's cold start before and after a change (spec 022, #126). The implementer
+# agent may not run Docker, so it writes the scripts and this job runs them and reports the numbers.
+# It runs the pull request's code, so it gets no secrets and a read-only token. Not a required check.
+name: Startup time
+
+on:
+  pull_request:
+    paths:
+      - deploy/Dockerfile
+      - deploy/startup-*.sh
+      - deploy/test-startup-check.sh
+      - app/src/main/resources/application*.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: startup-time-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: Cold start (${{ matrix.cpus }} CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        cpus: ["0.5", "0.1"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Is there anything to measure yet?
+        id: scripts
+        run: |
+          if [[ -x deploy/startup-compare.sh ]]; then echo "present=true" >> "${GITHUB_OUTPUT}"
+          else echo "::notice::deploy/startup-compare.sh does not exist yet; nothing measured."; fi
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.scripts.outputs.present == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # See the same step in ci.yml: ECR Public sometimes refuses shared runner IPs.
+      - name: Pull images (ECR Public, else Docker Hub)
+        if: steps.scripts.outputs.present == 'true'
+        run: |
+          for name in postgres:16-alpine eclipse-temurin:21-jre-alpine; do
+            ecr="public.ecr.aws/docker/library/${name}"
+            hub="docker.io/library/${name}"
+            if docker pull "${ecr}" || { sleep 10; docker pull "${ecr}"; }; then continue; fi
+            echo "::warning::ECR Public pull failed for ${name}; using ${hub}"
+            docker pull "${hub}"
+            docker tag "${hub}" "${ecr}"
+          done
+      - name: Build the images (before = base branch, after = this pull request)
+        if: steps.scripts.outputs.present == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "${RUNNER_TEMP}/before" "${BASE_SHA}"
+          for tree in "${RUNNER_TEMP}/before" "${PWD}"; do
+            tag=after; [[ "${tree}" == "${PWD}" ]] || tag=before
+            (cd "${tree}" && ./mvnw -B -ntp -q package -DskipTests -pl app -am &&
+              docker build -f deploy/Dockerfile -t "taskflow:${tag}" .)
+          done
+      - name: Self-test of the startup check
+        if: steps.scripts.outputs.present == 'true' && matrix.cpus == '0.5'
+        run: deploy/test-startup-check.sh taskflow:after
+      - name: Measure
+        if: steps.scripts.outputs.present == 'true'
+        env:
+          CPUS: ${{ matrix.cpus }}
+        run: |
+          status=0
+          deploy/startup-compare.sh taskflow:before taskflow:after > result.txt 2>&1 || status=$?
+          cat result.txt
+          { echo "### Cold start at ${CPUS} CPU"; echo '```'; tail -60 result.txt; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${status}"

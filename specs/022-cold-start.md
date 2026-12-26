@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Issue | #126 |
-| Status | Draft |
+| Status | Approved |
 | Author | Spec agent |
 
 ## Problem
@@ -36,7 +36,7 @@ After about 30 minutes idle, the first request took 162 s on staging and 180 s o
   - *Flags go in `JAVA_TOOL_OPTIONS`* next to the spec 021 flags. After any flag or layout change, AC2 is run again.
   - *Lazy initialisation is the last resort*, used only if the other options together miss AC1's target, because it can hide a startup failure behind a passing health check.
 - Files: `deploy/Dockerfile`, `deploy/startup-check.sh`, `deploy/test-startup-check.sh`, `docs/guides/` (extend `jvm-memory.md` or add `cold-start.md`), and `application.yml` only if an option needs it. No API, schema or UI change.
-- **Enforcement**: like spec 021, Docker checks are not in `./mvnw verify`. The PR text proposes a CI step for a maintainer, because `.github/` is human-owned.
+- **Where it is measured**: the implementer agent may not run Docker, so it does not measure. It writes `deploy/startup-check.sh`, `deploy/startup-compare.sh <before-image> <after-image>` and `deploy/test-startup-check.sh`, and opens the PR. The maintainer's `startup-time.yml` workflow builds both images and runs them at 0.5 and 0.1 CPU (`CPUS` in the environment). `startup-compare.sh` prints the median for both images and for each candidate flag or variable, and at 0.5 CPU exits non-zero if AC1's target is missed. A maintainer passes the numbers back to the agent, which records them in the guide and keeps or drops each option. Like spec 021, none of this runs in `./mvnw verify`.
 
 ## Test plan
 

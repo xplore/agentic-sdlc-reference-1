@@ -25,14 +25,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # GitHub can take a few seconds to link a new commit to its PR.
+          # GitHub can take a few seconds to link a new commit to its PR; API errors are retried too.
+          ref=""
           for _ in 1 2 3 4 5; do
             ref=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '
               [.[] | select(.merged_at != null and .merge_commit_sha == env.GITHUB_SHA
-                and .head.repo.full_name == env.GITHUB_REPOSITORY)][0].head.ref // ""')
+                and .head.repo.full_name == env.GITHUB_REPOSITORY)][0].head.ref // ""') || ref=""
             [[ -z "${ref}" ]] || break
             sleep 5
           done
+          [[ -n "${ref}" ]] || { echo "::error::No merged PR found for ${GITHUB_SHA}. If it was a spec, add agent:implement by hand."; exit 1; }
           [[ "${ref}" =~ ^claude/([0-9]+)-spec- ]] || { echo "Not a spec PR: '${ref}'"; exit 0; }
           echo "issue=${BASH_REMATCH[1]}" >> "${GITHUB_OUTPUT}"
       - id: token
