@@ -37,6 +37,6 @@ required status checks, and the environment reviewers.
 
 - Render's free Postgres expires after 30 days. A plain apply doesn't recreate it
   while the locked one still exists: follow [rebuild-infra.md](../docs/runbooks/rebuild-infra.md).
-- Free web services sleep when idle, so the first request after a pause takes about 3 minutes.
+- Free web services sleep when idle, so the first request after a pause takes up to a minute.
 - The lock file (`.terraform.lock.hcl`) is created on the first `terraform init`. Commit it so
   every run uses the same provider builds.

@@ -16,6 +16,8 @@ probe() { # name, url, [max seconds]
   body="${result%$'\n'*}"
   jq -n --arg url "$2" --arg code "${meta% *}" --arg seconds "${meta#* }" --arg body "${body:0:2000}" \
     '{url: $url, http_status: $code, seconds: $seconds, body: $body}' > "${out}/$1.json"
+  # In the log too, so the timings can be read without downloading the artifact.
+  echo "$1: HTTP ${meta% *} in ${meta#* } s"
 }
 
 probe_environment() { # staging|production

@@ -113,7 +113,7 @@ Free-tier limits to plan around. Check them again on the provider's site, becaus
 | Limit | Consequence |
 |---|---|
 | A free Postgres database [expires 30 days after creation](https://render.com/docs/free). It is then locked, and deleted 14 days later. One per workspace | Put the date in a calendar on day one. Practise the rebuild once (P-41) |
-| Free web services sleep after 15 idle minutes | The first request after that took **about 3 minutes** with this stack (P-35) |
+| Free web services sleep after 15 idle minutes | The first request after that takes up to a minute with P-51, and took **about 3 minutes** without it |
 | 750 free instance hours a month for the whole workspace | Two services that never sleep would exceed it, so don't add keep-alive pings |
 | 512 MB of memory | P-38 |
 
@@ -176,7 +176,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-18** (§5.8) | Even urgent fixes get a spec PR first | |
 | **P-42** (§5.9) | **Agents never get Docker.** It would give them the runner, which also holds their credentials. Work that needs a container or a measurement is split: the agent writes the script, and a CI job with no secrets and a read-only token runs it on the PR and prints the numbers. The spec says so before the implementer starts | The implementer opens a PR for a measurement task instead of stopping |
 | **P-43** (§5.10) | Every spec lists, by path, what the implementer may write and what the maintainer must do (`.github/`, `.claude/`, `infra/`, `config/`). A maintainer part that must land first is named as such | Spec template; reviewer checks it |
-| **P-44** (§5.11) | **A script's unit test does not prove its workflow.** Each new workflow gets three checks: a static test of its trigger, permissions and inputs; a test that every variable a script needs is passed in; and one real run on its real event before other work depends on it. Composite actions can't read `vars`, so callers pass them as inputs. A check that cannot do its work (missing or non-executable script) fails; it never skips and shows green | The PR that adds a workflow links a real run, or says "not proven yet" and names the event that will prove it |
+| **P-44** (§5.11) | **A script's unit test does not prove its workflow.** Each new workflow gets three checks: a static test of its trigger, permissions and inputs; a test that every variable a script needs is passed in; and one real run on its real event before other work depends on it. Composite actions can't read `vars`, so callers pass them as inputs. A check that cannot do its work (missing or non-executable script) fails; it never skips and shows green. CI finds gate tests by pattern, not from a list, because agents can't edit the list | The PR that adds a workflow links a real run, or says "not proven yet" and names the event that will prove it |
 | **P-45** (§5.13) | One writer per branch at a time. The CI fixer pushes to `claude/*` branches when CI fails, so a person or another session fetches before pushing, and keeps one fix rather than merging two. The mention agent may push a new branch without a PR; someone opens it | |
 | **P-46** (§5.15) | A spec is approved when it is on `main`. The template's status says that, and agents don't stop at the word "Draft" | |
 | **P-24c** (§5.5c) | Every agent that pushes first runs the full checks for what it changed (lint, tests, at least the affected module's `verify`) | |
@@ -209,6 +209,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-30** (§7.2) | The production gate checks a staging deployment's status *history*: `any(.[]; .state == "success")`, because later deployments turn earlier ones `inactive` | |
 | **P-31** (§7.5) | Pin every action to a full commit SHA, with the version in a comment. For annotated tags, use the peeled commit (`^{}`) | |
 | **P-38** (§6.6) | **Size the JVM for the container.** Percentage-based heap (`MaxRAMPercentage=75`) leaves too little for the rest of the JVM in 512 MB. In `JAVA_TOOL_OPTIONS`: `-Xmx176m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+ExitOnOutOfMemoryError`. With 60 threads the caps sum to 446 MB. Operators add options with `JDK_JAVA_OPTIONS`; setting `JAVA_TOOL_OPTIONS` replaces the image's flags. The OTel agent needs `-XX:MaxMetaspaceSize=192m` and about 85 MB more | A CI job runs the real image with `--memory=512m` under load: no OOM kill, peak at most 460 MB, at most 60 threads. Measure again if the stack differs |
+| **P-51** (§6.5) | **Make the cold start short from the first image.** Run the extracted jar (`-Djarmode=tools extract`, no launcher). Build an AppCDS archive in a build stage by running the app once (`-XX:ArchiveClassesAtExit`, `-Dspring.context.exit=onRefresh`, a throwaway Postgres inside that stage), and use it with `-XX:SharedArchiveFile` and `-Xshare:auto`, never `:on`. Add `-XX:TieredStopAtLevel=1` on the free tier only: it lowers peak throughput | A CI job starts the old and new image at `--cpus=0.1` and prints both times. A test finds "Mapped dynamic region" in the JVM's `-Xlog:cds` output, because the JDK's own archive also logs "mapped" |
 | **P-39** (§7.6) | `deploy.yml` has a read-only `preflight` job, before the job that holds the environment: version format (`v1.2.3`), approver, tag exists, passed staging, image exists. The deploy job repeats the checks. The `environment` input has no production default **[+]** | A request for `0.13.0` fails before anyone is asked to approve |
 | **P-41** (§6.7) | One free Postgres, one schema per environment (`DB_SCHEMA`), and a runbook for the 30-day expiry. An expired database still exists, locked, for 14 days, and a workspace may have only one free database, so a plain apply is not enough: replace it (`bash infra/bootstrap.sh -replace='module.render.render_postgres.db'`), then redeploy both environments. The data is gone | Practise it once in Phase 8 |
 | **P-49** (§7.7) | Every wait has a limit: Hikari `connection-timeout: 5000`, `validation-timeout: 2000`, and a pgjdbc `socketTimeout` of 8 seconds. A dead database then gives `DOWN`, not a hang | An integration test pauses the database container and expects 503 within 10 s |
@@ -372,7 +373,7 @@ a failed or skipped check.
 | 0. Decide | §2 inputs, ADRs, a proposal doc for the person to review | The person approves the proposal; the §3 accounts exist |
 | 1. Skeleton | P-9, repo layout, CLAUDE.md, AGENTS.md, spec template | The first commit includes `.gitattributes` |
 | 2. Product + gates | R-APP-1 to R-APP-7, R-CI-1/2, P-19 to P-24d, P-49 | `./mvnw verify` green on a clean clone; e2e green; coverage ≥ 80% |
-| 3. CI + security | R-CI-3 to R-CI-8, P-23, P-31, P-34, P-37, P-38, P-47 | All workflows green on `main`; actionlint and shellcheck clean; the container job reports its peak memory |
+| 3. CI + security | R-CI-3 to R-CI-8, P-23, P-31, P-34, P-37, P-38, P-47, P-51 | All workflows green on `main`; actionlint and shellcheck clean; the container job reports its peak memory |
 | 4. IaC | R-IAC-*, P-32, the ruleset (P-1) | `terraform validate` and tflint clean; bootstrap tested with fake `gh` and `terraform` |
 | 5. Release + deploy | R-REL-*, R-DEP-*, deploy scripts | `render-deploy.sh`, `smoke-test.sh` and `preflight.sh` tested against fakes, covering 202-without-body, old-version-then-new, never-switches and a bad version |
 | 6. Person's bootstrap | The person runs `--check`, then bootstrap | Every check passes; secrets present; labels and ruleset created by Terraform; services skipped until an image exists (P-25); a direct push to `main` is refused |
@@ -400,7 +401,7 @@ proven on their real events before that.
 | "maintenance mode can only be configured…" | In-place update of a free Render service | P-26 |
 | The wrong version runs after an infra change | The replaced service started on `latest` | P-26 |
 | Health times out, but info answers | A cold start, probed in the wrong order | P-35 |
-| The first request takes minutes | A cold start: about 3 minutes on the free tier is normal for this stack | P-35 |
+| The first request takes minutes | A cold start without the class-data archive, or the archive is missing from the image. Up to a minute is normal | P-51, P-35 |
 | The app restarts under load | Memory over 512 MB | P-38 |
 | Everything fails about a month after setup | The free database expired | P-41 |
 | A script fails at random in CI | `… \| grep -q` with `pipefail` | P-47 |

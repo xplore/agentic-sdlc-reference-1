@@ -38,6 +38,19 @@ after, with `RUNS` defaulting to 1. The `startup-time.yml` workflow runs it at 0
 
 ## Measurements
 
+**Final image, both changes together** (`Startup time` run on commit ecdebe2, 2026-12-26):
+
+| CPU | Before (s) | After (s) | Gain |
+|---|---|---|---|
+| 0.1 (one run each), closest to Render's free tier | 176.3 | 47.0 | 73.3% |
+| 0.5 (median of 3) | 22.9 | 6.5 | 71.6% |
+
+That machine was faster than the first run's, so compare the gains between runs, not the seconds.
+
+**On Render (AC7), v0.19.0, after 36 idle minutes:** the whole ops check took 61 s. It woke both environments in
+parallel and then ran every health probe, so neither took longer than 61 s to wake, against 162 s and 180 s before.
+One sample. From the next release the check prints each environment's time in its log.
+
 **First run.** These numbers come from the first `Startup time` run (commit 6a9ccc4), at 0.5 CPU, median of 3 runs,
 **before `-XX:TieredStopAtLevel=1` became the default**. The "After" column is the CDS image with one option added, as
 that run measured it. The 0.1 CPU run was cancelled at its 45-minute limit (two images and six variants, three runs
@@ -47,7 +60,6 @@ each); the script now measures only before and after there. The self-test `test-
 |---|---|---|---|
 | Baseline vs CDS archive, 0.5 CPU | 35.4 | 21.9 (38.1% less; target 25%) | Adopted. Target met |
 | Archive off (`-Xshare:off`) on the after image | n/a | 33.4 | Shows the archive is worth about 11.5 s |
-| Baseline vs CDS archive, 0.1 CPU (one run each) | _pending_ | _pending_ | No result yet (job timed out) |
 | Lazy initialisation | 21.9 | 21.4 | Rejected: about 0.5 s, and it can hide startup failures |
 | Fewer auto-configurations | not measured | not measured | Not needed, the target is met |
 | `-XX:TieredStopAtLevel=1` | 21.9 | 10.7 (69.8% less than 35.4) | Adopted: quick start-up matters more than peak throughput |
@@ -59,5 +71,3 @@ AC2 memory check on the same run: peak 316 MB of the 460 MB limit, 154580 of 154
 With `-XX:TieredStopAtLevel=1` (commit de50861) it passed again: peak 237 MB, 110360 of 110360 requests answered 2xx,
 34 threads. The same load got about 29% fewer requests through, which is the price of the flag (one run each, on
 shared CI machines, so treat it as a rough figure).
-
-AC7 (first request after 30+ idle minutes on staging): _pending_, to be reported after a staging deploy.

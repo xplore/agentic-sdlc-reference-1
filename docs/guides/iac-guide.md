@@ -50,7 +50,7 @@ recreates anything missing, and the next deploy re-runs Flyway migrations on an 
 ## Free-tier notes
 
 - Render's free Postgres expires after 30 days. Replace it with [rebuild-infra.md](../runbooks/rebuild-infra.md) (data is lost).
-- Free services sleep after 15 idle minutes; the first request then takes about 3 minutes,
+- Free services sleep after 15 idle minutes; the first request then takes up to a minute,
   which the smoke test tolerates.
 - One free database is shared by staging and production through separate schemas
   (`DB_SCHEMA`). On a paid plan, give each environment its own instance.
