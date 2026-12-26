@@ -9,7 +9,7 @@ mkdir "${tmp}/bin"
 # Answers ${ERRORS} times with 502, then with 200.
 cat >"${tmp}/bin/curl" <<'STUB'
 #!/usr/bin/env bash
-[[ "$*" != *info* ]] || echo "$4" >>"${LIMITS}"
+[[ "$*" != *info* ]] || echo "$3" >>"${LIMITS}"
 echo x >>"${COUNT}"
 if (($(wc -l <"${COUNT}") <= ERRORS)); then printf 'bad gateway\n502 0.1'; else printf '{"status":"UP"}\n200 1.5'; fi
 STUB
