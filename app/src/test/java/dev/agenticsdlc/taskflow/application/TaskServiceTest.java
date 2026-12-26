@@ -60,6 +60,29 @@ class TaskServiceTest {
   }
 
   @Test
+  void editUpdatesTitleAndDescription() {
+    Task task = Task.create("old", "old text", clock);
+    when(repository.findById(task.getId())).thenReturn(Optional.of(task));
+
+    Task edited = service.edit(task.getId(), " new ", "new text", task.getVersion());
+
+    assertThat(edited.getTitle()).isEqualTo("new");
+    assertThat(edited.getDescription()).isEqualTo("new text");
+  }
+
+  @Test
+  void editWithStaleVersionThrowsAndKeepsValues() {
+    Task task = Task.create("old", "old text", clock);
+    when(repository.findById(task.getId())).thenReturn(Optional.of(task));
+
+    assertThatThrownBy(() -> service.edit(task.getId(), "new", "new text", task.getVersion() + 1))
+        .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+
+    assertThat(task.getTitle()).isEqualTo("old");
+    assertThat(task.getDescription()).isEqualTo("old text");
+  }
+
+  @Test
   void createRejectsBlankTitle() {
     assertThatThrownBy(() -> service.create("   ", null))
         .isInstanceOf(IllegalArgumentException.class);

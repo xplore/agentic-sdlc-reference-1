@@ -25,6 +25,11 @@ final class TaskDtos {
       List<String> tags,
       String assignee) {}
 
+  record UpdateTaskRequest(
+      @NotBlank @Size(max = Task.MAX_TITLE_LENGTH) String title,
+      @Size(max = Task.MAX_DESCRIPTION_LENGTH) String description,
+      @NotNull Long version) {}
+
   record UpdateAssigneeRequest(String assignee) {}
 
   record UpdateTagsRequest(@NotNull List<String> tags) {}
@@ -50,7 +55,8 @@ final class TaskDtos {
       boolean overdue,
       List<TagResponse> tags,
       Instant createdAt,
-      Instant updatedAt) {
+      Instant updatedAt,
+      long version) {
 
     static TaskResponse from(Task task, boolean overdue) {
       return new TaskResponse(
@@ -68,7 +74,8 @@ final class TaskDtos {
               .map(TagResponse::from)
               .toList(),
           task.getCreatedAt(),
-          task.getUpdatedAt());
+          task.getUpdatedAt(),
+          task.getVersion());
     }
   }
 

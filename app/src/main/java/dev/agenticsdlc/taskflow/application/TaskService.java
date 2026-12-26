@@ -26,6 +26,7 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -263,6 +264,16 @@ public class TaskService {
       found.put(TagName.key(tag.getName()), tag);
     }
     return found;
+  }
+
+  /** Edits title and description if the caller saw the task's current version. */
+  public Task edit(UUID id, String title, String description, long expectedVersion) {
+    Task task = get(id);
+    if (task.getVersion() != expectedVersion) {
+      throw new ObjectOptimisticLockingFailureException(Task.class, id);
+    }
+    task.edit(title, description, clock);
+    return task;
   }
 
   public Task changeAssignee(UUID id, String assignee) {

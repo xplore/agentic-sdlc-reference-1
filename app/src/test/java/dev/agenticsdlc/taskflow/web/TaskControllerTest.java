@@ -42,6 +42,100 @@ class TaskControllerTest {
 
   private final Task task = Task.create("Write spec", null, Clock.systemUTC());
 
+  private static final String CONFLICT_DETAIL =
+      "The task was modified by someone else. Reload it and try again.";
+
+  private org.springframework.test.web.servlet.ResultActions putEdit(UUID id, String json)
+      throws Exception {
+    return mvc.perform(
+        put("/api/tasks/" + id).contentType(MediaType.APPLICATION_JSON).content(json));
+  }
+
+  @Test
+  void editReturnsUpdatedTask() throws Exception {
+    when(service.edit(task.getId(), "New", "Text", 0L)).thenReturn(task);
+
+    putEdit(task.getId(), "{\"title\":\"New\",\"description\":\"Text\",\"version\":0}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(task.getId().toString()))
+        .andExpect(jsonPath("$.version").value(0));
+  }
+
+  @Test
+  void responseIncludesVersion() throws Exception {
+    when(service.get(task.getId())).thenReturn(task);
+
+    mvc.perform(get("/api/tasks/" + task.getId()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.version").value(0));
+  }
+
+  @Test
+  void editWithoutVersionReturns400() throws Exception {
+    putEdit(task.getId(), "{\"title\":\"New\",\"description\":\"Text\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void editWithBlankTitleReturns400() throws Exception {
+    putEdit(task.getId(), "{\"title\":\"  \",\"version\":0}")
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void editWithMissingTitleReturns400() throws Exception {
+    putEdit(task.getId(), "{\"version\":0}")
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void editWithTooLongTitleOrDescriptionReturns400() throws Exception {
+    String longTitle = "a".repeat(Task.MAX_TITLE_LENGTH + 1);
+    String longDescription = "a".repeat(Task.MAX_DESCRIPTION_LENGTH + 1);
+    putEdit(task.getId(), "{\"title\":\"" + longTitle + "\",\"version\":0}")
+        .andExpect(status().isBadRequest());
+    putEdit(
+            task.getId(),
+            "{\"title\":\"t\",\"description\":\"" + longDescription + "\",\"version\":0}")
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void editConflictReturns409ProblemDetail() throws Exception {
+    when(service.edit(task.getId(), "New", "Text", 5L))
+        .thenThrow(new ObjectOptimisticLockingFailureException(Task.class, task.getId()));
+
+    putEdit(task.getId(), "{\"title\":\"New\",\"description\":\"Text\",\"version\":5}")
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value(CONFLICT_DETAIL));
+  }
+
+  @Test
+  void editUnknownTaskReturns404() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(service.edit(id, "New", null, 0L)).thenThrow(new TaskNotFoundException(id));
+
+    putEdit(id, "{\"title\":\"New\",\"version\":0}")
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void editWithMissingNullOrEmptyDescriptionClearsIt() throws Exception {
+    for (String body :
+        List.of(
+            "{\"title\":\"New\",\"version\":0}",
+            "{\"title\":\"New\",\"description\":null,\"version\":0}",
+            "{\"title\":\"New\",\"description\":\"\",\"version\":0}")) {
+      when(service.edit(eq(task.getId()), eq("New"), any(), eq(0L))).thenReturn(task);
+      putEdit(task.getId(), body).andExpect(status().isOk());
+    }
+  }
+
   @Test
   void listWithoutSortUsesNewest() throws Exception {
     when(service.list(

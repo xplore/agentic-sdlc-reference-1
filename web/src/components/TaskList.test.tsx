@@ -15,6 +15,7 @@ const task: Task = {
   updatedAt: '2026-01-01T10:00:00Z',
   tags: [],
   assignee: null,
+  version: 0,
 };
 
 function renderList() {
