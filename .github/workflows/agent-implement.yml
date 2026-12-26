@@ -36,6 +36,8 @@ jobs:
           cache: maven
       - name: Warm the build (Node, npm, Maven dependencies)
         run: ./mvnw -B -ntp -q install -DskipTests
+      - id: start
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_OUTPUT}"
       - id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
@@ -62,6 +64,19 @@ jobs:
           jq -r '.[] | select(.type == "result") | .permission_denials[]?
             | "::warning title=Agent tool call denied::\(.tool_name): \((.tool_input.command // .tool_input.file_path // "") | tostring | .[0:300] | gsub("\n"; " "))"' \
             "${EXEC_FILE}" || true
+      - name: Fail if the agent stopped without a PR or an explanation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          SINCE: ${{ steps.start.outputs.at }}
+        run: |
+          # The agent exits "successfully" even when it gives up. Its first comment only says it started.
+          prs=$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=all&sort=created&direction=desc&per_page=50" --jq '
+            [.[] | select(.created_at >= env.SINCE and (.head.ref | startswith("claude/\(env.ISSUE)-")))] | length')
+          comments=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}/comments?since=${SINCE}&per_page=100" --jq '
+            [.[] | select(.user.login == "claude[bot]" and .created_at >= env.SINCE)] | length')
+          echo "PRs opened: ${prs}; comments by the agent: ${comments}"
+          ((prs > 0 || comments > 1)) || { echo "::error::The agent stopped without a pull request or an explanation. See the denied tool calls above."; exit 1; }
       - name: Keep the agent transcript (audit trail)
         if: always() && steps.claude.outputs.execution_file != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
