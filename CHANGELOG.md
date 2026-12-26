@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.24.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.23.0...v0.24.0) (2026-12-26)
+
+
+### Features
+
+* **api:** edit a task's title and description ([#189](https://github.com/xplore/agentic-sdlc-reference-1/issues/189)) ([e2f51fa](https://github.com/xplore/agentic-sdlc-reference-1/commit/e2f51faadb9b3121d9857245f2a43daabd86a3ea))
+
+
+### Bug fixes
+
+* **agents:** don't lose work that was never pushed ([#190](https://github.com/xplore/agentic-sdlc-reference-1/issues/190)) ([97e100f](https://github.com/xplore/agentic-sdlc-reference-1/commit/97e100f6f092ac4d28f70780baaa950c88452024))
+* **agents:** look for what a spec leaves out about the screen ([#187](https://github.com/xplore/agentic-sdlc-reference-1/issues/187)) ([c79161e](https://github.com/xplore/agentic-sdlc-reference-1/commit/c79161e79d9d94ae88857f2e804baab06ced78f1))
+
+
+### Documentation
+
+* **spec:** Edit a task's title and description ([#186](https://github.com/xplore/agentic-sdlc-reference-1/issues/186)) ([e045dad](https://github.com/xplore/agentic-sdlc-reference-1/commit/e045dadd35eb59df9dce553af2b9a6bb62952427))
+
 ## [0.23.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.22.2...v0.23.0) (2026-12-26)
 
 
