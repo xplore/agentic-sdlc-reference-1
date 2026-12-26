@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.20.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.19.0...v0.20.0) (2026-12-26)
+
+
+### Features
+
+* **deploy:** roll production back when its smoke test fails ([#154](https://github.com/xplore/agentic-sdlc-reference-1/issues/154)) ([a71b2aa](https://github.com/xplore/agentic-sdlc-reference-1/commit/a71b2aa4c9c7fcbe742293e276f1177685941056))
+* **gates:** deploy actor check, circuit breaker, effective mode ([#150](https://github.com/xplore/agentic-sdlc-reference-1/issues/150)) ([e624694](https://github.com/xplore/agentic-sdlc-reference-1/commit/e624694e552fd4e10f2f9b760116a007c15f4179))
+* **gates:** rollback target, guard and incident scripts ([#153](https://github.com/xplore/agentic-sdlc-reference-1/issues/153)) ([ae1c6b0](https://github.com/xplore/agentic-sdlc-reference-1/commit/ae1c6b07a3135f5d2ee5be1762b38fc888c4b7d4))
+
+
+### Bug fixes
+
+* **agents:** fail every agent job whose agent leaves no result ([#155](https://github.com/xplore/agentic-sdlc-reference-1/issues/155)) ([23caa6c](https://github.com/xplore/agentic-sdlc-reference-1/commit/23caa6c47d95efafe311250bdd9ac25535971fed))
+* **agents:** fail when the implementer stops without a PR or a reason ([#151](https://github.com/xplore/agentic-sdlc-reference-1/issues/151)) ([39db184](https://github.com/xplore/agentic-sdlc-reference-1/commit/39db184c4a4ee51cd7f64dc00938c945ac67f0a4))
+
+
+### Documentation
+
+* **deploy:** record the cold-start results and print wake-up times ([#147](https://github.com/xplore/agentic-sdlc-reference-1/issues/147)) ([681fd40](https://github.com/xplore/agentic-sdlc-reference-1/commit/681fd40fa06e5c6ebbad2d0817fee4a26c85e896))
+* note implementer fails when it stops without a PR or reason ([#152](https://github.com/xplore/agentic-sdlc-reference-1/issues/152)) ([7f9275b](https://github.com/xplore/agentic-sdlc-reference-1/commit/7f9275b69d09fd418554a1947ef5009d99e9dc7e))
+* **spec:** let CI run the shell tests agents can't run ([#149](https://github.com/xplore/agentic-sdlc-reference-1/issues/149)) ([d016d42](https://github.com/xplore/agentic-sdlc-reference-1/commit/d016d42d400f0d3b698e542fa33ec3478524d96b))
+* **spec:** production deploy gate in agent mode, rollback and circuit breaker ([#145](https://github.com/xplore/agentic-sdlc-reference-1/issues/145)) ([8a0d8af](https://github.com/xplore/agentic-sdlc-reference-1/commit/8a0d8aff2c0c2448ad272da31d9db4ad929bf39f))
+
 ## [0.19.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.18.0...v0.19.0) (2026-12-26)
 
 
