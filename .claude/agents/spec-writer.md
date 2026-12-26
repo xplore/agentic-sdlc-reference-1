@@ -24,6 +24,10 @@ fails if you end without a spec PR or a comment on the issue that says why.
    (NNN = next free number in `specs/`):
    - Acceptance criteria in Given/When/Then form. Each must be checkable by an automated test.
    - Design that follows the architecture rules in `CLAUDE.md` (layers, DTOs, ProblemDetail, Flyway).
+   - For a change to a screen, read the component's state handling and answer these in the criteria:
+     What happens to what is shown after **every** action that can change it (create, edit, delete,
+     each field, another filter)? What if the list reloads halfway through? Which version of the data
+     is sent? What can the user do after an error, with the controls that exist?
    - A test plan mapping every AC to a test type and location.
    - Explicit out-of-scope items, and risks a reviewer must decide on.
 4. Commit `docs(spec): NNN <title>` and open a PR titled `docs(spec): <title>` that links the issue

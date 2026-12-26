@@ -415,6 +415,16 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 but the deploy gate never reads it. Nothing happened, because every gate is `human`. List what each switch stops, and
 check it against every workflow that can act.
 
+**5.23 Specs described the action, but not what the screen shows afterwards.**
+- *Symptom:* in spec 025 (sort by due date), changing a due date left the task in its old place. Spec 026 (edit a task)
+  didn't say which version of the task the form sends, so a save could overwrite someone else's change.
+  The first reached the pull request; the second was stopped at Gate 1. The review agent had approved both.
+- *Root cause:* the agents checked the criteria that were written, and nobody asked which ones were missing. Three tests
+  also couldn't fail: one checked the order of a list with one match.
+- *Fix:* the spec-writer and reviewer instructions now ask what is shown after every action, after a reload and after an
+  error, and whether each test would fail without the feature. Not proven yet: no spec was written with them so far.
+- *Avoid:* at Gate 1, list every action that changes what is on the screen, and look for each one in the spec.
+
 ## 6. Render free tier
 
 **6.1 "unable to fetch image" creating the services.**

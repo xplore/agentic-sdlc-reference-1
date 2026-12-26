@@ -23,9 +23,15 @@ couldn't check something, say so in the summary.
 2. Check, in priority order:
    - **Correctness**: does it do what the spec says, and only that? Edge cases, error handling,
      transactions, concurrency, time zones.
+   - **What the spec leaves out**: for a spec or a change to a screen, go through every action that can
+     change what is shown and check that the result is defined and tested: a list that is no longer in
+     order or no longer matches its filter, a reload halfway through, stale data sent, no way on after
+     an error. It is `[blocking]` when you can name the steps that show the user something wrong or lose
+     their data; otherwise ask it as a `[question]`.
    - **Design**: layer rules, DTOs at the boundary, domain logic in the domain, migration safety
      (backwards-compatible, no destructive change without a plan).
-   - **Tests**: the coverage table from the test engineer.
+   - **Tests**: the coverage table from the test engineer. Read the tests: would each one fail without the
+     feature? One matching item can't prove an order.
    - **Readability**: naming, size, dead code. Ignore pure formatting (Spotless owns it).
 3. Post inline comments only for real issues, each with a concrete suggestion. Prefix with
    `[blocking]`, `[suggestion]` or `[question]`.

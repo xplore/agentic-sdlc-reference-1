@@ -5,8 +5,8 @@
 | Purpose | A requirements spec to give a Claude Code agent so it can rebuild this whole setup from an empty repository, with every known pitfall designed out |
 | Audience | The building agent (primary) and the person who supervises it |
 | Companion | [lessons-learned.md](lessons-learned.md) explains each pitfall that the **P-** rules below prevent. This spec works without it |
-| Status | Reference, with every problem found up to v0.22.1. See [what is not proven](#10-what-this-spec-does-not-prove) |
-| Checked | Last checked against commit `525f396` (v0.22.1) on 2026-12-26, together with all other documents |
+| Status | Reference, with every problem found up to v0.23.0. See [what is not proven](#10-what-this-spec-does-not-prove) |
+| Checked | Last checked against commit `cf5da05` (v0.23.0) on 2026-12-26, together with all other documents |
 
 ## How to use this spec
 
@@ -187,6 +187,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-58** (§5.20) | **Nothing important depends on a schedule alone.** GitHub starts scheduled runs hours late, or drops them. Use an event as the main trigger | The schedule has fired once, or the docs say it hasn't |
 | **P-59** (§5.21) | **No value that belongs to one owner is hidden in the code**: usernames in CODEOWNERS, app IDs and logins, image labels. List them in the accounts guide, or make them bootstrap inputs **[+]** | Search the repo for the owner's name and app ID; each hit is in the list |
 | **P-60** (§5.21) | Every few merges, compare **all** documents with the code, and record the commit checked at the top of this file. A docs agent that sees one pull request at a time misses what others made untrue | The "Last checked" commit is recent |
+| **P-61** (§5.23) | **The spec-writer and reviewer look for missing criteria, not only at written ones**: what is shown after every action that changes it, after a reload and after an error. The reviewer also asks whether each test would fail without the feature | Both agents' instructions ask this; Gate 1 checks it too |
 | **P-46** (§5.15) | A spec is approved when it is on `main`. The template's status says that, and agents don't stop at the word "Draft" | |
 | **P-24c** (§5.5c) | Every agent that pushes first runs the full checks for what it changed (lint, tests, at least the affected module's `verify`) | |
 
@@ -263,7 +264,7 @@ lifecycle with real work and keeps the hand-built part small.
 | R-APP-6 | Actuator: `health` (component names shown, details hidden), `health/readiness`, `health/liveness` and `info` with `build.version`. JSON logs. A `Clock` is injected | The smoke test reads `build.version` |
 | R-APP-7 | Layers: web → application → domain ← persistence. Entities never leave web. Constructor injection only. No `System.out` | An ArchUnit test |
 | R-APP-8 | *(backlog)* `POST /api/tasks` is limited per client to 30 a minute (`TASKFLOW_CREATE_LIMIT_PER_MINUTE`, minimum 1). Over the limit gives a 429 `ProblemDetail` with `Retry-After`. The client is the remote address. The rightmost `X-Forwarded-For` entry is used only when `TASKFLOW_TRUST_PROXY=true`, which Render needs (set through `infra/`; otherwise all users share one limit). At most `TASKFLOW_RATE_LIMIT_MAX_CLIENTS` (default 10000) clients are tracked. Match the route the way the framework does: a path trick such as `;x=1` must not avoid the limit | Filter and limiter unit tests; a Testcontainers integration test |
-| R-APP-9 | *(backlog, one issue each, in this order)* **Due dates** with an overdue flag. **Search** `q` over title and description: case-insensitive, `%` and `_` literal, max 100 code points after trimming, else 400. **Status history** `GET /{id}/history`, oldest first; setting the same status records nothing. **Tags** on tasks: max 10, 1–30 code points, unique ignoring case, 409 on a concurrent create. **Filter by tag**: repeated `tag` values, OR between tags, AND with other filters. **Manage tags** `/api/tags`: list with counts, rename, delete. **Tag colours**: 8 fixed colours with at least 4.5:1 contrast. **Tag autocomplete** `?prefix=`. **Assignee**: 1–40 code points, filterable, blank means unassigned | Each has its own spec; the reference specs are in `specs/001` to `specs/019` |
+| R-APP-9 | *(backlog, one issue each, in this order)* **Due dates** with an overdue flag. **Search** `q` over title and description: case-insensitive, `%` and `_` literal, max 100 code points after trimming, else 400. **Status history** `GET /{id}/history`, oldest first; setting the same status records nothing. **Tags** on tasks: max 10, 1–30 code points, unique ignoring case, 409 on a concurrent create. **Filter by tag**: repeated `tag` values, OR between tags, AND with other filters. **Manage tags** `/api/tags`: list with counts, rename, delete. **Tag colours**: 8 fixed colours with at least 4.5:1 contrast. **Tag autocomplete** `?prefix=`. **Assignee**: 1–40 code points, filterable, blank means unassigned. **Sort** `sort=NEWEST\|DUE_DATE`: newest first by default, tasks without a due date last, unknown value 400 | Each has its own spec; the reference specs are in `specs/001` to `specs/019`, and `specs/025` |
 
 ## 6. Requirements: the delivery system
 
