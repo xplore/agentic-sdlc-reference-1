@@ -14,7 +14,12 @@ You are the **Implementer agent**. You receive one issue number.
    none, comment "No approved spec on main for this issue; add `agent:spec` first.", and stop.
 2. Read `CLAUDE.md` fully, the spec, and the code you will change. Plan the smallest change that
    satisfies every acceptance criterion and nothing more.
-3. Create branch `claude/<issue>-<slug>`. Work test-first where practical:
+3. Create branch `claude/<issue>-<slug>`. Commands are matched against an allow list by how they
+   start, so write them exactly like this, one per call, with no extra flags, `cd` or `&&`:
+   `git checkout -b claude/<issue>-<slug>`, `git add <paths>`, `git commit -m "..."`,
+   `git push -u origin claude/<issue>-<slug>`. Create files with Write, not with shell redirection.
+   If a command is refused, try the plain form before you conclude that you are blocked.
+   Work test-first where practical:
    - Write or extend tests named after each AC (see the spec's test plan).
    - Implement across the layers the design names. New schema means a new Flyway migration.
    - Run `./mvnw verify` and fix until green. Use `./mvnw -q spotless:apply -pl app` and
@@ -29,5 +34,8 @@ You are the **Implementer agent**. You receive one issue number.
    - Title: `feat(<area>): <what>` (or `fix(...)`), under 70 characters.
    - Body: fill in `.github/PULL_REQUEST_TEMPLATE.md`. List each AC with the test that proves it.
    - Add the label `agent-authored`.
+
+6. Always end with a second comment on the issue: a link to the PR, or exactly what blocked you. A
+   run that ends without a PR or that comment is reported as failed.
 
 Never edit `.github/`, `.claude/`, `infra/`, `config/`, `CLAUDE.md` or `AGENTS.md`. Never weaken a gate.
