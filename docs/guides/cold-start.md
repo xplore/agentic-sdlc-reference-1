@@ -56,6 +56,8 @@ each); the script now measures only before and after there. The self-test `test-
 | OTel agent (cost when turned on) | 21.9 | 59.6 | Stays off by default (AC3); adds about 38 s |
 
 AC2 memory check on the same run: peak 316 MB of the 460 MB limit, 154580 of 154580 requests answered 2xx, 46 threads.
-That was before the flag change, so `deploy/memory-check.sh` is to be run again on the final image.
+With `-XX:TieredStopAtLevel=1` (commit de50861) it passed again: peak 237 MB, 110360 of 110360 requests answered 2xx,
+34 threads. The same load got about 29% fewer requests through, which is the price of the flag (one run each, on
+shared CI machines, so treat it as a rough figure).
 
 AC7 (first request after 30+ idle minutes on staging): _pending_, to be reported after a staging deploy.
