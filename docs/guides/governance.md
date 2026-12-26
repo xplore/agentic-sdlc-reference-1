@@ -31,7 +31,7 @@ What stops an AI agent, or a person, from shipping something harmful, and who is
 | Platform | CODEOWNERS, rulesets, environments, required checks | `.github/CODEOWNERS`, `infra/modules/github` |
 | People | The three gates | above |
 | Production deploy gate | After a release passes staging, fixed rules decide whether the gatekeeper app may deploy it to production: latest release, green `main`, no open incident, no destructive migration, at most 2 a day. Anything that can't be read goes to a person. In `human` mode it does nothing | `gate-deploy.yml`, `tools/gates/decide-deploy.sh` |
-| Circuit breaker | An open issue labelled `autonomy-paused` makes every gate `human`, whatever the flag says. A rollback of a deploy the gatekeeper started opens one; a person closes it | `tools/gates/circuit-breaker.sh`, `effective-mode.sh` |
+| Circuit breaker | An open issue labelled `autonomy-paused` makes every gate `human`, whatever the flag says. A rollback of a deploy the gatekeeper started opens one; so does a red `main` that began with a gatekeeper merge (under 24 hours old) and 2 reverts on `main` within 7 days. Closing it resumes autonomy, and commits from before the closing never open another | `tools/gates/circuit-breaker.sh`, `effective-mode.sh`, `gather-breaker-facts.sh`, `decide-breaker.sh`, `open-breaker-issue.sh` |
 | Kill switch | `AGENTS_ENABLED=false` | repository variable |
 
 ## GitHub Free on a private repository (fallback)
