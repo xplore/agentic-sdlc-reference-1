@@ -6,7 +6,7 @@
 | Audience | The building agent (primary) and the person who supervises it |
 | Companion | [lessons-learned.md](lessons-learned.md) explains each pitfall that the **P-** rules below prevent. This spec works without it |
 | Status | Reference, with every problem found up to v0.22.1. See [what is not proven](#10-what-this-spec-does-not-prove) |
-| Checked | Last checked against commit `2836108` (v0.22.1) on 2026-12-26, together with all other documents |
+| Checked | Last checked against commit `525f396` (v0.22.1) on 2026-12-26, together with all other documents |
 
 ## How to use this spec
 
@@ -214,7 +214,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-25** (§6.1) | First-run order: **1.** release an image; **2.** bootstrap creates the Render services; **3.** deploy. Bootstrap checks whether the image exists and, if not, skips the services with a notice **[+]** | The first bootstrap ends without an error |
 | **P-26** (§6.2, §6.8) | Each Render web service gets its env vars from a `terraform_data` hash, with `lifecycle { replace_triggered_by = [terraform_data.app_config[each.key]] }`, because the free tier refuses in-place updates. **A replaced service gets a new URL and starts on the `latest` image**, so redeploy the current version after every config change. Terraform writes service IDs and URLs to Actions variables; nothing hard-codes a URL | Change one env var: the plan replaces the service, and a redeploy restores the right version |
 | **P-27** (§6.3) | JDBC host, database and user are parsed with `regex()` from `connection_info.internal_connection_string`. Render may not use the names you asked for | The app starts |
-| **P-28** (§6.4) | The deploy script handles `202` with an empty body by finding the deploy by image digest. All `jq` access is null-safe | A test against a fake API |
+| **P-28** (§6.4) | The deploy script handles `202` with an empty body by finding the deploy by image digest. All `jq` access is null-safe. It gives up after 15 minutes; a normal deploy takes about one (§7.10) | A test against a fake API |
 | **P-29** (§6.5, §7.1, §7.7) | Smoke tests retry readiness for up to 5 minutes (cold start), then the version for up to 3 minutes (traffic switch-over), then require the **full** `/actuator/health` to say UP within 10 s, and read one API route and the UI. They write nothing | Fakes cover: slow start, old version then new, never switches, full health hanging |
 | **P-30** (§7.2) | The production gate checks a staging deployment's status *history*: `any(.[]; .state == "success")`, because later deployments turn earlier ones `inactive` | |
 | **P-31** (§7.5) | Pin every action to a full commit SHA, with the version in a comment. For annotated tags, use the peeled commit (`^{}`) | |
@@ -326,7 +326,7 @@ Shared requirements for every agent:
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| R-REL-1 | release-please (P-3) keeps a release PR. Merging it tags `vX.Y.Z` and updates `CHANGELOG.md` and the pom versions. Only `feat`, `fix` and breaking commits cut a release | |
+| R-REL-1 | release-please (P-3) keeps a release PR. Merging it tags `vX.Y.Z` and updates `CHANGELOG.md` and the pom versions. Each commit type visible in its config opens a release PR, `docs` included; don't ship one that holds only documentation (§7.4) | |
 | R-REL-2 | The release job builds the image (non-root user, OTel agent downloaded with a checksum; P-23) and pushes it to GHCR. It checks that it has a `sha256:` digest, signs the image with cosign (keyless) and attaches an SBOM | `cosign verify` in the deploy job |
 | R-REL-3 | Staging deploys automatically after a release | Smoke test passes (P-29) |
 | R-DEP-1 | `deploy.yml` (`workflow_dispatch`: environment, version): preflight (P-39), resolve the tag to a digest, verify the signature, check P-1/P-30 for production, deploy by digest (P-28), record a GitHub deployment, smoke test | |
@@ -420,6 +420,7 @@ proven on their real events before that.
 | Everything fails about a month after setup | The free database expired | P-41 |
 | A script fails at random in CI | `… \| grep -q` with `pipefail` | P-56 |
 | SonarCloud says "Project doesn't exist" | The project is still private there | P-57 |
+| A deploy stays at `update_in_progress` until it times out | Render. The old version keeps serving. Check it, retry once, then read Render's deploy log | P-28, P-40 |
 | A sleeping site answers 502 for a minute or more | Render, before the service wakes. Try again for 6 minutes before calling it an outage | R-OBS-3 |
 | A scheduled workflow never runs, or runs hours late | GitHub starts schedules late | P-58 |
 | *Spec merged* fails after a spec merge | No gatekeeper app, or its key or ID is wrong. Add `agent:implement` by hand | P-59 |
