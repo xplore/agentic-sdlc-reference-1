@@ -1,0 +1,69 @@
+# Opens the circuit breaker (an `autonomy-paused` issue, which makes every gate human) when main goes
+# red after a merge by the gatekeeper, or after two reverts in 7 days (spec 024 AC7 to AC9, #78).
+# With every gate in human mode it stops after reading the modes. A person closes the issue.
+name: Breaker watch
+
+on:
+  workflow_run:
+    workflows: ["CI", "Security"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time: two runs can't both find no open issue and open one each.
+concurrency:
+  group: breaker-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    # A pull request from a fork may also come from a branch called main.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+      issues: write # the autonomy-paused issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: spec
+        uses: ./.github/actions/gate-mode
+        with:
+          gate: spec
+          global: ${{ vars.GATE_MODE }}
+          override: ${{ vars.GATE_MODE_SPEC }}
+      - id: merge
+        uses: ./.github/actions/gate-mode
+        with:
+          gate: merge
+          global: ${{ vars.GATE_MODE }}
+          override: ${{ vars.GATE_MODE_MERGE }}
+      - id: deploy
+        uses: ./.github/actions/gate-mode
+        with:
+          gate: deploy
+          global: ${{ vars.GATE_MODE }}
+          override: ${{ vars.GATE_MODE_DEPLOY }}
+      - name: Check main, and open the breaker if a trigger holds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATEKEEPER_LOGIN: ${{ vars.GATEKEEPER_LOGIN }}
+          SPEC: ${{ steps.spec.outputs.mode }}
+          MERGE: ${{ steps.merge.outputs.mode }}
+          DEPLOY: ${{ steps.deploy.outputs.mode }}
+        run: |
+          bash tools/gates/gather-breaker-facts.sh "${GITHUB_REPOSITORY}" "${SPEC}" "${MERGE}" "${DEPLOY}" > facts.json
+          code=0
+          bash tools/gates/decide-breaker.sh "${SPEC}" "${MERGE}" "${DEPLOY}" facts.json > decision.json || code=$?
+          jq -r '"Pause autonomy: \(.trip) (\(.reason))"' decision.json | tee -a "${GITHUB_STEP_SUMMARY}"
+          ((code == 0)) || { echo "::error::The breaker's facts could not be read, so nobody is watching main."; exit 1; }
+          bash tools/gates/open-breaker-issue.sh "${GITHUB_REPOSITORY}" decision.json

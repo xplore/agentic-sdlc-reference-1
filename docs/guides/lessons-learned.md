@@ -370,6 +370,8 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   - 100 deployment records counted as "unreadable", and staging already had 75;
   - the head of `main` had 116 check runs, nearly all from skipped jobs, so the real results were on page two;
   - a full page of check runs is larger than one command-line argument may be.
+- *Also* (#165): `jq -e` reports a plain `false` or `null` as a failure. The breaker's hourly job would have failed
+  every time there was nothing to do. Use `-e` only when `false` and `null` really are errors.
 - *Root cause:* the fake data was small and tidy. The scripts failed safe, so nothing looked broken.
 - *Avoid:* run each read-only script once against the real repository before merging it, and give the fake data
   real sizes. "Always hands over to a person" is also a fault: test that the good case gets through.
