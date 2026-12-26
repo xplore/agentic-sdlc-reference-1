@@ -23,7 +23,8 @@ case "${p}" in
   "repos/o/r/deployments?environment=production&per_page=100") f=prod ;;
   "repos/o/r/deployments?environment=staging&per_page=100") f=stg ;;
   repos/o/r/deployments/*/statuses?per_page=100) id="${p#repos/o/r/deployments/}"; f="status-${id%%/*}" ;;
-  "repos/o/r/commits/main/check-runs?per_page=100") f=checks ;;
+  "repos/o/r/commits/main/check-runs?per_page=100&page=1") f=checks ;;
+  "repos/o/r/commits/main/check-runs?per_page=100&page=2") f=checks2 ;;
   "repos/o/r/issues?labels=incident&state=open&per_page=100") f=issues ;;
   repos/o/r/compare/*) f=compare ;;
   repos/o/r/contents/*) f="content-$(basename "${p%%\?*}")" ;;
@@ -95,7 +96,13 @@ check "every list is read to the last page" '[[ "$(grep -c "gh api .*--paginate"
 reset; put prod '[]'; out=$(run)
 check "no production version yet is null (AC4)" '[[ "$(jq -r .production_version <<<"${out}")" == null ]]'
 reset; rm "${FX}/stg.json"; unreadable_case "staging error" .staging_success
-reset; put checks '{"total_count":5,"check_runs":[]}'; unreadable_case "truncated check runs" .checks
+reset; put checks "$(jq -nc '{check_runs: [range(100) | {id: ., name: "act"}]}')"; unreadable_case "a missing second page of check runs" .checks
+reset; mv "${FX}/checks.json" "${FX}/checks2.json"
+put checks "$(jq -nc '{check_runs: [range(1000; 1100) | {id: ., name: "act", status: "completed", conclusion: "skipped",
+  output: {summary: ("x" * 3000)}}]}')" # as large as a real page
+out=$(run)
+check "the checks are found behind 100 skipped jobs on main (AC3.3)" \
+  '[[ "$(jq -r "[.checks[] | select(.name != \"act\") | .conclusion] | join(\",\")" <<<"${out}")" == "success,success" ]]'
 reset; put checks 'oops'; unreadable_case "malformed check runs" .checks
 reset; rm "${FX}/issues.json"; unreadable_case "issues error" .open_incidents
 reset; rm "${FX}/compare.json"; unreadable_case "missing tag (compare fails)" .ancestor

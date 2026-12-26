@@ -2,6 +2,7 @@
 #   staging:    automatic after every release (called by release.yml)
 #   production: Actions -> Deploy -> Run workflow, by a person listed in PROD_APPROVERS,
 #               and only for a version that already passed staging (human gate 3).
+#               In agent mode the gatekeeper app may start it instead (gate-deploy.yml).
 # Rollback: automatic when the production smoke test fails (rollback.yml), or run this workflow
 # with the previous version.
 name: Deploy
@@ -176,9 +177,11 @@ jobs:
         id: record
         env:
           SHA: ${{ steps.release.outputs.sha }}
+          ACTOR: ${{ github.triggering_actor }}
         run: |
-          id=$(jq -n --arg ref "${SHA}" --arg env "${TARGET_ENV}" --arg desc "${VERSION}" \
-            '{ref: $ref, environment: $env, description: $desc, auto_merge: false, required_contexts: [], production_environment: ($env == "production")}' |
+          # The gate counts the gatekeeper's own deploys by payload.actor (spec 024).
+          id=$(jq -n --arg ref "${SHA}" --arg env "${TARGET_ENV}" --arg desc "${VERSION}" --arg actor "${ACTOR}" \
+            '{ref: $ref, environment: $env, description: $desc, payload: {actor: $actor}, auto_merge: false, required_contexts: [], production_environment: ($env == "production")}' |
             gh api "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '.id')
           gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" -f state=in_progress > /dev/null
           echo "id=${id}" >> "$GITHUB_OUTPUT"

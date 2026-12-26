@@ -20,6 +20,9 @@ Prerequisites: you are in `PROD_APPROVERS`; the version deployed to staging succ
 4. Confirm: the run is green, *Deployments, production* shows the version, and
    `<PRODUCTION_URL>/actuator/info` reports it.
 
+To see what the deploy gate would decide, run *Actions, Gate - deploy* with the version. A dry run (the default)
+starts nothing and lists its reasons in the run summary.
+
 From a terminal: `gh workflow run deploy.yml -f environment=production -f version=vX.Y.Z`
 
 ## If it fails

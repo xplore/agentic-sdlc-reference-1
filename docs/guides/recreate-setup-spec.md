@@ -106,7 +106,7 @@ exact scopes. It must never collect the values itself.
 | Sentry | `SENTRY_AUTH_TOKEN`, organization and team slugs, region | A **personal** token: `project:admin`, `project:read`, `org:read`, `team:read`. **P-6** |
 | Sentry (optional) | `SENTRY_READ_TOKEN` | `event:read`, `project:read`, `org:read`, for the ops data-collection step only |
 | SonarCloud | GitHub App installation | Import the repo; automatic analysis |
-| GitHub App, gatekeeper (optional) | App ID, `GATEKEEPER_PRIVATE_KEY` | Only for R-GATE. Contents, Pull requests, Issues: write. **No Workflows permission** |
+| GitHub App, gatekeeper (optional) | App ID, `GATEKEEPER_PRIVATE_KEY` | Only for R-GATE. Contents, Pull requests, Issues: write; Actions: write as well before the deploy gate may be `agent`. **No Workflows permission** |
 
 Free-tier limits to plan around. Check them again on the provider's site, because they change:
 
@@ -180,6 +180,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-43** (§5.10) | Every spec lists, by path, what the implementer may write and what the maintainer must do (`.github/`, `.claude/`, `infra/`, `config/`). A maintainer part that must land first is named as such | Spec template; reviewer checks it |
 | **P-44** (§5.11) | **A script's unit test does not prove its workflow.** Each new workflow gets three checks: a static test of its trigger, permissions and inputs; a test that every variable a script needs is passed in; and one real run on its real event before other work depends on it. Composite actions can't read `vars`, so callers pass them as inputs. A check that cannot do its work (missing or non-executable script) fails; it never skips and shows green. CI finds gate tests by pattern, not from a list, because agents can't edit the list | The PR that adds a workflow links a real run, or says "not proven yet" and names the event that will prove it |
 | **P-45** (§5.13) | One writer per branch at a time. The CI fixer pushes to `claude/*` branches when CI fails, so a person or another session fetches before pushing, and keeps one fix rather than merging two. The mention agent may push a new branch without a PR; someone opens it | |
+| **P-55** (§5.17) | **Scripts that read GitHub are run against the real repository before they merge**, read-only, besides their tests with a fake `gh`. Read every list to its last page: the head of `main` collects a check run for each skipped job in the repository and passes 100 within minutes | The PR shows the script's real output |
 | **P-46** (§5.15) | A spec is approved when it is on `main`. The template's status says that, and agents don't stop at the word "Draft" | |
 | **P-24c** (§5.5c) | Every agent that pushes first runs the full checks for what it changed (lint, tests, at least the affected module's `verify`) | |
 
