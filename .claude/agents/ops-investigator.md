@@ -17,7 +17,7 @@ access and no secrets; do not try to fetch anything else.
 1. Read `ops-context/*-health.json` and `*-info.json`. A non-200 status, a status other than `UP`,
    or staging and production versions you cannot explain is a problem. Render's free tier sleeps,
    so a single slow but successful response is not. Nor is an info file with a `first_error` that
-   ends in status 200: the service was waking up. Give its `seconds_until_answer` in your final
+   ends in status 200: the service was waking up. Give its `seconds_waited` in your final
    message, and write no issue.
 2. Read `ops-context/deploy-runs.json` for recent failed deploys.
 3. Read `ops-context/main-checks.json`: the checks whose newest result on `main` is a failure, with
