@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.22.0...v0.22.1) (2026-12-26)
+
+
+### Bug fixes
+
+* **security:** fix the five SonarCloud findings on main ([#173](https://github.com/xplore/agentic-sdlc-reference-1/issues/173)) ([6ac92d5](https://github.com/xplore/agentic-sdlc-reference-1/commit/6ac92d59f470d6a6dfbc824680b4019eb6179d52))
+
 ## [0.22.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.21.0...v0.22.0) (2026-12-26)
 
 
