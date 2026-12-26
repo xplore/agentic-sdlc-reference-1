@@ -1,0 +1,42 @@
+# When a spec PR (claude/<n>-spec-*) merges, add agent:implement to issue #n, in every gate mode
+# (spec 017 AC8). The gatekeeper app token is used because labels added with GITHUB_TOKEN do not
+# start agent-implement.yml. pull_request_target, so it runs base-branch code with secrets: it
+# never checks out anything, and reads only the event's branch name and merged flag.
+name: Spec merged
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  label:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'claude/') &&
+      contains(github.event.pull_request.head.ref, '-spec-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.GATEKEEPER_APP_ID }}
+          private-key: ${{ secrets.GATEKEEPER_PRIVATE_KEY }}
+          permission-issues: write
+      - name: Add agent:implement to the spec's issue, once
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          [[ "${HEAD_REF}" =~ ^claude/([0-9]+)-spec- ]] || { echo "Not a spec branch: ${HEAD_REF}"; exit 0; }
+          issue="${BASH_REMATCH[1]}"
+          state=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${issue}" --jq '"\(.state) \(.pull_request != null) \([.labels[].name] | index("agent:implement") != null)"')
+          read -r open is_pr labelled <<<"${state}"
+          [[ "${open}" == open && "${is_pr}" == false ]] || { echo "#${issue} is not an open issue; nothing to do."; exit 0; }
+          [[ "${labelled}" == false ]] || { echo "#${issue} already has agent:implement."; exit 0; }
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${issue}/labels" -f 'labels[]=agent:implement' > /dev/null
+          echo "Added agent:implement to #${issue}."
