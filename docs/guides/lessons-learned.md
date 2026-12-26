@@ -388,13 +388,17 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   (`.[].deploy | select(.image.ref == $ref or .image.sha == $sha)`). Use null-safe `jq`
   (`.id? // empty`).
 
-**6.5 Free services sleep after 15 idle minutes, and waking takes about 3 minutes.**
+**6.5 Free services sleep after 15 idle minutes, and waking took about 3 minutes.**
 - *Measured:* 162 s on staging and 180 s on production for the first request (#119). Everything after it
   took under 1 s. An earlier version of this guide said "about a minute", which is what Render quotes. A
   Java app on a fraction of a CPU is slower.
 - *Consequences:* smoke tests retry readiness for up to 5 minutes. Probes need the order in §9.1. A
   visitor to the demo waits, so wake it up before you show it.
-- *Status:* shortening it is #126.
+- *Fix (#143):* an AppCDS archive built into the image, and `-XX:TieredStopAtLevel=1`. At 0.1 CPU start-up fell
+  from 176 s to 47 s. On Render both environments woke within 61 s. The price is roughly 29% less peak
+  throughput, so remove the flag on a paid plan with steady load. Details: [cold-start.md](cold-start.md).
+- *Avoid:* measure at 0.1 CPU before the first deploy. That CI run came within the range Render showed, so the
+  problem could have been seen on day one.
 
 **6.6 The JVM's default sizing didn't fit 512 MB.**
 - *Root cause:* `MaxRAMPercentage=75` allows a 384 MB heap. Class metadata, compiled code, thread stacks
