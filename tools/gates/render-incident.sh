@@ -33,9 +33,11 @@ case "${what}" in
     echo "- Run: ${RUN_URL:-}"
     if [[ -n "${target}" ]]; then
       # Files only the failed release has: the rollback does not revert the database.
-      added=$(git diff --name-status --diff-filter=A "${target}" "${failed}" -- "${migrations_dir}" \
-        | awk '{print $2}') || added=""
-      if [[ -n "${added}" ]]; then
+      # Needs both tags in the checkout. --no-renames: a copied file must still count as added.
+      if ! added=$(git diff --name-only --no-renames --diff-filter=A "${target}" "${failed}" -- "${migrations_dir}"); then
+        echo
+        echo "Could not compare the database migrations of the two versions. The database was not reverted. A person must check whether the failed release added migrations and that the target version works with this schema."
+      elif [[ -n "${added}" ]]; then
         echo
         echo "The failed release added Flyway migrations that the target version lacks:"
         echo

@@ -60,9 +60,10 @@ cat >"${DEPLOYMENTS}" <<'JSON'
  {"id":4,"description":"v1.2.0"},
  {"id":3,"description":"v1.1"},
  {"id":2,"description":"v1.0.0-rc1"},
+ {"id":7,"description":"other\nv1.0.0"},
  {"id":1,"description":"xv1.0.0"}]
 JSON
-for i in 1 2 3 4 5 6; do status "${i}" '[{"state":"success"}]'; done
+for i in 1 2 3 4 5 6 7; do status "${i}" '[{"state":"success"}]'; done
 out=$(run); code=$?
 check "missing or malformed descriptions are ignored (AC4, AC5)" '[[ ${code} == 0 && -z "${out}" ]]'
 

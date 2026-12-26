@@ -25,7 +25,7 @@ chmod +x "${tmp}/bin/gh"
 export BODY_FILE="${tmp}/body.json"
 run() { GITHUB_REPOSITORY=o/r PATH="${tmp}/bin:${PATH}" bash "${script}" "${1-100}" "${2-1}" 2>"${tmp}/err"; }
 
-echo '[{"number":1,"body":"x\n<!-- rollback-for: 100/1 -->\ny"}]' >"${BODY_FILE}"
+printf '%s\n' '[{"number":1,"body":"x\n<!-- rollback-for: 100/1 -->\ny"}]' >"${BODY_FILE}"
 out=$(run); check "marker for this run and attempt skips (AC6)" '[[ "${out}" == skip ]]'
 
 echo '[{"number":1,"body":"<!-- rollback-for: 100/1 -->"}]' >"${BODY_FILE}"

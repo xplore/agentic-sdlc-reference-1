@@ -12,8 +12,9 @@ check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; failures=$((fa
 mkdir "${tmp}/bin"
 cat >"${tmp}/bin/git" <<'STUB'
 #!/usr/bin/env bash
+[[ -n "${GIT_FAIL:-}" ]] && exit 128
 case "$*" in
-  "diff --name-status --diff-filter=A v1.1.0 v1.2.0 -- app/src/main/resources/db/migration/") cat "${DIFF_FILE}" ;;
+  "diff --name-only --no-renames --diff-filter=A v1.1.0 v1.2.0 -- app/src/main/resources/db/migration/") cat "${DIFF_FILE}" ;;
   *) echo "unexpected git call: $*" >&2; exit 98 ;;
 esac
 STUB
@@ -33,10 +34,14 @@ check "body has failed version, target, result and run link (AC7)" \
   '[[ "${body}" == *"Failed version: v1.2.0"* && "${body}" == *"Target version: v1.1.0"* && "${body}" == *"Rollback result: success"* && "${body}" == *"https://example.test/run/100"* ]]'
 check "no migrations means no database warning (AC8)" '[[ "${body}" != *"not reverted"* ]]'
 
-printf 'A\tapp/src/main/resources/db/migration/V7__a.sql\nA\tapp/src/main/resources/db/migration/V8__b.sql\n' >"${DIFF_FILE}"
+printf 'app/src/main/resources/db/migration/V7__a.sql\napp/src/main/resources/db/migration/V8__b.sql\n' >"${DIFF_FILE}"
 body=$(render body)
 check "added migrations are listed with a database warning (AC8)" \
   '[[ "${body}" == *"V7__a.sql"* && "${body}" == *"V8__b.sql"* && "${body}" == *"database was not reverted"* ]]'
+
+body=$(GIT_FAIL=1 render body)
+check "an unreadable migration diff is reported, not hidden (AC8)" \
+  '[[ "${body}" == *"Could not compare the database migrations"* && "${body}" == *"rollback-for: 100/2"* ]]'
 
 body=$(TARGET="" RESULT="no target" render body)
 check "no target says none and skips the migration list (AC5, AC7)" \
