@@ -4,9 +4,38 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { ID_1, ID_2, json, task } from './test-helpers';
 
+const tagged = task({ tags: [{ id: 1, name: 'work', color: '#112233' }] });
+
+// The other list filters and the sort, each with the request it makes while status DONE is chosen.
+const otherFilters: [string, () => Promise<void>, string][] = [
+  ['search', () => userEvent.type(screen.getByRole('searchbox'), 'x'), '/api/tasks?q=x&status=DONE'],
+  ['tags', () => userEvent.click(screen.getByRole('button', { name: 'work' })), '/api/tasks?tag=work&status=DONE'],
+  [
+    'assignee',
+    () => userEvent.type(screen.getByLabelText('Filter by assignee'), 'ana'),
+    '/api/tasks?assignee=ana&status=DONE',
+  ],
+  [
+    'sort',
+    () => userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'DUE_DATE'),
+    '/api/tasks?sort=DUE_DATE&status=DONE',
+  ],
+];
+
+const HIDDEN_BY_FILTERS = 'Created "Fresh". It is not shown, because it does not match the filters.';
+
 describe('App status filter', () => {
   const fetchMock = vi.fn();
   const select = () => screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement;
+  const choose = (value: string) => userEvent.selectOptions(select(), value);
+  const loaded = async () => {
+    render(<App />);
+    await screen.findByText('Write spec');
+  };
+  const addTask = async (title: string) => {
+    await userEvent.type(screen.getByLabelText('Title'), title);
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+  };
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
@@ -115,7 +144,92 @@ describe('App status filter', () => {
     expect(screen.getByRole('status')).toHaveFocus();
   });
 
-  it('a task that stays in the list is replaced without an announcement', async () => {
+  it('a failed status change keeps the list and shows the error', async () => {
+    fetchMock
+      .mockReturnValueOnce(json([task()]))
+      .mockReturnValueOnce(json([task()]))
+      .mockReturnValueOnce(json({ detail: 'nope' }, 500));
+    await loaded();
+    await choose('TODO');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await userEvent.click(screen.getByRole('button', { name: 'Move "Write spec" to In progress' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('nope');
+    expect(screen.getByText('Write spec')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(select().value).toBe('TODO');
+  });
+
+  it.each(['TODO', 'IN_PROGRESS', 'DONE'] as const)(
+    'a task that stays under %s is replaced without an announcement',
+    async (chosen) => {
+      fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+        init?.method ? json(task({ status: chosen, title: 'Same' })) : json([task({ status: chosen })]),
+      );
+      await loaded();
+      await choose(chosen);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      await userEvent.click(screen.getByRole('button', { name: /^Move "Write spec" to/ }));
+      await screen.findByText('Same');
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    },
+  );
+
+  it.each(otherFilters)('%s keeps the chosen status', async (_name, change, url) => {
+    fetchMock.mockImplementation(() => json([tagged]));
+    await loaded();
+    await choose('DONE');
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?status=DONE'));
+    await change();
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith(url));
+  });
+
+  it('a status change keeps the search, tag, assignee and sort', async () => {
+    fetchMock.mockImplementation(() => json([tagged]));
+    await loaded();
+    await userEvent.type(screen.getByRole('searchbox'), 'spec');
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec'));
+    await userEvent.click(screen.getByRole('button', { name: 'work' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&tag=work'));
+    await userEvent.type(screen.getByLabelText('Filter by assignee'), 'ana');
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&tag=work&assignee=ana'));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'DUE_DATE');
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&tag=work&assignee=ana&sort=DUE_DATE'),
+    );
+    await choose('DONE');
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&tag=work&assignee=ana&sort=DUE_DATE&status=DONE'),
+    );
+  });
+
+  it('create under a tag filter announces a task the tag hides', async () => {
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? json(task({ id: ID_2, title: 'Fresh' }), 201) : json([tagged]),
+    );
+    await loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'work' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?tag=work'));
+    await addTask('Fresh');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(HIDDEN_BY_FILTERS));
+  });
+
+  it('create whose refetch fails says the task was created and clears the form', async () => {
+    fetchMock
+      .mockReturnValueOnce(json([task()]))
+      .mockReturnValueOnce(json([]))
+      .mockReturnValueOnce(json(task({ id: ID_2, title: 'Fresh' }), 201))
+      .mockReturnValueOnce(json({ detail: 'boom' }, 500));
+    await loaded();
+    await choose('DONE');
+    await screen.findByText('No tasks have this status.');
+    await addTask('Fresh');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your task was created, but the list could not be refreshed. Reason: boom',
+    );
+    expect(screen.getByLabelText('Title')).toHaveValue('');
+  });
+
+  it('a task replaced under all statuses is not announced', async () => {
     fetchMock.mockReturnValueOnce(json([task()])).mockReturnValueOnce(json(task({ title: 'Same' })));
     render(<App />);
     await screen.findByText('Write spec');
