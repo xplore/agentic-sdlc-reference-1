@@ -234,6 +234,10 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   - Every agent workflow has a "Report denied tool calls" step that prints
     `::warning title=Agent tool call denied::` for each entry in `permission_denials`.
   - It uploads the transcript (`execution_file`) as an artifact, kept for 14 days.
+  - The implementer job also fails when the agent opened no PR and left no comment beyond
+    "started" (#78: a refused `git checkout -q -b` made it stop silently). Its instructions now
+    give the exact git commands, one per call, and require a closing comment with the PR link or
+    the blocker (#151).
 - *Avoid:* add both steps from the first agent workflow. Review the denial warnings after every
   new agent's first run.
 
