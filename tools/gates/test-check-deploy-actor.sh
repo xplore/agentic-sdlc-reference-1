@@ -4,8 +4,21 @@
 set -uo pipefail
 
 script="$PWD/tools/gates/check-deploy-actor.sh"
+tmp=$(mktemp -d)
+trap 'rm -rf "${tmp}"' EXIT
 failures=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; failures=$((failures + 1)); fi; }
+
+# Stub: the breaker's issue list; closed unless a test changes it.
+mkdir "${tmp}/bin"
+cat >"${tmp}/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+[[ -n "${GH_FAIL:-}" ]] && exit 1
+cat "${BODY_FILE}"
+STUB
+chmod +x "${tmp}/bin/gh"
+export PATH="${tmp}/bin:${PATH}" BODY_FILE="${tmp}/body.json" GITHUB_REPOSITORY=o/r
+echo '[]' >"${BODY_FILE}"
 
 # run <actor> <approvers> <gatekeeper> <mode>; exit code of the script
 run() {
@@ -29,6 +42,15 @@ run mallory "alice,bob" gk[bot] agent; check "other actor fails (AC1)" '[[ $? ==
 run "" "alice,bob" "" agent;           check "empty actor and empty login never match (AC1)" '[[ $? == 1 ]]'
 run "" "alice,bob" gk[bot] agent;      check "empty actor fails (AC1)" '[[ $? == 1 ]]'
 run mallory "" "" agent;               check "empty gatekeeper login never matches (AC1)" '[[ $? == 1 ]]'
+
+run README.md "*" gk[bot] agent;       check "approvers are not expanded as file patterns (AC1)" '[[ $? == 1 ]]'
+
+GH_FAIL=1 run gk[bot] alice gk[bot] agent; check "unreadable breaker stops the gatekeeper (AC3)" '[[ $? == 1 ]]'
+GH_FAIL=1 run alice alice gk[bot] agent;   check "unreadable breaker does not stop an approver (AC1)" '[[ $? == 0 ]]'
+echo '[{"number":5}]' >"${BODY_FILE}"
+run gk[bot] alice gk[bot] agent; check "open breaker stops the gatekeeper (AC3)" '[[ $? == 1 ]]'
+run alice alice gk[bot] agent;   check "open breaker does not stop an approver (AC1)" '[[ $? == 0 ]]'
+echo '[]' >"${BODY_FILE}"
 
 # The global flag applies when no per-gate override is set.
 env -u GATE_MODE_DEPLOY ACTOR=gk[bot] PROD_APPROVERS=alice GATEKEEPER_LOGIN=gk[bot] GATE_MODE=agent \

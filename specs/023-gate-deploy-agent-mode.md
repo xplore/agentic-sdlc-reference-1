@@ -12,7 +12,7 @@
 
 ## Acceptance criteria
 
-"Deploy mode" is `tools/gates/resolve-mode.sh deploy`. "Breaker open" means an open issue labelled `autonomy-paused` exists.
+"Deploy mode" is `tools/gates/effective-mode.sh deploy` (AC3), so an open or unreadable breaker also stops the gatekeeper in AC1. "Breaker open" means an open issue labelled `autonomy-paused` exists.
 
 - **AC1**: Given the actor is the gatekeeper login and the deploy mode is exactly `agent`, when the production actor check runs, then it passes. Given the same actor and mode `human`, `shadow`, unset or invalid, then it fails. A `PROD_APPROVERS` member passes in every mode. Any other actor fails. An empty gatekeeper login never matches.
 - **AC2**: Given no open `autonomy-paused` issue, when the breaker is read, then it reports `closed`. Given one or more, then `open`.

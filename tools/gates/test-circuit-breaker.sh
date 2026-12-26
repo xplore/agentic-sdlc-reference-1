@@ -50,6 +50,9 @@ check "malformed JSON fails with no output (AC3)" '[[ ${code} != 0 && ! -s "${tm
 echo '{"message":"boom"}' >"${BODY_FILE}"; run >"${tmp}/o"; code=$?
 check "non-array response fails with no output (AC3)" '[[ ${code} != 0 && ! -s "${tmp}/o" ]]'
 
+echo '[1,"x"]' >"${BODY_FILE}"; run >"${tmp}/o"; code=$?
+check "array of non-objects fails with no output (AC3)" '[[ ${code} != 0 && ! -s "${tmp}/o" ]]'
+
 jq -n '[range(0;100) | {number:., pull_request:{}}]' >"${BODY_FILE}"; run >"${tmp}/o"; code=$?
 check "full page without an issue may be truncated, fails (AC3)" '[[ ${code} != 0 && ! -s "${tmp}/o" ]]'
 
