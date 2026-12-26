@@ -510,8 +510,10 @@ check it against every workflow that can act.
 **7.3 Deploy the right environment.** The manual deploy form currently defaults to `production`. Always
 choose the environment explicitly, and check the run's name, which shows the version and the target.
 
-**7.4 Test-only changes don't cut a release.** release-please releases only for `feat` and `fix`
-commits (and breaking changes). A `test:` or `docs:` merge shipping nothing is expected.
+**7.4 Some changes don't cut a release, and some do by surprise.** release-please opens a release PR for every commit
+type that is visible in `release-please-config.json`: here `feat`, `fix`, `perf`, `deps` and also `docs`. A `test:`, `ci:`
+or `chore:` merge ships nothing. An earlier version of this guide said the same of `docs:`, which was wrong. Leave a
+release PR that holds only documentation open until there is code to ship, or each text change means a production deploy.
 
 **7.5 Pin actions by SHA, resolving annotated tags to the commit.** An annotated tag's SHA is
 not the commit's. Use `git ls-remote <repo> 'refs/tags/vX^{}'` (the peeled ref) for trivy,
@@ -540,6 +542,13 @@ second opinion, so the owner turned it off. The other checks stay. See
 - *Proof:* a drill on staging treated v0.19.0 as failed, and v0.18.0 was live and tested about 4 minutes
   later. It also showed what the tests missed: the incident text said "Production" on staging.
 - *Avoid:* make the drill part of building the rollback, and repeat it after every change to it.
+
+**7.10 A deploy hung at Render for 15 minutes, then worked on the second try** (#177).
+- *Symptom:* Render stayed at `update_in_progress` until our 15-minute limit. Earlier deploys took 64 to 80 seconds, and
+  the same image had just gone live on staging. Production kept serving the old version, so nobody was affected.
+- *Root cause:* not known. The app had not changed, which points to Render, but nobody read its logs.
+- *Avoid:* keep the time limit, check which version is live and healthy (*Actions, Agent - ops*), and retry **once**. If
+  it hangs again, read the deploy log in the Render dashboard first. No rollback runs in this case, and none is needed.
 
 ## 8. Terraform and IaC
 

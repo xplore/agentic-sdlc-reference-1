@@ -34,5 +34,5 @@ From a terminal: `gh workflow run deploy.yml -f environment=production -f versio
 | Gate: production approver | You are not in `PROD_APPROVERS` | Ask an approver; change the list via Terraform |
 | Gate: production only after staging | This version never passed staging | Deploy it to staging first |
 | Gate: image signed | Signature missing or not from this repo's release workflow | **Stop.** Treat as a security incident ([incident.md](incident.md)) |
-| Deploy to Render | Render rejected or failed the deploy | Check the Render dashboard events; the previous version keeps serving |
+| Deploy to Render | Render rejected or failed the deploy | The previous version keeps serving. If it only timed out at `update_in_progress`, retry once. Otherwise, or if it hangs again, read the deploy log in the Render dashboard first |
 | Smoke test | New version is unhealthy or wrong. In production the same run then calls `rollback.yml`, which redeploys the last good signed version by digest, smoke-tests it and opens an `incident` issue with the result | Read the incident issue; see [rollback.md](rollback.md) |
