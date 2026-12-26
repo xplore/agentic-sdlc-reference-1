@@ -149,9 +149,7 @@ describe('App edit', () => {
   it('refetchKeepsTypedTextInEditForm', async () => {
     fetchMock.mockImplementation((url: string) =>
       json(
-        url === '/api/tasks?q=w'
-          ? [task({ version: 4 }), task({ id: ID_2, title: 'Second' })]
-          : [task({ version: 4 })],
+        url === '/api/tasks?q=w' ? [task({ version: 4 }), task({ id: ID_2, title: 'Second' })] : [task({ version: 4 })],
       ),
     );
     render(<App />);
