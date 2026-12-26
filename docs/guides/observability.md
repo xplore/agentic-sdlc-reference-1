@@ -36,7 +36,9 @@ flag too. Numbers and reasons are in [jvm-memory.md](jvm-memory.md).
 ## How the agents use it
 
 - The **ops-investigator** runs daily. First a deterministic step (`tools/ops/collect.sh`)
-  gathers health and version from both environments, recent deploy runs, and unresolved
+  gathers health and version from both environments, recent deploy runs, the checks whose
+  newest result on `main` is a failure (`tools/ops/failed-checks.sh`, even if the check isn't
+  required; the agent opens an issue for each unless an open issue already names it), and unresolved
   Sentry issues (with a read-only token that only that step sees). Per environment it calls
   `/actuator/info` first (240 s limit, so a cold start is not mistaken for a hang), then
   `/actuator/health` (90 s limit) and each health component alone (15 s limit), recording the seconds each
