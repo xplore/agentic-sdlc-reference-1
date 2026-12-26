@@ -13,11 +13,11 @@ repo="${GITHUB_REPOSITORY:-}"
 
 deployments=$(gh api "repos/${repo}/deployments?environment=production&per_page=100") \
   || { echo "pick-rollback-target: cannot read deployments" >&2; exit 1; }
-# Newest first; only exact vX.Y.Z descriptions are candidates. GitHub's own deployments for the
+# Newest first; only exact vX.Y.Z descriptions are candidates ($ would allow a trailing newline). GitHub's own deployments for the
 # job's `environment:` have other descriptions and are ignored here.
 candidates=$(jq -r --arg failed "${failed}" '
   if type == "array" then
-    .[] | select((.description // "") | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
+    .[] | select((.description // "") | test("\\Av[0-9]+\\.[0-9]+\\.[0-9]+\\z"))
         | select(.description != $failed) | "\(.id) \(.description)"
   else error("not an array") end' <<<"${deployments}") \
   || { echo "pick-rollback-target: unexpected deployments response" >&2; exit 1; }
