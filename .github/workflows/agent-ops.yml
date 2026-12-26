@@ -65,6 +65,16 @@ jobs:
           jq -r '.[] | select(.type == "result") | .permission_denials[]?
             | "::warning title=Agent tool call denied::\(.tool_name): \((.tool_input.command // .tool_input.file_path // "") | tostring | .[0:300] | gsub("\n"; " "))"' \
             "${EXEC_FILE}" || true
+      # This agent writes nothing when all is well, so it has to say so: otherwise a run that gave up
+      # looks exactly like a healthy one.
+      - name: Fail if the agent did not state an outcome
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          outcome=$(jq -r '[.[] | select(.type == "result") | .result // ""] | last // ""' "${EXEC_FILE}" |
+            grep -oE 'OUTCOME: (healthy|reported)' | tail -1 || true)
+          [[ -n "${outcome}" ]] || { echo "::error::The ops agent stopped without an outcome, so nobody checked the environments. See the denied tool calls above."; exit 1; }
+          echo "${outcome}" | tee -a "${GITHUB_STEP_SUMMARY}"
       - name: Keep the agent transcript (audit trail)
         if: always() && steps.claude.outputs.execution_file != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

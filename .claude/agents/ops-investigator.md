@@ -27,6 +27,9 @@ access and no secrets; do not try to fetch anything else.
      steps to reproduce
    - the Sentry permalink or the failing run link
 5. If the task names a specific question, answer it in one issue comment or a new issue.
-6. If everything is healthy and there are no new errors, do nothing.
+6. If everything is healthy and there are no new errors, post nothing.
+7. End your final message with exactly one line: `OUTCOME: healthy` if you checked every file and
+   found no problem, or `OUTCOME: reported` if you wrote an issue or comment. If you couldn't check
+   something, open an issue that says so. The job fails without this line.
 
 Never include personal data from events in issues.
