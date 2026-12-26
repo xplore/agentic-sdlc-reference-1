@@ -14,7 +14,8 @@ a file in the repo.
 | 3 | **HCP Terraform** (app.terraform.io) | Yes | Free | Create an organization and a workspace named `agentic-sdlc-reference-1`. In the workspace's *Settings, General*, set **Execution Mode: Local** (HCP stores state only). |
 | 4 | **Render** (render.com) | Yes | Free (Hobby) | Sign up. Note your workspace/owner id (`usr-...` or `tea-...`, shown in the dashboard URL and in *Account settings*). |
 | 5 | **Sentry** (sentry.io) | Recommended | Developer (free) | Sign up; note the organization slug, team slug and **data region** (US or EU: *Organization settings, General*). `make bootstrap` asks for the region; EU organizations use `https://de.sentry.io/api/`. |
-| 6 | **Grafana Cloud** | Optional | Free | Only for traces and metrics dashboards. Note the OTLP endpoint and an access token. |
+| 6 | **SonarCloud** (sonarcloud.io) | Recommended | Free for public repos | Sign in with GitHub, import the repo, keep automatic analysis on. If you imported it while the repo was private, make the project public there too (*Administration, Permissions*): it doesn't follow GitHub. |
+| 7 | **Grafana Cloud** | Optional | Free | Only for traces and metrics dashboards. Note the OTLP endpoint and an access token. |
 
 ## 2. Connect Claude to the repository
 
@@ -38,7 +39,7 @@ Create each token with the **smallest scope and shortest expiry** you are comfor
 | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token` | Your Claude subscription |
 | `TF_API_TOKEN` | HCP Terraform, *User settings, Tokens* (or a team token) | Your HCP organization |
 | `TF_GITHUB_TOKEN` | GitHub, *Settings, Developer settings, Fine-grained tokens* | **Only this repo.** Administration, Environments, Variables, Issues, Contents: read and write |
-| `GHCR_READ_TOKEN` | GitHub, *Developer settings, Tokens (classic)* | `read:packages` only. Render uses it to pull the private image. (GHCR does not accept fine-grained tokens.) |
+| `GHCR_READ_TOKEN` | GitHub, *Developer settings, Tokens (classic)* | `read:packages` only. Render uses it to pull the image. (GHCR does not accept fine-grained tokens.) |
 | `RELEASE_PLEASE_TOKEN` | GitHub, *Fine-grained tokens* | **Only this repo.** Contents, Pull requests, Issues: read and write |
 | `RENDER_API_KEY` | Render, *Account settings, API keys* | Your Render workspace |
 | `SENTRY_AUTH_TOKEN` | Sentry, *Settings, Account, Personal Tokens* (a **personal** token, not an Organization token, which cannot create projects) | `project:admin`, `project:read`, `org:read`, `team:read` (Terraform only) |
@@ -111,6 +112,8 @@ with "unable to fetch image". That is expected: make the first release (below), 
 3. Run `make bootstrap` again. Render can now pull the image, so the services are created.
 4. Deploy that version to staging, then production: [../runbooks/deploy.md](../runbooks/deploy.md).
    Later releases deploy to staging automatically.
+5. **Put a date in your calendar:** Render locks the free database 30 days after it was created.
+   Rebuild it before then ([../runbooks/rebuild-infra.md](../runbooks/rebuild-infra.md)). The data is lost.
 
 ## 6. Optional: Grafana Cloud
 
@@ -119,11 +122,36 @@ Set two Terraform variables and apply (through a PR, see [iac-guide.md](iac-guid
 `Authorization=Basic <base64 of instance-id:token>`). The services then start with the
 OpenTelemetry agent. Details: [observability.md](observability.md).
 
+## 7. If you copy this repo
+
+These values belong to the original owner and are **not** asked for by bootstrap. Change them before the first run:
+
+| Where | Change |
+|---|---|
+| `.github/CODEOWNERS` | Your GitHub username, or you can't approve anything |
+| `infra/variables.tf`: `gatekeeper_app_id`, `gatekeeper_login` | Your own app (below), or an empty login if you don't use one |
+| `agent-implement.yml`, `agent-mention.yml`: `taskflow-gatekeeper[bot]` | Your app's login |
+| `deploy/Dockerfile`: the `image.source` label | Your repo's URL |
+| `iac.yml`: `TF_VAR_require_environment_approval` | Remove the line if you want an approval click before production |
+
+## 8. Optional: the gatekeeper app
+
+It adds `agent:implement` when a spec merges, and it is needed before any gate can be `shadow` or `agent`.
+Without it, *Spec merged* fails after each spec merge and you add the label by hand.
+
+1. *GitHub, Settings, Developer settings, GitHub Apps, New.* No webhook. Repository permissions: Contents, Pull requests
+   and Issues: read and write. Add Actions: read and write only before the deploy gate becomes `agent`. **Never Workflows.**
+2. Install it on this repository only. Generate a private key and store it without opening it in a chat:
+   `gh secret set GATEKEEPER_PRIVATE_KEY < key.pem`, then delete the file.
+3. Set the App ID and login (section 7), apply, and run *Actions, Gatekeeper check*.
+
 ## Checklist
 
 - [ ] Claude GitHub App installed on the repo
 - [ ] HCP workspace exists, execution mode **Local**
-- [ ] Render and Sentry accounts exist
+- [ ] Render and Sentry accounts exist; the SonarCloud project exists and is public
+- [ ] Copying the repo: the values in section 7 are yours
 - [ ] Seven tokens (plus the optional Sentry read token) created with minimal scope and an expiry date in your calendar
 - [ ] `make bootstrap` completed; `terraform output` shows both URLs
 - [ ] First release deployed to staging
+- [ ] The database expiry date is in your calendar

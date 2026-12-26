@@ -5,7 +5,8 @@
 | Purpose | A requirements spec to give a Claude Code agent so it can rebuild this whole setup from an empty repository, with every known pitfall designed out |
 | Audience | The building agent (primary) and the person who supervises it |
 | Companion | [lessons-learned.md](lessons-learned.md) explains each pitfall that the **P-** rules below prevent. This spec works without it |
-| Status | Reference, revised 2026-12-26 with every problem found up to v0.20.0. See [what is not proven](#10-what-this-spec-does-not-prove) |
+| Status | Reference, with every problem found up to v0.22.1. See [what is not proven](#10-what-this-spec-does-not-prove) |
+| Checked | Last checked against commit `2836108` (v0.22.1) on 2026-12-26, together with all other documents |
 
 ## How to use this spec
 
@@ -183,6 +184,9 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-55** (§5.17) | **Scripts that read GitHub are run against the real repository before they merge**, read-only, besides their tests with a fake `gh`. Read every list to its last page: the head of `main` collects a check run for each skipped job in the repository and passes 100 within minutes | The PR shows the script's real output |
 | **P-56** (§5.18) | **No script pipes into `grep -q`.** With `pipefail`, a match is sometimes reported as a failure. Use `grep -q … <<<"$(command)"` | `test-no-early-exit-pipes.sh` |
 | **P-57** (§5.19) | **From the first commit:** no password in a compose file, not even a local one (generate it into an ignored `.env`); `npm ci --ignore-scripts`; workflow permissions per job, not per workflow | SonarCloud is green on `main`, not only on pull requests |
+| **P-58** (§5.20) | **Nothing important depends on a schedule alone.** GitHub starts scheduled runs hours late, or drops them. Use an event as the main trigger | The schedule has fired once, or the docs say it hasn't |
+| **P-59** (§5.21) | **No value that belongs to one owner is hidden in the code**: usernames in CODEOWNERS, app IDs and logins, image labels. List them in the accounts guide, or make them bootstrap inputs **[+]** | Search the repo for the owner's name and app ID; each hit is in the list |
+| **P-60** (§5.21) | Every few merges, compare **all** documents with the code, and record the commit checked at the top of this file. A docs agent that sees one pull request at a time misses what others made untrue | The "Last checked" commit is recent |
 | **P-46** (§5.15) | A spec is approved when it is on `main`. The template's status says that, and agents don't stop at the word "Draft" | |
 | **P-24c** (§5.5c) | Every agent that pushes first runs the full checks for what it changed (lint, tests, at least the affected module's `verify`) | |
 
@@ -200,7 +204,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-24b** (§4) | MockMvc tests pass query values with `.param(...)`, never pre-encoded in the URL string. User text that reaches a request URL in the UI is guarded by a validating regex that throws, then encoded (SonarCloud's request-forgery rule) | |
 | **P-24d** (§4) | Text limits count **code points** in the UI, the API and the database. `@Size` and JavaScript's `length` count UTF-16 units, so the layers disagree on emoji | A boundary test with emoji on both sides |
 | **P-40** (§1.6) | Re-run a failed job **once**, and only for a clearly temporary cause such as a registry limit or a network error. If the same cause returns in another job, fix it for good instead | |
-| **P-47** (§9.2) | Bash runs with `set -euo pipefail`, and never pipes into `grep -q`: the early exit makes the left side fail at random. Read the output into a variable, then `grep -q … <<<"$var"`. shellcheck runs in CI from the first script | A CI search of `*.sh` and `*.yml` for a pipe into `grep -q` finds nothing **[+]** |
+| **P-47** (§9.2) | Bash runs with `set -euo pipefail`, following P-56. shellcheck runs in CI from the first script | |
 | **P-48** (§9.2) | Load scripts reuse connections. One connection per request runs out of local ports after about 28,000 requests and looks like an app failure | The load run answers every request |
 
 ### 4.5 Hosting and deploy
@@ -305,7 +309,8 @@ Shared requirements for every agent:
 - **R-AGT-11:** pinned `anthropics/claude-code-action`, `claude_code_oauth_token`, `--agent <name>`,
   a minimal `--allowedTools`, and minimal job `permissions:`.
 - **R-AGT-12:** the rules in §4.3 apply.
-- **R-AGT-13:** the kill switch `vars.AGENTS_ENABLED == 'true'` is in every agent job's `if:`.
+- **R-AGT-13:** the kill switch `vars.AGENTS_ENABLED == 'true'` is in every agent job's `if:`,
+  and in every gate that can act, the deploy gate included **[+]** (§5.22).
 - **R-AGT-14:** guard hooks in `.claude/hooks/` block:
   - edits to `.github/`, `.claude/`, `infra/`, `config/`, `CLAUDE.md` and `AGENTS.md`;
   - secrets in files;
@@ -333,7 +338,7 @@ Shared requirements for every agent:
 |---|---|
 | R-IAC-1 | `infra/` root with `modules/github` (repo settings, ruleset, labels, variables, environments), `modules/render` (one Postgres instance and two web services; P-25 to P-27, P-41) and `modules/sentry` (project, client key; P-6, using `dsn["public"]`) |
 | R-IAC-2 | `iac.yml`: fmt, validate and tflint; plan on PRs; apply on push to `main` for `infra/**` only when the actor is in `PROD_APPROVERS`; `workflow_dispatch(apply=false)` checks for drift. One run at a time |
-| R-IAC-3 | `infra/bootstrap.sh`: the one-time laptop run (P-5, P-7, P-8, P-10), passing `"$@"` to `terraform plan` so `-replace` works, and `--check` for the §3 checks |
+| R-IAC-3 | `infra/bootstrap.sh`: the one-time laptop run (P-5, P-7, P-8, P-10), using the same settings as `iac.yml` so a laptop run changes nothing by surprise **[+]**, passing `"$@"` to `terraform plan` so `-replace` works, and `--check` for the §3 checks |
 | R-IAC-4 | `require_environment_approval` (default `true`) controls the reviewers on `production` and `infrastructure` (D-13). When `false`, the `PROD_APPROVERS`, staging-first and signature checks still apply |
 
 ### 6.6 Observability
@@ -413,7 +418,11 @@ proven on their real events before that.
 | The first request takes minutes | A cold start without the class-data archive, or the archive is missing from the image. Up to a minute is normal | P-51, P-35 |
 | The app restarts under load | Memory over 512 MB | P-38 |
 | Everything fails about a month after setup | The free database expired | P-41 |
-| A script fails at random in CI | `… \| grep -q` with `pipefail` | P-47 |
+| A script fails at random in CI | `… \| grep -q` with `pipefail` | P-56 |
+| SonarCloud says "Project doesn't exist" | The project is still private there | P-57 |
+| A sleeping site answers 502 for a minute or more | Render, before the service wakes. Try again for 6 minutes before calling it an outage | R-OBS-3 |
+| A scheduled workflow never runs, or runs hours late | GitHub starts schedules late | P-58 |
+| *Spec merged* fails after a spec merge | No gatekeeper app, or its key or ID is wrong. Add `agent:implement` by hand | P-59 |
 
 Re-run a failed job once at most (P-40). A second failure needs a diagnosis.
 
@@ -437,7 +446,10 @@ Re-run a failed job once at most (P-40). A second failure needs a diagnosis.
 - **Nobody has rebuilt the setup from this file alone yet.** Its rules come from problems met while
   building and running the reference repository. The items marked **[+]** are new, and untested there.
 - **Agent mode for the gates has never run live** in the reference repository. Its scripts are
-  tested, but every gate there is `human`.
+  tested, but every gate there is `human`. The circuit breaker has never opened a real issue.
+- **`bootstrap.sh --check` doesn't exist in the reference repository**, and its bootstrap doesn't skip the services when
+  there is no image yet. Both are **[+]** items. Until you build them, do the §3 checks by hand.
+- **The database replacement has not been rehearsed** (P-41).
 - **The rollback has run on staging, never after a real production failure** (R-DEP-2).
 - **502 errors on 2026-12-24 and 2026-12-25 were never explained.** On 2026-12-26 sleeping free services answered
   502 for over a minute and then woke by themselves (§6.5), which may be the same thing. Sizing the JVM (P-38) is

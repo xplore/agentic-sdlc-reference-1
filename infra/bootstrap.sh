@@ -107,7 +107,7 @@ secret TF_API_TOKEN            "HCP Terraform user or team token"
 secret TF_GITHUB_TOKEN         "GitHub fine-grained PAT for Terraform (this repo: Administration, Environments, Variables, Issues, Contents: read/write)"
 secret GHCR_READ_TOKEN         "GitHub classic PAT with read:packages (Render pulls the image with it)"
 secret RENDER_API_KEY          "Render API key"
-secret RELEASE_PLEASE_TOKEN    "GitHub fine-grained PAT for releases (this repo: Contents + Pull requests: read/write)"
+secret RELEASE_PLEASE_TOKEN    "GitHub fine-grained PAT for releases (this repo: Contents, Pull requests, Issues: read/write)"
 secret SENTRY_AUTH_TOKEN       "Sentry auth token (leave empty to skip Sentry)"
 secret SENTRY_READ_TOKEN       "Sentry read-only token for the ops agent (event:read, project:read, org:read; empty to skip)"
 

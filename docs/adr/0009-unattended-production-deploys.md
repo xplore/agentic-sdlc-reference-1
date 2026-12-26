@@ -44,7 +44,7 @@ from `iac.yml` and apply.
 ## Alternatives considered
 
 - **Keep the approval step.** Rejected by the owner: every release waited for one person.
-- **Let the gatekeeper app approve deploys** (agent mode for the production gate, #78). Not built
-  yet. It would add an independent check and could replace this decision later.
+- **Let the gatekeeper app approve deploys** (agent mode for the production gate, #78). Built
+  since, but switched off and never used live. It would add an independent check and could replace this decision later.
 - **Remove the reviewers by hand in GitHub settings.** Rejected: Terraform would put them back,
   and the change would not be recorded.

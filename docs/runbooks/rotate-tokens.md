@@ -11,8 +11,9 @@ may have leaked. Rotation never needs a code change.
 | `GHCR_READ_TOKEN` | GitHub classic token, `read:packages` | Yes (`TF_VAR_ghcr_read_token`): apply to update Render's registry credential |
 | `RELEASE_PLEASE_TOKEN` | GitHub fine-grained tokens | No |
 | `RENDER_API_KEY` | Render, Account settings, API keys | Yes |
-| `SENTRY_AUTH_TOKEN` | Sentry, Settings, Auth tokens | Yes |
+| `SENTRY_AUTH_TOKEN` | Sentry, Settings, Account, Personal Tokens (an organization token can't create projects) | Yes |
 | `SENTRY_READ_TOKEN` | Sentry, Settings, Auth tokens (read scopes) | No |
+| `GATEKEEPER_PRIVATE_KEY` (optional) | GitHub, Settings, Developer settings, GitHub Apps, your app, Private keys. Then run *Gatekeeper check* | No |
 
 ## Steps
 

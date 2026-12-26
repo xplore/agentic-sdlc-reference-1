@@ -10,11 +10,12 @@ SBOM, deploy to staging, smoke test. Check the run summary for the image digest.
 Prerequisites: you are in `PROD_APPROVERS`; the version deployed to staging successfully.
 
 1. *Actions, Deploy, Run workflow.* Environment `production`, version `vX.Y.Z`.
-2. A *preflight* job runs first, before any approval is requested. It checks the environment
+2. A *preflight* job runs first. It checks the environment
    name, that the version looks like `v1.2.3` (with the `v`), that you are an approver, that
    the release tag exists, that the version passed staging (production only), and that the
-   image exists. If it fails, fix the request and run again; no approval is wasted.
-3. After the approval, the deploy job repeats its checks, in order: you are an approver, the
+   image exists. If it fails, fix the request and run again.
+3. The deploy job (which first waits for a reviewer only if `require_environment_approval` is `true`; it is `false` here)
+   repeats its checks, in order: you are an approver, the
    version passed staging, the image is signed by this repo's release workflow. Then it
    deploys **by digest** and runs the read-only smoke test.
 4. Confirm: the run is green, *Deployments, production* shows the version, and

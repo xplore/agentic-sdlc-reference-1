@@ -12,10 +12,11 @@ All agents share `CLAUDE.md`. The roster and its limits are summarised in `AGENT
 | spec-writer | `agent-spec.yml` | label `agent:spec` | contents, issues, PRs: write | edit files, `git add specs/*`, push `claude/*`, `gh pr create` |
 | implementer | `agent-implement.yml` | label `agent:implement` | contents, issues, PRs: write | edit files, `./mvnw`, `npm --prefix web`, push `claude/*`, `gh pr create` |
 | reviewer (+ test-engineer, security-reviewer as subagents) | `agent-review.yml` | PR opened, updated or ready | PRs: write; contents: read | read code, `gh pr view/diff/comment`, inline comments |
-| ci-fixer | `agent-ci-fixer.yml` | CI failed on a `claude/*` PR | contents, PRs: write; actions: read | edit files, `./mvnw`, `gh run view`, push `claude/*` |
+| ci-fixer | `agent-ci-fixer.yml` | CI failed on a `claude/*` PR | contents, issues, PRs: write; actions: read | edit files, `./mvnw`, `gh run view`, push `claude/*` |
 | docs-writer | `agent-docs.yml` | PR merged to `main` | contents, PRs: write | edit files, push `claude/docs-*`, `gh pr create` |
 | release-manager | `agent-release-notes.yml` | release-please PR opened or updated | PRs: write | `git log/tag/show`, `gh pr view/comment` |
 | ops-investigator | `agent-ops.yml` | daily, or run manually with a question | issues: write; actions: read | reads `ops-context/` files collected beforehand; `gh run view`, `gh issue create/comment`. No network, no secrets |
+| gatekeeper | `gate-spec.yml`, `gate-merge.yml` | only when that gate is `shadow` or `agent`, after the fixed rules pass | read only | reads the PR and answers; a script acts on the answer |
 | (interactive) | `agent-mention.yml` | `@claude` in a comment by a trusted author | contents, issues, PRs: write | edit files, `./mvnw`, push `claude/*` |
 
 What none of them can do, whatever they are told: push to `main`, force-push, merge, approve,

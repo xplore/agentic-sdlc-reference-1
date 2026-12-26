@@ -49,7 +49,7 @@ That machine was faster than the first run's, so compare the gains between runs,
 
 **On Render (AC7), v0.19.0, after 36 idle minutes:** the whole ops check took 61 s. It woke both environments in
 parallel and then ran every health probe, so neither took longer than 61 s to wake, against 162 s and 180 s before.
-One sample. From the next release the check prints each environment's time in its log.
+One sample. The check now prints each environment's time in its log.
 
 **First run.** These numbers come from the first `Startup time` run (commit 6a9ccc4), at 0.5 CPU, median of 3 runs,
 **before `-XX:TieredStopAtLevel=1` became the default**. The "After" column is the CDS image with one option added, as

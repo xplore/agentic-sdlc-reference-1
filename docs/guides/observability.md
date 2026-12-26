@@ -40,7 +40,8 @@ flag too. Numbers and reasons are in [jvm-memory.md](jvm-memory.md).
   newest result on `main` is a failure (`tools/ops/failed-checks.sh`, even if the check isn't
   required; the agent opens an issue for each unless an open issue already names it), and unresolved
   Sentry issues (with a read-only token that only that step sees). Per environment it calls
-  `/actuator/info` first (240 s limit, so a cold start is not mistaken for a hang), then
+  `/actuator/info` first (240 s limit, so a cold start is not mistaken for a hang; a 502 or no answer is tried again for 6 minutes, because
+  a sleeping free service can answer 502 before it wakes), then
   `/actuator/health` (90 s limit) and each health component alone (15 s limit), recording the seconds each
   took. The two environments are checked in parallel. The agent then reads those
   files and opens or updates an issue for each problem, mapped to the code, with reproduction

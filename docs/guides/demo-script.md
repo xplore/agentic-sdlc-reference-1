@@ -5,8 +5,8 @@ part of the system. Allow about an hour for the full flow on issue #2; the other
 minutes each once you know the moves.
 
 Before you start: complete [accounts.md](accounts.md) (`make bootstrap`), so `AGENTS_ENABLED`
-is `true` and staging exists. The demo issues were opened before the agents were switched on,
-so start each one by running triage by hand:
+is `true` and staging exists. **In this repo the issues below are already built and closed**, so open new ones like
+them. Triage starts by itself on a new issue. If an issue was opened while the agents were off, run it by hand:
 
 ```bash
 gh workflow run agent-triage.yml -f issue=<number>
@@ -31,7 +31,7 @@ gh workflow run agent-triage.yml -f issue=<number>
 2. **Spec.** Add the label `agent:spec`. A spec PR appears with `specs/001-*.md`. Walk through
    the acceptance criteria, out-of-scope list and risks (the migration). Ask for a change with
    an `@claude` review comment to show iteration. **Merge it: Gate 1.**
-3. **Implement.** Add `agent:implement`. The implementer works on `claude/2-due-dates`:
+3. **Implement.** Merging the spec adds `agent:implement` (add it yourself without the gatekeeper app). The implementer works on `claude/2-due-dates`:
    migration `V2__...`, domain method, API, UI, tests named after each criterion. Show its
    "started" comment on the issue and the live run under *Actions*.
 4. **Verify.** On the PR: CI gates, the AI review with inline comments, the acceptance-criteria
