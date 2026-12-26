@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.18.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.17.1...v0.18.0) (2026-12-26)
+
+
+### Features
+
+* **deploy:** size the JVM explicitly for the 512 MB container ([#132](https://github.com/xplore/agentic-sdlc-reference-1/issues/132)) ([b75ab29](https://github.com/xplore/agentic-sdlc-reference-1/commit/b75ab2989092da3190df33a883e30cc0537ea35f))
+* **gates:** start the agents from the gatekeeper app's hand-offs ([#134](https://github.com/xplore/agentic-sdlc-reference-1/issues/134)) ([44d7260](https://github.com/xplore/agentic-sdlc-reference-1/commit/44d72606720fd42d101b94c7e2ef353a3d37a63f))
+* **infra:** make the environment approval step optional ([#129](https://github.com/xplore/agentic-sdlc-reference-1/issues/129)) ([4daa1e6](https://github.com/xplore/agentic-sdlc-reference-1/commit/4daa1e634ef1a92d193687d7aa0905ef691eee60))
+
+
+### Bug fixes
+
+* **infra:** give the OpenTelemetry agent enough metaspace ([#133](https://github.com/xplore/agentic-sdlc-reference-1/issues/133)) ([4823b79](https://github.com/xplore/agentic-sdlc-reference-1/commit/4823b79474500b3554a6456c29ee4a614843dbd5))
+
+
+### Documentation
+
+* **adr:** record the move to unattended deploys ([#131](https://github.com/xplore/agentic-sdlc-reference-1/issues/131)) ([8a32803](https://github.com/xplore/agentic-sdlc-reference-1/commit/8a32803ad268386ebcfd70c1a5b5b35d164dd7c9))
+* describe per-component timing in the ops check ([#125](https://github.com/xplore/agentic-sdlc-reference-1/issues/125)) ([9c3bd03](https://github.com/xplore/agentic-sdlc-reference-1/commit/9c3bd03a137985af8bb08a89cfa755b18c732aee))
+* **spec:** make the JVM memory criteria measurable ([#130](https://github.com/xplore/agentic-sdlc-reference-1/issues/130)) ([7e2c8b4](https://github.com/xplore/agentic-sdlc-reference-1/commit/7e2c8b43b81eefa417fbb52bc9321434867d201d))
+* **spec:** size the JVM for the 512 MB container ([#127](https://github.com/xplore/agentic-sdlc-reference-1/issues/127)) ([7492763](https://github.com/xplore/agentic-sdlc-reference-1/commit/7492763d76c876d0c072caa2e706d81a1a8c88db))
+
 ## [0.17.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.17.0...v0.17.1) (2026-12-25)
 
 
