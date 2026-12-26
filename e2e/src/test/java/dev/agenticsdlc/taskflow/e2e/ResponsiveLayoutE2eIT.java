@@ -187,7 +187,12 @@ class ResponsiveLayoutE2eIT {
       }
       default -> {
         button(item, "Edit \"" + title + "\"").click();
-        assertInsideViewport(exactButton(item, "Save"), exactButton(item, "Cancel"));
+        // In edit mode the title lives in an input value, so the text filter on `item` no longer
+        // matches; scope to the edit form instead.
+        Locator form =
+            page.getByRole(
+                AriaRole.FORM, new Page.GetByRoleOptions().setName("Edit \"" + title + "\""));
+        assertInsideViewport(exactButton(form, "Save"), exactButton(form, "Cancel"));
       }
     }
     assertFits();
@@ -271,7 +276,8 @@ class ResponsiveLayoutE2eIT {
     openAt(1280);
     Number mainWidth =
         (Number) page.evaluate("document.querySelector('main').getBoundingClientRect().width");
-    assertThat(mainWidth.doubleValue()).isLessThanOrEqualTo(720.0);
+    // max-width 720px content box plus 1rem padding on each side
+    assertThat(mainWidth.doubleValue()).isLessThanOrEqualTo(752.0);
     assertFits();
   }
 
