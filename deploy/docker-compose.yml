@@ -1,4 +1,6 @@
-# Local stack: Postgres + the app image. Usage: make up (builds the JAR and image first)
+# Local stack: Postgres + the app image. Usage: make up (builds the JAR and image first).
+# The database password is random, per machine: deploy/local-env.sh writes it to deploy/.env, which
+# compose reads by itself and git ignores.
 name: taskflow
 services:
   db:
@@ -6,7 +8,7 @@ services:
     environment:
       POSTGRES_DB: taskflow
       POSTGRES_USER: taskflow
-      POSTGRES_PASSWORD: taskflow   # local development only
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run deploy/local-env.sh first}
     ports: ["5432:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U taskflow"]
@@ -20,7 +22,7 @@ services:
     environment:
       DATABASE_URL: jdbc:postgresql://db:5432/taskflow
       DATABASE_USERNAME: taskflow
-      DATABASE_PASSWORD: taskflow
+      DATABASE_PASSWORD: ${DB_PASSWORD:?run deploy/local-env.sh first}
     ports: ["8080:8080"]
     depends_on:
       db:

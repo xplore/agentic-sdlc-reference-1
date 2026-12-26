@@ -389,6 +389,11 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   check, and nothing looked at the results on `main`.
 - *Avoid:* look at every check on `main` after the first few merges. The daily ops check now collects the failed ones
   (`tools/ops/failed-checks.sh`) and opens an issue for each new one.
+- *Reading it took longer than fixing it:* the project was imported while the repository was private, and it stayed
+  private on SonarCloud after the repository became public. Its API then says "Project doesn't exist" to anyone not
+  signed in. Make it public there too (*Administration, Permissions*), and allow `sonarcloud.io` in the agent's network.
+- *The five findings:* a database password in `docker-compose.yml` (twice), `npm ci` without `--ignore-scripts`
+  (twice), and a workflow-wide read permission. The local password is now random (`deploy/local-env.sh`).
 
 ## 6. Render free tier
 

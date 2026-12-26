@@ -5,7 +5,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
-(cd "$here" && { [ -d node_modules ] || npm ci --no-audit --no-fund; })
+"$here/install.sh"
 
 export MMDC="$here/node_modules/.bin/mmdc"
 export MERMAID_CACHE="${MERMAID_CACHE:-$root/tools/docs/.cache}"

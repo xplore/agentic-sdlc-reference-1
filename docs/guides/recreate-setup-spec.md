@@ -105,7 +105,7 @@ exact scopes. It must never collect the values itself.
 | Render | `RENDER_API_KEY`, `RENDER_OWNER_ID` | Account API key; owner id `usr-…` or `tea-…` |
 | Sentry | `SENTRY_AUTH_TOKEN`, organization and team slugs, region | A **personal** token: `project:admin`, `project:read`, `org:read`, `team:read`. **P-6** |
 | Sentry (optional) | `SENTRY_READ_TOKEN` | `event:read`, `project:read`, `org:read`, for the ops data-collection step only |
-| SonarCloud | GitHub App installation | Import the repo; automatic analysis |
+| SonarCloud | GitHub App installation | Import the repo; automatic analysis. When the repo becomes public, also make the project public in SonarCloud (*Administration, Permissions*), or no agent can read its findings (§5.19) |
 | GitHub App, gatekeeper (optional) | App ID, `GATEKEEPER_PRIVATE_KEY` | Only for R-GATE. Contents, Pull requests, Issues: write; Actions: write as well before the deploy gate may be `agent`. **No Workflows permission** |
 
 Free-tier limits to plan around. Check them again on the provider's site, because they change:
@@ -182,6 +182,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-45** (§5.13) | One writer per branch at a time. The CI fixer pushes to `claude/*` branches when CI fails, so a person or another session fetches before pushing, and keeps one fix rather than merging two. The mention agent may push a new branch without a PR; someone opens it | |
 | **P-55** (§5.17) | **Scripts that read GitHub are run against the real repository before they merge**, read-only, besides their tests with a fake `gh`. Read every list to its last page: the head of `main` collects a check run for each skipped job in the repository and passes 100 within minutes | The PR shows the script's real output |
 | **P-56** (§5.18) | **No script pipes into `grep -q`.** With `pipefail`, a match is sometimes reported as a failure. Use `grep -q … <<<"$(command)"` | `test-no-early-exit-pipes.sh` |
+| **P-57** (§5.19) | **From the first commit:** no password in a compose file, not even a local one (generate it into an ignored `.env`); `npm ci --ignore-scripts`; workflow permissions per job, not per workflow | SonarCloud is green on `main`, not only on pull requests |
 | **P-46** (§5.15) | A spec is approved when it is on `main`. The template's status says that, and agents don't stop at the word "Draft" | |
 | **P-24c** (§5.5c) | Every agent that pushes first runs the full checks for what it changed (lint, tests, at least the affected module's `verify`) | |
 

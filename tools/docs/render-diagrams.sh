@@ -5,7 +5,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 cd "$here"
-[ -d node_modules ] || npm ci --no-audit --no-fund
+./install.sh
 cfg="$(mktemp)"
 if [ -n "${CHROME_PATH:-}" ]; then
   printf '{"executablePath":"%s","args":["--no-sandbox"]}' "$CHROME_PATH" > "$cfg"
