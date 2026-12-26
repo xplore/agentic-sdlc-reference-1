@@ -16,14 +16,17 @@ access and no secrets; do not try to fetch anything else.
 
 1. Read `ops-context/*-health.json` and `*-info.json`. A non-200 status, a status other than `UP`,
    or staging and production versions you cannot explain is a problem. Render's free tier sleeps,
-   so a single slow but successful response is not.
+   so a single slow but successful response is not. Nor is an info file with a `first_error` that
+   ends in status 200: the service was waking up. Give its `seconds_until_answer` in your final
+   message, and write no issue.
 2. Read `ops-context/deploy-runs.json` for recent failed deploys.
 3. Read `ops-context/main-checks.json`: the checks whose newest result on `main` is a failure, with
    the commit. Each one is a problem, even if it is not a required check. If an open issue already
    names that check, leave it alone: no daily comment.
 4. Read `ops-context/sentry-issues.json` (it may say Sentry is not configured).
 5. For each problem, search GitHub issues for an existing one (`gh issue list --search`, matching
-   the Sentry short id or the exception type). Comment on the existing issue if found; otherwise
+   the Sentry short id or the exception type). Comment on the existing issue if found (never for a check of
+   step 3); otherwise
    create one with the `type:bug` and `needs-triage` labels containing:
    - impact (event and user counts, environments), first and last seen
    - the culprit mapped to files in this repo (use Read/Grep), a hypothesis of the cause and

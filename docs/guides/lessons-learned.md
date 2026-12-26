@@ -442,6 +442,11 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 - *Avoid:* measure at 0.1 CPU before the first deploy. That CI run came within the range Render showed, so the
   problem could have been seen on day one.
 
+- *Also* (#171): on 2026-12-26 both sleeping services answered an instant 502 for at least 80 seconds, then woke in
+  under a minute with nothing changed. The daily check probed once and reported an outage. It now tries again for
+  6 minutes and records how long the errors lasted. A visitor in that time sees Render's error page. Why Render
+  answered 502 instead of holding the request is not known; the 502s of 2026-12-24 and 2026-12-25 may be the same.
+
 **6.6 The JVM's default sizing didn't fit 512 MB.**
 - *Root cause:* `MaxRAMPercentage=75` allows a 384 MB heap. Class metadata, compiled code, thread stacks
   and buffers come on top of that, so the total could pass the limit.
