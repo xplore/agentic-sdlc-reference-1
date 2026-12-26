@@ -16,15 +16,13 @@ curl_opts=(-s -o /dev/null -w '%{http_code}\n' --max-time 10 --proto '=http,http
 end=$((SECONDS + duration))
 # Creates are paced on worker 1 (about 20/min) to stay under the create rate limit, so 429s stay rare.
 worker() {
-  local n=$1 i=0 last_create=0 path
+  local n=$1 i=0 last_create=0
   while ((SECONDS < end)); do
     i=$((i + 1))
-    case $((i % 3)) in
-      0) path="/api/tasks" ;;
-      1) path="/api/tasks?q=task" ;;
-      *) path="/actuator/health" ;;
-    esac
-    curl "${curl_opts[@]}" "${base_url}${path}" >>"${out_dir}/codes.${n}"
+    # One curl for three GETs reuses one connection. A new connection per request used up the
+    # ephemeral ports (about 28k) within the minute and produced connection failures (000).
+    curl "${curl_opts[@]}" "${base_url}/api/tasks" "${base_url}/api/tasks?q=task" \
+      "${base_url}/actuator/health" >>"${out_dir}/codes.${n}"
     if ((n == 1 && SECONDS - last_create >= 3)); then
       last_create=${SECONDS}
       curl "${curl_opts[@]}" -X POST "${base_url}/api/tasks" \
