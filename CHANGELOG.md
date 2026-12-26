@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.24.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.24.0...v0.24.1) (2026-12-26)
+
+
+### Bug fixes
+
+* **agents:** avoid repeated test code and misleading error messages ([#199](https://github.com/xplore/agentic-sdlc-reference-1/issues/199)) ([3910298](https://github.com/xplore/agentic-sdlc-reference-1/commit/39102983935a939031cf409a4b9409498026c318))
+* **agents:** make the reviewer show what the screen does after every action ([#191](https://github.com/xplore/agentic-sdlc-reference-1/issues/191)) ([54bc27c](https://github.com/xplore/agentic-sdlc-reference-1/commit/54bc27c13384ede43ae8839cc365fadde8e210aa))
+* **ui:** keep new task form text when create fails ([#198](https://github.com/xplore/agentic-sdlc-reference-1/issues/198)) ([228990f](https://github.com/xplore/agentic-sdlc-reference-1/commit/228990f711f6810027b485933372ddd30ee17202))
+
+
+### Documentation
+
+* **spec:** keep new task form text when saving fails ([#197](https://github.com/xplore/agentic-sdlc-reference-1/issues/197)) ([02656c8](https://github.com/xplore/agentic-sdlc-reference-1/commit/02656c85016bd8ae2cc25a3dbd1d21c268a82898))
+
 ## [0.24.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.23.0...v0.24.0) (2026-12-26)
 
 
