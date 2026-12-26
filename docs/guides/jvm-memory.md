@@ -31,6 +31,8 @@ if the peak thread count is unreadable or above 40.
 Check it with `deploy/memory-check.sh <image>` and `deploy/test-memory-check.sh <image>`. Both need Docker (cgroup v2).
 Variants: `APP_ENV` adds `docker run` words (for example `-e SENTRY_DSN=...`), `JDK_OPTS` adds to `JDK_JAVA_OPTIONS`.
 
+The load reuses connections. The numbers below were measured before that, with one connection per request.
+
 ## Raw numbers (GitHub runner, 60 s, about 21,000 to 22,000 requests per run, 99.9% HTTP 200, the rest 201)
 
 Values are NMT "committed" at exit, except the peaks, which come from `memory.peak`.
