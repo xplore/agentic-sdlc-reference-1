@@ -20,6 +20,29 @@ probe() { # name, url, [max seconds]
   echo "$1: HTTP ${meta% *} in ${meta#* } s"
 }
 
+# A sleeping free-tier service can answer 502 at once, for a minute or more, before it wakes (#171).
+# So a gateway error or no answer is tried again for WAKE_SECONDS, and how long it lasted is recorded.
+wake() { # name, url
+  local start=${SECONDS} limit="${WAKE_SECONDS:-360}" first="" code tries=0 left
+  while :; do
+    # Never past the limit: a hanging site must leave time in the job to report it.
+    left=$((limit - (SECONDS - start)))
+    ((left <= 240)) || left=240
+    ((left >= 1)) || left=1
+    probe "$1" "$2" "${left}"
+    tries=$((tries + 1))
+    code=$(jq -r .http_status "${out}/$1.json")
+    [[ "${code}" =~ ^(502|503|504|000)$ ]] || break
+    first="${first:-${code}}"
+    sleep "${WAKE_PAUSE:-15}"
+    ((SECONDS - start < limit)) || break
+  done
+  jq --arg first "${first}" --argjson tries "${tries}" --argjson waited "$((SECONDS - start))" \
+    '. + {attempts: $tries, first_error: $first, seconds_waited: $waited}' "${out}/$1.json" > "${out}/$1.tmp"
+  mv "${out}/$1.tmp" "${out}/$1.json"
+  [[ -z "${first}" ]] || echo "$1: first answered ${first}, now ${code} after ${tries} attempts and $((SECONDS - start)) s"
+}
+
 probe_environment() { # staging|production
   local env="$1" var="${1^^}_URL" url component
   url="${!var:-}"
@@ -28,7 +51,7 @@ probe_environment() { # staging|production
   # Info first: it touches no dependency, so it wakes a sleeping free-tier instance and a slow
   # cold start isn't mistaken for a hanging health check. Cold starts of about 160 s were seen
   # on #119, hence the long limit; the recorded seconds show how long the wake-up took.
-  probe "${env}-info" "${url}/actuator/info" 240
+  wake "${env}-info" "${url}/actuator/info"
   probe "${env}-health" "${url}/actuator/health"
   # Each component alone, so a hanging health endpoint names its culprit (#119). 404 = not present.
   for component in db diskSpace ping ssl livenessState readinessState; do

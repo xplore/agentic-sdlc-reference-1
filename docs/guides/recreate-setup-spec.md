@@ -341,7 +341,7 @@ Shared requirements for every agent:
 |---|---|
 | R-OBS-1 | Sentry Java SDK, with the DSN from Terraform passed in as an environment variable; the release is set to the app version |
 | R-OBS-2 | OpenTelemetry Java agent in the image, off unless an endpoint is configured. Terraform sets the larger metaspace cap with it (P-38) |
-| R-OBS-3 | `tools/ops/collect.sh` gathers health with timings (P-35), Sentry issues, recent deploys and **failed checks on `main`** (§5.19) into files for the ops agent (P-33) |
+| R-OBS-3 | `tools/ops/collect.sh` gathers health with timings (P-35), trying again for 6 minutes on a 502 from a sleeping service (§6.5), Sentry issues, recent deploys and **failed checks on `main`** (§5.19) into files for the ops agent (P-33) |
 
 ### 6.7 Documentation
 
@@ -438,7 +438,8 @@ Re-run a failed job once at most (P-40). A second failure needs a diagnosis.
 - **Agent mode for the gates has never run live** in the reference repository. Its scripts are
   tested, but every gate there is `human`.
 - **The rollback has run on staging, never after a real production failure** (R-DEP-2).
-- **A set of 502 errors on 2026-12-24 and 2026-12-25 was never explained.** Sizing the JVM (P-38) is
+- **502 errors on 2026-12-24 and 2026-12-25 were never explained.** On 2026-12-26 sleeping free services answered
+  502 for over a minute and then woke by themselves (§6.5), which may be the same thing. Sizing the JVM (P-38) is
   sensible anyway, but isn't claimed to be the fix.
 - **Free-tier limits and default policies change.** Check §3 and P-37 on the day you start.
 
