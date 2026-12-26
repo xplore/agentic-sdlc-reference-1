@@ -197,6 +197,7 @@ describe('App', () => {
       .mockReturnValueOnce(Promise.resolve(new Response(null, { status: 204 })));
     render(<App />);
     await userEvent.click(await screen.findByRole('button', { name: /delete "write spec"/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
     await waitFor(() => expect(screen.queryByText('Write spec')).not.toBeInTheDocument());
   });
 

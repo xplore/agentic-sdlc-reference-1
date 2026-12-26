@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { tasksApi, type NewTask, type Task, type TaskEdit, type TaskSort, type TaskStatus } from './api/tasks';
+import { flushSync } from 'react-dom';
+import {
+  ApiError,
+  tasksApi,
+  type NewTask,
+  type Task,
+  type TaskEdit,
+  type TaskSort,
+  type TaskStatus,
+} from './api/tasks';
 import { AssigneeFilter } from './components/AssigneeFilter';
 import { SortSelect } from './components/SortSelect';
 import { TagManager } from './components/TagManager';
@@ -23,6 +32,9 @@ const mergeLoaded = (loaded: Task[], current: Task[]) => [
 export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Polite announcement of a finished delete; always rendered so screen readers pick up changes.
+  const [status, setStatus] = useState('');
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   // The latest search text, readable from timers and callbacks that would otherwise see a stale render.
@@ -264,11 +276,30 @@ export default function App() {
     if (searchedRef.current) reload();
   };
 
-  const remove = (id: string) =>
-    run(async () => {
+  // Resolves false after showing the error, so the confirmation stays open.
+  const remove = async (id: string): Promise<boolean> => {
+    // Captured now: the task may leave the list before the answer arrives.
+    const title = tasks.find((t) => t.id === id)?.title ?? '';
+    setError(null);
+    setStatus('');
+    try {
       await tasksApi.remove(id);
+    } catch (e) {
+      // 404: the task is already gone, which is what the user wanted.
+      if (!(e instanceof ApiError && e.status === 404)) {
+        setError(`Could not delete "${title}". Reason: ${messageOf(e)}`);
+        return false;
+      }
+    }
+    const focusWasInPanel = document.activeElement?.closest('.delete-confirm') != null;
+    // Flushed so the panel is gone before focus moves; otherwise removal would drop focus on body.
+    flushSync(() => {
       setTasks((prev) => prev.filter((t) => t.id !== id));
+      setStatus(`Deleted "${title}".`);
     });
+    if (focusWasInPanel) statusRef.current?.focus();
+    return true;
+  };
 
   if (managingTags) {
     return (
@@ -310,6 +341,9 @@ export default function App() {
           {error}
         </p>
       )}
+      <p role="status" tabIndex={-1} ref={statusRef}>
+        {status}
+      </p>
       <TaskSearch
         value={query}
         onChange={(value) => {
