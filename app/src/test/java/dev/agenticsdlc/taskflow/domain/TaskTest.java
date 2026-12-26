@@ -18,6 +18,46 @@ class TaskTest {
   }
 
   @Test
+  void editChangesTitleAndDescriptionOnly() {
+    Clock later = Clock.fixed(Instant.parse("2026-06-16T10:00:00Z"), ZoneOffset.UTC);
+    Task task = Task.create("old", "old text", LocalDate.parse("2026-06-20"), "ann", clock);
+
+    task.edit("  new  ", "new text", later);
+
+    assertThat(task.getTitle()).isEqualTo("new");
+    assertThat(task.getDescription()).isEqualTo("new text");
+    assertThat(task.getUpdatedAt()).isEqualTo(Instant.parse("2026-06-16T10:00:00Z"));
+    assertThat(task.getCreatedAt()).isEqualTo(Instant.parse("2026-06-15T23:59:00Z"));
+    assertThat(task.getStatus()).isEqualTo(TaskStatus.TODO);
+    assertThat(task.getDueDate()).isEqualTo(LocalDate.parse("2026-06-20"));
+    assertThat(task.getAssignee()).isEqualTo("ann");
+  }
+
+  @Test
+  void editRejectsBlankTitleAndChangesNothing() {
+    Task task = Task.create("old", "text", clock);
+
+    assertThatThrownBy(() -> task.edit("  ", "x", clock))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> task.edit(null, "x", clock))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    assertThat(task.getTitle()).isEqualTo("old");
+    assertThat(task.getDescription()).isEqualTo("text");
+  }
+
+  @Test
+  void editClearsDescriptionWhenEmpty() {
+    Task task = Task.create("t", "text", clock);
+    task.edit("t", "", clock);
+    assertThat(task.getDescription()).isNull();
+
+    task = Task.create("t", "text", clock);
+    task.edit("t", null, clock);
+    assertThat(task.getDescription()).isNull();
+  }
+
+  @Test
   void overdueWhenPastDueAndTodoOrInProgress() {
     Task todo = due("2026-06-14");
     Task inProgress = due("2026-06-14");

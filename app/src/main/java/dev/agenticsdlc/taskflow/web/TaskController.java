@@ -11,6 +11,7 @@ import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateAssigneeRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateDueDateRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateStatusRequest;
 import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateTagsRequest;
+import dev.agenticsdlc.taskflow.web.TaskDtos.UpdateTaskRequest;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -96,6 +97,11 @@ class TaskController {
                 request.tags(),
                 request.assignee()));
     return ResponseEntity.created(URI.create("/api/tasks/" + created.id())).body(created);
+  }
+
+  @PutMapping("/{id}")
+  TaskResponse edit(@PathVariable UUID id, @Valid @RequestBody UpdateTaskRequest request) {
+    return toResponse(service.edit(id, request.title(), request.description(), request.version()));
   }
 
   @PutMapping("/{id}/status")

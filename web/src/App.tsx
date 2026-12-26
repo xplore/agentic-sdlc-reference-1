@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { tasksApi, type NewTask, type Task, type TaskSort, type TaskStatus } from './api/tasks';
+import { tasksApi, type NewTask, type Task, type TaskEdit, type TaskSort, type TaskStatus } from './api/tasks';
 import { AssigneeFilter } from './components/AssigneeFilter';
 import { SortSelect } from './components/SortSelect';
 import { TagManager } from './components/TagManager';
@@ -239,6 +239,18 @@ export default function App() {
     }
   };
 
+  // Errors go back to the edit form, which shows them, instead of the page-level error.
+  const edit = async (id: string, input: TaskEdit) => {
+    const updated = await tasksApi.update(id, input);
+    setError(null);
+    if (searchedRef.current) {
+      // The new text may no longer match the search; only the server knows.
+      reload();
+    } else {
+      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    }
+  };
+
   const remove = (id: string) =>
     run(async () => {
       await tasksApi.remove(id);
@@ -313,6 +325,8 @@ export default function App() {
           onStatusChange={changeStatus}
           onDueDateChange={changeDueDate}
           onDelete={remove}
+          onEdit={edit}
+          onReload={reload}
         />
       )}
     </main>

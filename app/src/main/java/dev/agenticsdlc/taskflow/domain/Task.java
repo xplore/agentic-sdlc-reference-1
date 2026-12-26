@@ -111,6 +111,17 @@ public class Task {
         clock.instant());
   }
 
+  /**
+   * Replaces title and description. A null or empty description clears it. The title is validated
+   * before any field changes.
+   */
+  public void edit(String newTitle, String newDescription, Clock clock) {
+    String validTitle = requireTitle(newTitle);
+    this.title = validTitle;
+    this.description = (newDescription == null || newDescription.isEmpty()) ? null : newDescription;
+    this.updatedAt = clock.instant();
+  }
+
   /** Sets, changes or (with null or blank) clears the assignee; a no-op if unchanged. */
   public void changeAssignee(String newAssignee, Clock clock) {
     String normalized = AssigneeName.normalize(newAssignee);
@@ -224,5 +235,9 @@ public class Task {
 
   public Instant getUpdatedAt() {
     return updatedAt;
+  }
+
+  public long getVersion() {
+    return version;
   }
 }

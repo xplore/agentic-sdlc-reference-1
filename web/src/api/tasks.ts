@@ -20,6 +20,22 @@ export interface Task {
   updatedAt: string;
   tags: Tag[];
   assignee: string | null;
+  version: number;
+}
+
+export interface TaskEdit {
+  title: string;
+  description: string;
+  version: number;
+}
+
+/** An error response from the server; `status` lets callers tell a 409 conflict from the rest. */
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export interface StatusHistoryEntry {
@@ -91,7 +107,7 @@ async function handle<T>(response: Response): Promise<T> {
     } catch {
       // body was not JSON; keep the status text
     }
-    throw new Error(detail);
+    throw new ApiError(detail, response.status);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
@@ -110,6 +126,13 @@ export const tasksApi = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(task),
+    }).then((r) => handle<Task>(r)),
+
+  update: async (id: string, edit: TaskEdit): Promise<Task> =>
+    fetch(taskUrl(id), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(edit),
     }).then((r) => handle<Task>(r)),
 
   updateStatus: async (id: string, status: TaskStatus): Promise<Task> =>
