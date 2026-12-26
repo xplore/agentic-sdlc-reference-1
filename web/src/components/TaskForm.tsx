@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { NewTask } from '../api/tasks';
 import { TagInput } from './TagInput';
 
@@ -14,9 +14,24 @@ export function TaskForm({ onCreate }: Props) {
   const [tags, setTags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
+  const [pendingText, setPendingText] = useState('');
+  const [showPending, setShowPending] = useState(false);
+  const tagInputRef = useRef<HTMLInputElement>(null);
+
+  function changeTagText(text: string) {
+    setPendingText(text);
+    if (!text.trim()) setShowPending(false);
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!title.trim()) return;
+    // Text typed but not added would be lost, so block instead of creating without it.
+    if (pendingText.trim()) {
+      setShowPending(true);
+      tagInputRef.current?.focus();
+      return;
+    }
     setBusy(true);
     try {
       const created = await onCreate({
@@ -62,7 +77,12 @@ export function TaskForm({ onCreate }: Props) {
         maxLength={40}
         onChange={(e) => setAssignee(e.target.value)}
       />
-      <TagInput value={tags} onChange={setTags} />
+      <TagInput ref={tagInputRef} value={tags} onChange={setTags} onTextChange={changeTagText} />
+      {showPending && pendingText.trim() && (
+        <p role="alert" className="error">
+          {`Press Enter to add "${pendingText.trim()}", or clear it, before you add the task.`}
+        </p>
+      )}
       <button type="submit" disabled={busy || !title.trim()}>
         Add task
       </button>

@@ -23,6 +23,22 @@ describe('App', () => {
     expect(await screen.findByText('Write spec')).toBeInTheDocument();
   });
 
+  it('reloadKeepsPendingTagTextAndAlert', async () => {
+    fetchMock.mockImplementation((url: string) => json(url.startsWith('/api/tags') ? [] : [task()]));
+    render(<App />);
+    await screen.findByText('Write spec');
+    await userEvent.type(screen.getByLabelText('Title'), 'New one');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Tags' }), 'urgent');
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Press Enter to add "urgent"');
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'DUE_DATE');
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?sort=DUE_DATE'));
+
+    expect(screen.getByRole('combobox', { name: 'Tags' })).toHaveValue('urgent');
+    expect(screen.getByRole('alert')).toHaveTextContent('Press Enter to add "urgent"');
+  });
+
   it('choosing due date refetches with sort and filters', async () => {
     fetchMock
       .mockReturnValueOnce(json([task()]))

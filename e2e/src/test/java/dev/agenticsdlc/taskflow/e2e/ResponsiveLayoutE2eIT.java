@@ -286,6 +286,27 @@ class ResponsiveLayoutE2eIT {
     assertThat(alertColor).as("alert colour").isEqualTo(dangerColor);
   }
 
+  // Spec 032 AC12: the alert of the "New task" form with long pending text
+  @ParameterizedTest
+  @ValueSource(ints = {PHONE, 1000})
+  void pendingTagAlertFitsAt390And1000(int width) {
+    openAt(width);
+    Locator form = page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName("New task"));
+    form.getByLabel("Title").fill("Pending tag check");
+    Locator tags =
+        form.getByRole(AriaRole.COMBOBOX, new Locator.GetByRoleOptions().setName("Tags"));
+    tags.fill("p".repeat(30));
+    Locator addTask = exactButton(form, "Add task");
+    addTask.click();
+    Locator alert = form.locator("p.error");
+    alert.waitFor();
+    assertFits();
+    assertInsideViewport(alert, addTask);
+    page.keyboard().press("Tab");
+    assertThat(form.getByRole(AriaRole.LISTBOX).isVisible()).as("suggestion list").isFalse();
+    assertFits();
+  }
+
   // AC8: the text of the task, then the messages above the list
   @ParameterizedTest
   @ValueSource(strings = {"task text", "status message", "error message"})
