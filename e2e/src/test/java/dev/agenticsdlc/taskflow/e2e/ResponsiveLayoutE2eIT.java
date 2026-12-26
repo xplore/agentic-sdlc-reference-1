@@ -167,6 +167,9 @@ class ResponsiveLayoutE2eIT {
   void pageFitsAtWidth(int width) {
     openAt(width);
     assertFits();
+    Locator statusSelect = page.getByLabel("Status", new Page.GetByLabelOptions().setExact(true));
+    assertThat(statusSelect.isVisible()).as("status select visible").isTrue();
+    assertInsideViewport(statusSelect);
   }
 
   // AC3, AC4, AC5

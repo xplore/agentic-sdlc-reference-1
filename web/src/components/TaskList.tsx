@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { TagChip } from './TagChip';
-import { ApiError, tasksApi } from '../api/tasks';
+import { ApiError, STATUS_LABEL, tasksApi } from '../api/tasks';
 import type { StatusHistoryEntry, Task, TaskEdit, TaskStatus } from '../api/tasks';
 
 const NEXT: Record<TaskStatus, TaskStatus> = {
@@ -9,17 +9,12 @@ const NEXT: Record<TaskStatus, TaskStatus> = {
   DONE: 'TODO',
 };
 
-const LABEL: Record<TaskStatus, string> = {
-  TODO: 'To do',
-  IN_PROGRESS: 'In progress',
-  DONE: 'Done',
-};
-
 interface Props {
   tasks: Task[];
   searching?: boolean;
   tagFiltered?: boolean;
   assigneeFiltered?: boolean;
+  statusFiltered?: boolean;
   onAssigneeChange?: (id: string, assignee: string | null) => Promise<boolean> | void;
   onTagClick?: (name: string) => void;
   onStatusChange: (id: string, status: TaskStatus) => void;
@@ -48,8 +43,8 @@ type HistoryState = { entries: StatusHistoryEntry[] } | { error: string };
 
 function describe(entry: StatusHistoryEntry): string {
   return entry.fromStatus
-    ? `${LABEL[entry.fromStatus]} → ${LABEL[entry.toStatus]}`
-    : `Created as ${LABEL[entry.toStatus]}`;
+    ? `${STATUS_LABEL[entry.fromStatus]} → ${STATUS_LABEL[entry.toStatus]}`
+    : `Created as ${STATUS_LABEL[entry.toStatus]}`;
 }
 
 export function TaskList({
@@ -57,6 +52,7 @@ export function TaskList({
   searching = false,
   tagFiltered = false,
   assigneeFiltered = false,
+  statusFiltered = false,
   onAssigneeChange,
   onTagClick,
   onStatusChange,
@@ -167,13 +163,20 @@ export function TaskList({
   if (tasks.length === 0 && searching) {
     return <p className="empty">No tasks match your search.</p>;
   }
+  if (tasks.length === 0 && statusFiltered) {
+    return <p className="empty">No tasks have this status.</p>;
+  }
   if (tasks.length === 0) {
     return <p className="empty">No tasks yet. Add one above.</p>;
   }
   return (
     <ul className="task-list">
       {tasks.map((task) => (
-        <li key={task.id} className={`task status-${task.status.toLowerCase()}${task.overdue ? ' overdue' : ''}`}>
+        <li
+          key={task.id}
+          data-task-id={task.id}
+          className={`task status-${task.status.toLowerCase()}${task.overdue ? ' overdue' : ''}`}
+        >
           {editing?.id === task.id ? (
             <form className="edit-form" aria-label={`Edit "${task.title}"`} onSubmit={(e) => void saveEdit(e)}>
               <input
@@ -274,10 +277,10 @@ export function TaskList({
                 )}
                 <button
                   type="button"
-                  aria-label={`Move "${task.title}" to ${LABEL[NEXT[task.status]]}`}
+                  aria-label={`Move "${task.title}" to ${STATUS_LABEL[NEXT[task.status]]}`}
                   onClick={() => onStatusChange(task.id, NEXT[task.status])}
                 >
-                  {LABEL[task.status]}
+                  {STATUS_LABEL[task.status]}
                 </button>
                 <button
                   type="button"

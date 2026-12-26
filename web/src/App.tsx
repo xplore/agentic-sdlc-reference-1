@@ -8,7 +8,9 @@ import {
   type TaskEdit,
   type TaskSort,
   type TaskStatus,
+  STATUS_LABEL,
 } from './api/tasks';
+import { StatusFilter } from './components/StatusFilter';
 import { AssigneeFilter } from './components/AssigneeFilter';
 import { SortSelect } from './components/SortSelect';
 import { TagManager } from './components/TagManager';
@@ -52,6 +54,10 @@ export default function App() {
   // undefined = newest first (the server default).
   const [sort, setSort] = useState<TaskSort | undefined>(undefined);
   const sortRef = useRef<TaskSort | undefined>(undefined);
+  // The status chosen (shown in the select) and the status of the list last applied.
+  const [statusFilter, setStatusFilter] = useState<TaskStatus | undefined>(undefined);
+  const statusFilterRef = useRef<TaskStatus | undefined>(undefined);
+  const lastAppliedStatus = useRef<TaskStatus | undefined>(undefined);
   const [managingTags, setManagingTags] = useState(false);
   // Renames and deletions made in Manage tags, applied to the filter when the user returns.
   const tagChanges = useRef<{ renames: Map<string, string>; deleted: Set<string> } | null>(null);
@@ -65,6 +71,31 @@ export default function App() {
       await action();
     } catch (e) {
       setError(messageOf(e));
+    }
+  }, []);
+
+  // Requests the list with the current filters. Resolves null when a newer request owns the list
+  // (success or failure). A failure of the newest request puts the status filter back to the one
+  // of the list on screen, then rethrows.
+  const fetchList = useCallback(async (text: string): Promise<Task[] | null> => {
+    const id = ++requestSeq.current;
+    const requestedStatus = statusFilterRef.current;
+    try {
+      const loaded = await tasksApi.list({
+        q: text,
+        tags: activeTagsRef.current,
+        assignee: assigneeRef.current,
+        sort: sortRef.current,
+        status: requestedStatus,
+      });
+      if (id !== requestSeq.current) return null;
+      lastAppliedStatus.current = requestedStatus;
+      return loaded;
+    } catch (e) {
+      if (id !== requestSeq.current) return null;
+      statusFilterRef.current = lastAppliedStatus.current;
+      setStatusFilter(lastAppliedStatus.current);
+      throw e;
     }
   }, []);
 
@@ -98,43 +129,41 @@ export default function App() {
     const text = query.trim();
     if (text === searchedRef.current) return;
     const timer = setTimeout(() => {
-      const id = ++requestSeq.current;
-      tasksApi
-        .list({ q: text, tags: activeTagsRef.current, assignee: assigneeRef.current, sort: sortRef.current })
+      fetchList(text)
         .then((loaded) => {
-          if (id !== requestSeq.current) return;
+          if (!loaded) return;
           searchedRef.current = text;
+          setError(null);
           setTasks(loaded);
           setSearched(text);
           setLoading(false);
         })
         .catch((e: unknown) => {
-          if (id !== requestSeq.current) return;
-          setError(e instanceof Error ? e.message : String(e));
+          setError(messageOf(e));
           setLoading(false);
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, fetchList]);
 
   // Reloads the list with the current search text, tags and assignee, all read from refs.
   const reload = useCallback(() => {
     const text = queryRef.current.trim();
-    const id = ++requestSeq.current;
     void run(async () => {
-      const loaded = await tasksApi.list({
-        q: text,
-        tags: activeTagsRef.current,
-        assignee: assigneeRef.current,
-        sort: sortRef.current,
-      });
-      if (id !== requestSeq.current) return;
+      const loaded = await fetchList(text);
+      if (!loaded) return;
       searchedRef.current = text;
       setTasks(loaded);
       setSearched(text);
       setLoading(false);
     });
-  }, [run]);
+  }, [run, fetchList]);
+
+  const applyStatusFilter = (next: TaskStatus | undefined) => {
+    statusFilterRef.current = next;
+    setStatusFilter(next);
+    reload();
+  };
 
   const applyAssignee = useCallback(
     (next: string | undefined) => {
@@ -200,20 +229,16 @@ export default function App() {
   };
 
   // Reloads the list with the filters and sort the list on screen was loaded with.
-  const refetchCurrent = async () => {
-    const id = ++requestSeq.current;
-    const loaded = await tasksApi.list({
-      q: searchedRef.current,
-      tags: activeTagsRef.current,
-      assignee: assigneeRef.current,
-      sort: sortRef.current,
-    });
-    if (id === requestSeq.current) setTasks(loaded);
+  const refetchCurrent = async (): Promise<Task[] | null> => {
+    const loaded = await fetchList(searchedRef.current);
+    if (loaded) setTasks(loaded);
+    return loaded;
   };
 
   // Resolves false when nothing was created, so the form keeps what the user typed.
   const create = async (task: NewTask): Promise<boolean> => {
     setError(null);
+    setStatus('');
     let created: Task;
     try {
       created = await tasksApi.create(task);
@@ -225,11 +250,15 @@ export default function App() {
       searchedRef.current ||
       activeTagsRef.current.length > 0 ||
       assigneeRef.current !== undefined ||
-      sortRef.current !== undefined
+      sortRef.current !== undefined ||
+      statusFilterRef.current !== undefined
     ) {
       // Only the server knows whether the new task matches the filters and where the sort puts it.
       try {
-        await refetchCurrent();
+        const loaded = await refetchCurrent();
+        if (loaded && !loaded.some((t) => t.id === created.id)) {
+          setStatus(`Created "${created.title}". It is not shown, because it does not match the filters.`);
+        }
       } catch (e) {
         // The task exists, so the form is cleared to avoid a duplicate.
         setError(`Your task was created, but the list could not be refreshed. Reason: ${messageOf(e)}`);
@@ -240,11 +269,24 @@ export default function App() {
     return true;
   };
 
-  const changeStatus = (id: string, status: TaskStatus) =>
-    run(async () => {
-      const updated = await tasksApi.updateStatus(id, status);
-      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+  const changeStatus = (id: string, next: TaskStatus) => {
+    setStatus('');
+    return run(async () => {
+      const updated = await tasksApi.updateStatus(id, next);
+      const chosen = statusFilterRef.current;
+      if (chosen === undefined || updated.status === chosen) {
+        setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+        return;
+      }
+      const focusWasOnTask = document.activeElement?.closest('li[data-task-id]')?.getAttribute('data-task-id') === id;
+      // Flushed so the task is gone before focus moves; otherwise removal would drop focus on body.
+      flushSync(() => {
+        setTasks((prev) => prev.filter((t) => t.id !== id));
+        setStatus(`Moved "${updated.title}" to ${STATUS_LABEL[updated.status]}.`);
+      });
+      if (focusWasOnTask) statusRef.current?.focus();
     });
+  };
 
   const changeDueDate = (id: string, dueDate: string | null) =>
     run(async () => {
@@ -358,6 +400,7 @@ export default function App() {
         onUnassignedChange={toggleUnassigned}
       />
       <SortSelect value={sort} onChange={applySort} />
+      <StatusFilter value={statusFilter} onChange={applyStatusFilter} />
       <TagFilterBar tags={activeTags} onClear={() => applyTags([])} />
       {loading ? (
         <p>Loading…</p>
@@ -367,6 +410,7 @@ export default function App() {
           searching={searched !== ''}
           tagFiltered={activeTags.length > 0}
           assigneeFiltered={assigneeFiltered}
+          statusFiltered={statusFilter !== undefined}
           onAssigneeChange={changeAssignee}
           onTagClick={toggleTag}
           onStatusChange={changeStatus}
