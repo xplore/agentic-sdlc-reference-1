@@ -28,7 +28,7 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 | 12 | Read the database name and user from the provider's connection string; never assume them | [Render](#6-render-free-tier) |
 | 13 | Make smoke tests wait for the *new version*, not just for health | [Deploy](#7-release-and-deploy-pipeline) |
 | 14 | Check a deployment's history of statuses, not its current one, when gating production on staging | [Deploy](#7-release-and-deploy-pipeline) |
-| 15 | Expect agents to start only from events: issues opened while agents were off, or by a bot, need a manual triage re-run | [Agents](#5-claude-code-agents-in-github-actions) |
+| 15 | Expect agents to start only from events: issues opened while agents were off need a manual triage re-run, and a bot's issues are ignored unless you allow that bot | [Agents](#5-claude-code-agents-in-github-actions) |
 | 16 | Run every new workflow once on its real event. Tested scripts inside a workflow that never starts prove nothing | [Agents](#5-claude-code-agents-in-github-actions) |
 | 17 | Don't use `pull_request_target`: GitHub blocks it by default in public repos | [GitHub Free](#1-github-free-limits) |
 | 18 | Size the JVM for 512 MB with explicit caps, and test the real image at that limit | [Render](#6-render-free-tier) |
@@ -287,10 +287,11 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 - *Root cause:*
   - Triage runs only on `issues: opened`. Six seeded issues were opened before `AGENTS_ENABLED`
     was `true`, so their triage was skipped and never retried.
-  - Triage deliberately ignores bot-authored issues, such as ones the ops agent filed.
+  - Triage ignored every issue by a bot, including the ones our own ops agent opened (#171, #177).
   - The spec and implement agents start only when a person adds `agent:spec` or `agent:implement`
     (Gate 1).
-- *Fix:* triage has a `workflow_dispatch` input (`issue`) for catch-up runs.
+- *Fix:* triage has a `workflow_dispatch` input (`issue`) for catch-up runs, and accepts issues by `claude[bot]`.
+  Other bots and people without write access are still ignored.
 - *Avoid:* turn agents on *before* seeding issues. Document that nothing moves without a gate
   label. If you want autonomy, add an orchestrator that dispatches work; don't loosen trust
   checks.

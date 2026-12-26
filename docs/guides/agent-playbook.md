@@ -8,7 +8,7 @@ All agents share `CLAUDE.md`. The roster and its limits are summarised in `AGENT
 
 | Agent | Workflow | Trigger | Token permissions | Allowed commands (summary) |
 |---|---|---|---|---|
-| triage | `agent-triage.yml` | issue opened by a trusted author | issues: write | `gh issue view/edit/comment/list`, `gh label list` |
+| triage | `agent-triage.yml` | issue opened by a trusted author or by the ops agent (`claude[bot]`) | issues: write | `gh issue view/edit/comment/list`, `gh label list` |
 | spec-writer | `agent-spec.yml` | label `agent:spec` | contents, issues, PRs: write | edit files, `git add specs/*`, push `claude/*`, `gh pr create` |
 | implementer | `agent-implement.yml` | label `agent:implement` | contents, issues, PRs: write | edit files, `./mvnw`, `npm --prefix web`, push `claude/*`, `gh pr create` |
 | reviewer (+ test-engineer, security-reviewer as subagents) | `agent-review.yml` | PR opened, updated or ready | PRs: write; contents: read | read code, `gh pr view/diff/comment`, inline comments |
