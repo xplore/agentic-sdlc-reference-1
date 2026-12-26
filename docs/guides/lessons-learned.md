@@ -131,7 +131,8 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   The timing and symptoms match. We couldn't read GitHub's own message from the building session.
 - *Fix (#140):* run on `push` to `main` with `paths: ["specs/**"]`, and find the pull request from the
   commit. That needs fewer rights and always runs main's own code. A test now fails if any workflow
-  uses the blocked event.
+  uses the blocked event. Proven on the next merge (#141): the label was added and the agent started
+  within seconds.
 - *Avoid:* don't re-enable the event. Design post-merge automation on `push`.
 
 **1.9 A single maintainer can't satisfy "one approval" on their own pull requests.**
