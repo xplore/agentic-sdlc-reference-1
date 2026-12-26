@@ -254,6 +254,8 @@ export function TaskList({
             {onEdit && editing?.id !== task.id && (
               <button
                 type="button"
+                // One form at a time: opening another would drop the text typed in this one.
+                disabled={editing !== null}
                 aria-label={`Edit "${task.title}"`}
                 onClick={() =>
                   setEditing({

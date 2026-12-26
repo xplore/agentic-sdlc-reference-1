@@ -27,6 +27,7 @@ Users can't correct a task's title or description after creating it. They have t
 - **AC13**: Given a task is being edited, then that task's other controls (status, due date, assignee, tags) are not shown, so the user's own changes cannot raise the version and cause a 409. Other tasks keep their controls.
 - **AC14**: Given a successful edit, when a search is active, then the list is refetched (as `create` does), because the new title or description may no longer match the search text. When no search is active, the task is replaced in place and no list request is made.
 - **AC15**: Given an edit where `description` is missing, `null` or empty, then the description is cleared and the response is 200. The edit form can do this by emptying the description field.
+- **AC16**: Given the edit form of task A is open, then the "Edit" buttons of the other tasks are disabled, so the text typed for A is not lost. After "Cancel" or a successful save, they are enabled again.
 
 ## Design
 
@@ -40,7 +41,8 @@ Users can't correct a task's title or description after creating it. They have t
   - **Refetch (AC12)**: the edit state is keyed by task id and is independent of the list, so a refetch does not reset typed text. If the id is missing from the refetched list, the edit state is cleared.
   - **Controls (AC13)**: `TaskList` hides the status, due date, assignee and tag controls of the task being edited.
   - **409 (AC11)**: the form keeps its text and shows the conflict message with a "Reload" button. "Reload" calls the existing `reload` in `App` (current search, tags, assignee, sort) and clears the edit state. Nothing is requested before the press.
-  - **Success (AC14)**: if a search is active (`searched` is non-empty), call `reload()`; otherwise replace the task in state and close the form, with no list request. Other errors use the existing error path.
+  - **Success (AC14)**: replace the task in state first; then, if a search is active (`searched` is non-empty), call `reload()` (as `changeDueDate` does), so a failed refetch still shows the saved task and the page error. Without a search, no list request is made.
+  - **One form at a time (AC16)**: while an edit state exists, `TaskList` renders "Edit" on the other tasks as `disabled`. Other errors use the existing error path.
 - **Agent may write**: `app/src/main/java/**`, `app/src/test/java/**`, `web/src/**`, `docs/`: none (no document lists the endpoints).
 - **Maintainer implements**: nothing.
 
@@ -65,7 +67,8 @@ Users can't correct a task's title or description after creating it. They have t
 | AC11 | Vitest | `App.test.tsx#conflictKeepsTextAndShowsReloadButton`, `#conflictMakesNoListRequestUntilReloadPressed`, `#reloadAfterConflictRefetchesWithCurrentFiltersAndClosesForm` |
 | AC12 | Vitest | `App.test.tsx#refetchKeepsTypedTextInEditForm`, `#refetchWithoutTheTaskClosesEditForm` |
 | AC13 | Vitest | `TaskList.test.tsx#hidesOtherControlsOfTheTaskBeingEdited` (other tasks keep theirs) |
-| AC14 | Vitest | `App.test.tsx#editWithActiveSearchRefetchesList`, `#editWithoutSearchReplacesTaskInPlaceWithoutListRequest` |
+| AC14 | Vitest | `App.test.tsx#editWithActiveSearchRefetchesList`, `#editWithoutSearchReplacesTaskInPlaceWithoutListRequest`, `#editWithActiveSearchShowsSavedTitleWhenRefetchFails` |
+| AC16 | Vitest | `TaskList.edit.test.tsx#disablesEditOnOtherTasksWhileAFormIsOpen`, `#reenablesEditAfterCancel`, `#reenablesEditAfterSave` |
 
 Playwright: not extended; the flow is covered by Vitest and the integration test. A maintainer may add it to the e2e journey later.
 

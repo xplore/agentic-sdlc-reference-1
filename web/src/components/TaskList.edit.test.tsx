@@ -87,6 +87,31 @@ describe('TaskList edit form', () => {
     expect(screen.queryByLabelText('Edit title')).not.toBeInTheDocument();
   });
 
+  it('disablesEditOnOtherTasksWhileAFormIsOpen', async () => {
+    render(<TaskList tasks={[task, other]} {...base} onEdit={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit "Write spec"' }));
+    await userEvent.type(screen.getByLabelText('Edit title'), '!');
+
+    expect(screen.getByRole('button', { name: 'Edit "Other task"' })).toBeDisabled();
+    expect(screen.getByLabelText('Edit title')).toHaveValue('Write spec!');
+  });
+
+  it('reenablesEditAfterCancel', async () => {
+    render(<TaskList tasks={[task, other]} {...base} onEdit={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit "Write spec"' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByRole('button', { name: 'Edit "Other task"' })).toBeEnabled();
+  });
+
+  it('reenablesEditAfterSave', async () => {
+    render(<TaskList tasks={[task, other]} {...base} onEdit={vi.fn().mockResolvedValue(undefined)} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit "Write spec"' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Edit "Other task"' })).toBeEnabled());
+  });
+
   it('hidesOtherControlsOfTheTaskBeingEdited', async () => {
     render(<TaskList tasks={[task, other]} {...base} onEdit={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Edit "Write spec"' }));

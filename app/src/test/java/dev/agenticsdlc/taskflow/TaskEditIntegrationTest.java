@@ -140,17 +140,29 @@ class TaskEditIntegrationTest {
     String id = JsonPath.read(created, "$.id");
     int version = JsonPath.read(created, "$.version");
 
-    mvc.perform(
-            put("/api/tasks/" + id + "/status")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"status\":\"DONE\"}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.version").value(version + 1));
-    mvc.perform(
-            put("/api/tasks/" + id + "/due-date")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"dueDate\":\"2030-01-01\"}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.version").value(version + 2));
+    String[][] changes = {
+      {"status", "{\"status\":\"DONE\"}"},
+      {"due-date", "{\"dueDate\":\"2030-01-01\"}"},
+      {"assignee", "{\"assignee\":\"alice\"}"},
+      {"tags", "{\"tags\":[\"backend\"]}"},
+    };
+    for (String[] change : changes) {
+      String response =
+          mvc.perform(
+                  put("/api/tasks/" + id + "/" + change[0])
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content(change[1]))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      int responseVersion = JsonPath.read(response, "$.version");
+      assertThat(responseVersion).as("version after %s", change[0]).isGreaterThan(version);
+      version = responseVersion;
+      // The write response and a following GET agree on the version.
+      mvc.perform(get("/api/tasks/" + id))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.version").value(responseVersion));
+    }
   }
 }

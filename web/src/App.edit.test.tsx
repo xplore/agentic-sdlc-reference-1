@@ -2,28 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
-import type { Task } from './api/tasks';
-
-const ID_1 = '00000000-0000-4000-8000-000000000001';
-const ID_2 = '00000000-0000-4000-8000-000000000002';
-
-const task = (overrides: Partial<Task> = {}): Task => ({
-  id: ID_1,
-  title: 'Write spec',
-  description: null,
-  status: 'TODO',
-  dueDate: null,
-  overdue: false,
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-  tags: [],
-  assignee: null,
-  version: 0,
-  ...overrides,
-});
-
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+import { ID_1, ID_2, json, task } from './test-helpers';
 
 const isPut = (init?: RequestInit) => init?.method === 'PUT';
 const putCalls = (fetchMock: ReturnType<typeof vi.fn>) =>
@@ -46,18 +25,17 @@ describe('App edit', () => {
   }
 
   it('saveSendsVersionFromWhenFormWasOpened', async () => {
-    let listVersion = 1;
-    fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
-      isPut(init)
-        ? json(task({ title: 'Renamed', version: 2 }))
-        : json(init?.method === 'POST' ? task({ id: ID_2, title: 'New' }) : [task({ version: listVersion })]),
-    );
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (isPut(init)) return json(task({ title: 'Renamed', version: 2 }));
+      // The refetch carries a newer version and a second task, which makes its arrival visible.
+      if (url === '/api/tasks?q=x') return json([task({ version: 5 }), task({ id: ID_2, title: 'Second' })]);
+      return json([task({ version: 1 })]);
+    });
     render(<App />);
     await openEdit();
     // Another change is made while the form is open and the list is refetched (a filter change).
-    listVersion = 5;
     await userEvent.type(screen.getByLabelText('Search tasks'), 'x');
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks?q=x'));
+    expect(await screen.findByText('Second')).toBeInTheDocument();
 
     await userEvent.clear(screen.getByLabelText('Edit title'));
     await userEvent.type(screen.getByLabelText('Edit title'), 'Renamed');
@@ -97,6 +75,27 @@ describe('App edit', () => {
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4)); // list, search, PUT, refetch
     expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec');
+  });
+
+  it('editWithActiveSearchShowsSavedTitleWhenRefetchFails', async () => {
+    let putDone = false;
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (isPut(init)) {
+        putDone = true;
+        return json(task({ title: 'Renamed', version: 1 }));
+      }
+      return putDone ? json({ detail: 'Refetch failed' }, 500) : json([task()]);
+    });
+    render(<App />);
+    await screen.findByText('Write spec');
+    await userEvent.type(screen.getByLabelText('Search tasks'), 'spec');
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks?q=spec'));
+    await openEdit();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('Renamed')).toBeInTheDocument();
+    expect(screen.queryByText('Write spec')).not.toBeInTheDocument();
   });
 
   it('conflictKeepsTextAndShowsReloadButton', async () => {
@@ -148,13 +147,20 @@ describe('App edit', () => {
   });
 
   it('refetchKeepsTypedTextInEditForm', async () => {
-    fetchMock.mockImplementation(() => json([task({ version: 4 })]));
+    fetchMock.mockImplementation((url: string) =>
+      json(
+        url === '/api/tasks?q=w'
+          ? [task({ version: 4 }), task({ id: ID_2, title: 'Second' })]
+          : [task({ version: 4 })],
+      ),
+    );
     render(<App />);
     await openEdit();
     await userEvent.type(screen.getByLabelText('Edit title'), ' typed');
 
     await userEvent.type(screen.getByLabelText('Search tasks'), 'w');
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks?q=w'));
+    // The refetched list is on screen before the text is checked.
+    expect(await screen.findByText('Second')).toBeInTheDocument();
 
     expect(screen.getByLabelText('Edit title')).toHaveValue('Write spec typed');
   });

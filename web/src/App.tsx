@@ -243,12 +243,10 @@ export default function App() {
   const edit = async (id: string, input: TaskEdit) => {
     const updated = await tasksApi.update(id, input);
     setError(null);
-    if (searchedRef.current) {
-      // The new text may no longer match the search; only the server knows.
-      reload();
-    } else {
-      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
-    }
+    // Replace first so the saved task is on screen (with its new version) even if the refetch fails.
+    setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    // The new text may no longer match the search; only the server knows.
+    if (searchedRef.current) reload();
   };
 
   const remove = (id: string) =>
