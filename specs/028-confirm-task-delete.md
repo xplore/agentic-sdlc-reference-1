@@ -24,6 +24,8 @@ State: `TaskList` holds `confirmingId: string | null` (one confirmation open at 
   sent once and, on success, the task leaves the list and the panel is gone.
 - **AC3**: Given the panel is open, when I press `Cancel delete` or the Escape key, then the panel
   closes, nothing is sent, the task is unchanged, and focus returns to that task's Delete button.
+  The Escape handler is on the panel, so it works while focus is inside the panel; Escape
+  elsewhere on the page does nothing.
 - **AC4**: Given the panel just opened, then keyboard focus is on `Cancel delete` (the safe
   choice); Tab reaches `Confirm delete`, and Enter/Space on it confirms. The panel is announced by
   screen readers because of `role="alertdialog"` with a name and the description text linked by
@@ -39,10 +41,9 @@ State: `TaskList` holds `confirmingId: string | null` (one confirmation open at 
   error arrives, then the page-level `role="alert"` error reads exactly
   `Could not delete "<title>". Reason: <error message>`, the task stays, and the panel stays open
   with all its controls working again and focus where it was. If I press Cancel afterwards, the
-  message stays until my next action; it names the task and is still true.
-- **AC12**: Given the request answers 404 (the task is already gone), then it counts as success:
-  the task leaves the list as in AC2, `Deleted "<title>".` is announced as in AC11, and no error
-  is shown.
+  message stays until my next action; it names the task and is still true. Starting a delete with
+  `Confirm delete` clears the page error, like every other action that uses `run` today, so a
+  successful retry leaves no error on the page. Opening or cancelling the panel does not clear it.
 - **AC8**: Given the panel is open, when the list reloads (search, filter, sort, tag change, edit
   refetch) and still contains the task, then the panel stays open and shows the current title;
   when the reloaded list no longer contains the task, then the panel is gone and no request is
@@ -55,6 +56,9 @@ State: `TaskList` holds `confirmingId: string | null` (one confirmation open at 
 - **AC11**: Given a successful delete, then a polite live region (`role="status"`) announces
   `Deleted "<title>".` The region is always in the page, also when the list is empty, and its text
   is cleared when a new delete starts.
+- **AC12**: Given the request answers 404 (the task is already gone), then it counts as success:
+  the task leaves the list as in AC2, `Deleted "<title>".` is announced as in AC11, and no error
+  is shown.
 - **AC13**: Given the delete is in flight and the list reloads without the task, then the panel
   goes away. When the answer arrives, success is announced as in AC11 and a failure shows the
   message from AC7.
@@ -95,11 +99,11 @@ Agents can run Vitest; the Playwright journey runs in the CI e2e job.
 |---|---|---|
 | AC1 | Vitest | `TaskList.delete.test.tsx` "asks before deleting and sends nothing" |
 | AC2 | Vitest | `TaskList.delete.test.tsx` "deletes once confirmed" ; `App.test.tsx` "removes task after confirm" |
-| AC3 | Vitest | `TaskList.delete.test.tsx` "cancel and escape close the panel and restore focus" |
+| AC3 | Vitest | `TaskList.delete.test.tsx` "cancel and escape close the panel and restore focus"; "escape outside the panel does nothing" |
 | AC4 | Vitest | `TaskList.delete.test.tsx` "focuses cancel; panel has name and description" |
 | AC5 | Vitest | `TaskList.delete.test.tsx` "only one confirmation at a time" |
 | AC6 | Vitest | `TaskList.delete.test.tsx` "double click confirms once"; table "controls do nothing while deleting" (Confirm, Cancel, Escape, Edit on this task, Delete on this and another task: no call, panel unchanged, `aria-disabled="true"`, focus kept) |
-| AC7 | Vitest | `App.test.tsx` table "failed delete keeps task and panel; exact message" (500, network error); "cancel after failure keeps the message" |
+| AC7 | Vitest | `App.test.tsx` table "failed delete keeps task and panel; exact message" (500, network error); "cancel after failure keeps the message"; "successful retry clears the error" |
 | AC12 | Vitest | `App.test.tsx` "404 counts as deleted" (task gone, announced, no alert) |
 | AC8 | Vitest | `TaskList.delete.test.tsx` "panel survives reload; closes if task gone": asserts the current title and that no request is sent |
 | AC9 | Vitest | `TaskList.delete.test.tsx` "edit closes the panel of the same task"; "edit on another task leaves the panel open" |
