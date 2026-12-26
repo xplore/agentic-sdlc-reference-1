@@ -6,8 +6,9 @@
 set -uo pipefail
 
 image="${1:?usage: test-memory-check.sh <image>}"
-# Peak thread count measured under load (docs/guides/jvm-memory.md). Keep in sync with the guide.
-measured_threads=40
+# Threads the sum allows for: the measured peak (46) plus room to vary. memory-check.sh fails above it.
+# Keep in sync with MAX_THREADS there and with docs/guides/jvm-memory.md.
+budgeted_threads=60
 limit_mb=512
 headroom_mb=64
 failures=0
@@ -28,8 +29,8 @@ env_opts=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "
 # AC1: explicit caps (not JVM defaults), and their sum plus headroom fits the limit.
 check "heap, metaspace, stack and direct memory are set explicitly" \
   '[[ "${env_opts}" == *-Xmx* && "${env_opts}" == *-XX:MaxMetaspaceSize=* && "${env_opts}" == *-Xss* && "${env_opts}" == *-XX:MaxDirectMemorySize=* && "${env_opts}" == *-XX:ReservedCodeCacheSize=* ]]'
-sum_mb=$(( (heap + meta + code + direct) / 1048576 + measured_threads * stack_kb / 1024 ))
-echo "     caps: heap=$((heap >> 20)) metaspace=$((meta >> 20)) code=$((code >> 20)) direct=$((direct >> 20)) stacks=${measured_threads}x${stack_kb}K sum=${sum_mb}MB"
+sum_mb=$(( (heap + meta + code + direct) / 1048576 + budgeted_threads * stack_kb / 1024 ))
+echo "     caps: heap=$((heap >> 20)) metaspace=$((meta >> 20)) code=$((code >> 20)) direct=$((direct >> 20)) stacks=${budgeted_threads}x${stack_kb}K sum=${sum_mb}MB"
 check "caps + ${headroom_mb} MB headroom <= ${limit_mb} MB" '((sum_mb + headroom_mb <= limit_mb))'
 
 # AC4: a real OutOfMemoryError ends the process with a non-zero code. JDK_JAVA_OPTIONS keeps the
