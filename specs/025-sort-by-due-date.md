@@ -15,8 +15,8 @@ The task list is always newest first, so an urgent task can be far down. Users w
 - **AC1**: Given tasks with and without a due date, when `GET /api/tasks?sort=DUE_DATE`, then the earliest due date comes first and tasks without a due date come last.
 - **AC2**: Given tasks with the same due date (including several without one), when sorted by due date, then they are ordered by `createdAt` descending, then `id`, so repeated calls return the same order.
 - **AC3**: Given tasks matching any combination of `status`, `q`, `tag` and `assignee`, when `sort=DUE_DATE` is added, then exactly the same tasks are returned as without `sort`, only reordered.
-- **AC4**: Given no `sort`, or `sort=NEWEST`, then the order and the code path are the same as today (newest first).
-- **AC5**: Given an unknown `sort` value (`sort=foo`, `sort=`, `sort=due_date`), then `400` `application/problem+json` (ProblemDetail).
+- **AC4**: Given no `sort`, or `sort=NEWEST`, then the order and the code path are the same as today (newest first). The existing `NEWEST` branches of `TaskService.list` must not change.
+- **AC5**: Given an unknown `sort` value (`sort=foo`, `sort=due_date`), then `400` `application/problem+json` (ProblemDetail). An empty `sort=` means "not given": the default order (`NEWEST`) with `200`, the same as an empty `status=` today, because Spring converts an empty string to no value for an enum parameter.
 - **AC6**: Given the UI list, then a "Sort by" select offers "Newest first" (selected initially) and "Due date", with accessible name "Sort by".
 - **AC7**: Given the user picks "Due date", then one request `GET /api/tasks?sort=DUE_DATE` is made with the current `q`, `tag` and `assignee` filters, and the list shows the response in the server's order.
 - **AC8**: Given "Due date" is selected, when the user searches, changes tags or assignee, or creates a task, then the refetch includes `sort=DUE_DATE`. Picking "Newest first" sends no `sort` parameter.
@@ -38,7 +38,7 @@ The task list is always newest first, so an urgent task can be far down. Users w
 | AC1, AC2 | Testcontainers | `TaskApiIntegrationTest#sortByDueDateEarliestFirstUndatedLast`, `#sortByDueDateTiesAreStable` |
 | AC3 | Testcontainers | `TaskApiIntegrationTest#sortByDueDateKeepsFilters` |
 | AC3, AC4 (service) | unit | `TaskServiceTest#dueDateSortUsesFilterSpecWithNullsLast`, `#defaultSortKeepsExistingQueries` |
-| AC4, AC5 (contract) | WebMvc | `TaskControllerTest#listWithoutSortUsesNewest`, `#listPassesDueDateSort`, `#unknownSortReturns400ProblemDetail` |
+| AC4, AC5 (contract) | WebMvc | `TaskControllerTest#listWithoutSortUsesNewest`, `#listPassesDueDateSort`, `#unknownSortReturns400ProblemDetail`, `#emptySortUsesDefaultOrder` |
 | AC6 | Vitest | `SortSelect.test.tsx` "offers newest first and due date" |
 | AC7 | Vitest | `App.test.tsx` "choosing due date refetches with sort and filters"; `tasks.test.ts` (`searchUrl` adds `sort` only for `DUE_DATE`) |
 | AC8 | Vitest | `App.test.tsx` "keeps sort on search, tag, assignee and create", "newest first sends no sort" |
@@ -51,9 +51,12 @@ The task list is always newest first, so an urgent task can be far down. Users w
 - Other sort fields or descending due date, paging, remembering the choice between visits (including URL persistence).
 - Any database change or index.
 
+## Decisions
+
+- **Value names**: `NEWEST` and `DUE_DATE`, uppercase like `status`, case-sensitive.
+- **Tie-break**: equal due dates fall back to newest first (`createdAt` descending), then `id`.
+- **Overdue vs. done tasks**: DONE tasks with early due dates sort first. Not special-cased; users can combine with `status`.
+
 ## Risks and open questions
 
-- **Value names (reviewer decides)**: `NEWEST` / `DUE_DATE` follow the uppercase `status` enum convention and are case-sensitive; the alternative is lowercase `newest` / `dueDate`.
-- **Tie-break**: equal due dates fall back to newest first, then `id`. The issue only requires stability; this choice is mine.
-- **Overdue vs. done tasks**: DONE tasks with early due dates sort first. Not special-cased; users can combine with `status`.
-- **`nullsLast` portability**: PostgreSQL already sorts NULLs last ascending, but the explicit order is used so it doesn't depend on the database.
+- **`nullsLast` portability**: PostgreSQL already sorts NULLs last ascending, but the explicit order is used so it doesn't depend on the database. Spring Data JPA 4.2.1 supports `nullsLast` for criteria queries.
