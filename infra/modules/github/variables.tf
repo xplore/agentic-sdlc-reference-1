@@ -30,6 +30,10 @@ variable "gatekeeper_app_id" {
   type = string
 }
 
+variable "gatekeeper_login" {
+  type = string
+}
+
 variable "deploy_variables" {
   description = "Extra repository variables (deploy targets) for workflows."
   type        = map(string)

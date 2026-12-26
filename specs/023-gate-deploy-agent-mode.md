@@ -39,12 +39,12 @@ No Java, DTO, Flyway or UI change. Scripts are plain bash that read the GitHub A
   1. `.github/workflows/deploy.yml`:
      - replace the inline approver loop, and the same check in `deploy/preflight.sh`, with `check-deploy-actor.sh`;
      - give the smoke step an `id` and expose its outcome as a job output (`smoke`), because `needs.deploy.result` cannot say which step failed;
-     - add a `rollback` job: `needs: deploy`, `if: always() && inputs.environment == 'production' && needs.deploy.outputs.smoke == 'failure'`. It runs the guard and the picker, resolves the target's digest, verifies its signature, runs `deploy/render-deploy.sh` and `deploy/smoke-test.sh`, records the deployment, and opens the incident issue in a step that always runs.
+     - add a `rollback` job that calls `rollback.yml`, whose steps the staging drill shares: `needs: deploy`, `if: always() && inputs.environment == 'production' && needs.deploy.outputs.smoke == 'failure'`. It runs the guard and the picker, resolves the target's digest, verifies its signature, runs `deploy/render-deploy.sh` and `deploy/smoke-test.sh`, records the deployment, and opens the incident issue in a step that always runs.
      - The rollback runs **in the same workflow run**. It must not call `deploy.yml` again: GitHub doesn't allow a reusable workflow to loop, a second run would wait on the `deploy-production` concurrency group, and one started with the workflow token would fail the actor check. The run was already authorised, and the target already passed production. Being one job, it can't start another rollback.
      - Permissions: `contents: read`, `packages: read`, `issues: write`, `deployments: write`.
   2. Every gate workflow computes its mode through `effective-mode.sh`, with `issues: read` to see the breaker.
   3. Repository labels `incident` and `autonomy-paused` (Terraform).
-  4. The gatekeeper login comes from the same source as spec 020 (`GATEKEEPER_LOGIN`).
+  4. The gatekeeper login is a repository variable, `GATEKEEPER_LOGIN` (Terraform). Spec 020 reads it from the token step, but that would hand the app's private key to the deploy job. `gatekeeper-check.yml` fails if the variable doesn't match the app.
 - **Order**: three PRs. (1) Agent: AC1 to AC3, the actor check, breaker and effective mode. (2) Agent, after (1) merges: AC4 to AC9, the rollback scripts. (3) Maintainer: workflow and label changes. The dispatch of production by the gatekeeper after staging, and its decision logic, are not in this spec.
 
 ## Test plan
@@ -60,7 +60,7 @@ Agents have no Docker, no secrets and no deploy access, so every automated test 
 | AC7 to AC9 | Bash golden-output test of the issue body and labels, with and without migrations, gatekeeper, other actor and empty login | `tools/gates/test-render-incident.sh` |
 | AC10 | CI green; workflow diff review | maintainer PR checklist |
 
-**Not proven yet** (nothing here can run without a live failure): the real `deploy.yml` wiring, a rollback against Render, and issue creation. The rollback job is production-only, so the maintainer proves its steps with a temporary drill workflow against staging and records the run in the PR. Production is never failed on purpose.
+**Not proven yet** (nothing here can run without a live failure): the real `deploy.yml` wiring, a rollback against Render, and issue creation. The rollback job is production-only, so the maintainer proves its steps by running `rollback.yml` by hand, which can only reach staging, and records the run on #78. Production is never failed on purpose.
 
 ## Out of scope
 

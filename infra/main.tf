@@ -44,6 +44,7 @@ module "github" {
   gate_mode           = var.gate_mode
   gate_mode_overrides = var.gate_mode_overrides
   gatekeeper_app_id   = var.gatekeeper_app_id
+  gatekeeper_login    = var.gatekeeper_login
 
   require_environment_approval = var.require_environment_approval
 

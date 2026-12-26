@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks a deploy request before the environment approval is requested (#91). Read-only.
-# Env: TARGET_ENV, VERSION, ACTOR, PROD_APPROVERS, GITHUB_REPOSITORY, GH_TOKEN.
+# Env: TARGET_ENV, VERSION, ACTOR, PROD_APPROVERS, GATEKEEPER_LOGIN, GATE_MODE*, GITHUB_REPOSITORY, GH_TOKEN.
 # The deploy job repeats these checks after the approval; this only makes them fail earlier.
 set -euo pipefail
 
@@ -17,10 +17,7 @@ if [[ ! "${VERSION:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 if [[ "${TARGET_ENV}" == production ]]; then
-  ok=false
-  IFS=',' read -ra approvers <<<"${PROD_APPROVERS:-}"
-  for a in "${approvers[@]}"; do [[ "${a// /}" == "${ACTOR:-}" ]] && ok=true; done
-  [[ "${ok}" == true ]] || fail "${ACTOR:-} is not in PROD_APPROVERS; production deploys need an approver."
+  bash "$(dirname "${BASH_SOURCE[0]}")/../tools/gates/check-deploy-actor.sh" || fail "${ACTOR:-} is not in PROD_APPROVERS; production deploys need an approver."
 fi
 
 # Tags only: commits/<ref> would also resolve a branch of the same name. An annotated tag

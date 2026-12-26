@@ -11,8 +11,9 @@ fail() {
 grep -qE '^on:$' "${wf}" || fail "missing trigger block"
 [[ "$(sed -n '/^on:/,/^[a-z]/p' "${wf}" | grep -cE '^  [a-z_]+:')" == 1 ]] || fail "only workflow_dispatch may trigger it"
 grep -qE '^  workflow_dispatch:' "${wf}" || fail "must be workflow_dispatch"
-[[ "$(sed -n '/^permissions:/,/^[a-z]/p' "${wf}" | grep -cE '^  [a-z-]+:')" == 1 ]] || fail "GITHUB_TOKEN may only have one permission"
-grep -qE '^  contents: read$' "${wf}" || fail "GITHUB_TOKEN must be contents: read"
+perms=$(sed -n '/^permissions:/,/^[a-z]/p' "${wf}" | grep -oE '^  [a-z-]+: *[a-z]+' | tr -d ' ' | sort | paste -sd, -)
+[[ "${perms}" == "contents:read,issues:read" ]] || fail "GITHUB_TOKEN must have exactly contents: read and issues: read (the circuit breaker), got ${perms}"
+grep -qE '^ +permissions:' "${wf}" && fail "no job may set its own permissions"
 if grep -nE 'permission-[a-z-]+: *write' "${wf}"; then fail "the app token must be read-only"; fi
 if grep -niE -- '(-X|--method) *(POST|PUT|PATCH|DELETE)|gh (pr|issue|label|release|workflow|run) |gh api [^|]*-[fF] ' "${wf}"; then
   fail "write call found"

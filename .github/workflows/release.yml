@@ -161,6 +161,9 @@ jobs:
       contents: read
       packages: read
       deployments: write
+      # Never used for staging, but GitHub refuses to start this workflow unless the caller grants
+      # what every job in deploy.yml asks for, including the production-only rollback.
+      issues: write
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging

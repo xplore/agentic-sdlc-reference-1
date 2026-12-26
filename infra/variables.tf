@@ -66,6 +66,16 @@ variable "gatekeeper_app_id" {
   }
 }
 
+variable "gatekeeper_login" {
+  description = "Login of the gatekeeper app as GitHub shows it on a run it starts: <app-slug>[bot]. deploy.yml compares the person or app starting a production deploy with it. Empty means no app may."
+  type        = string
+  default     = "taskflow-gatekeeper[bot]"
+  validation {
+    condition     = can(regex("^([a-z0-9-]+\\[bot\\])?$", var.gatekeeper_login))
+    error_message = "gatekeeper_login must be empty or look like my-app[bot]."
+  }
+}
+
 variable "render_region" {
   description = "Render region for all services."
   type        = string

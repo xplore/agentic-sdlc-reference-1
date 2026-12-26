@@ -27,6 +27,9 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    permissions:
+      contents: read
+      issues: read # the circuit breaker
     outputs:
       mode: ${{ steps.route.outputs.mine == 'true' && steps.gate.outputs.mode || 'human' }}
     steps:

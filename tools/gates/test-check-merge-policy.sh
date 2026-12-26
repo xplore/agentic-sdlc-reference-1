@@ -47,7 +47,7 @@ expect_fail "3 ci-fix attempts (AC2)" ci_fixer_attempts '.ci_fixer_attempts = 3'
 for l in security needs-human governance; do
   expect_fail "label ${l} (AC2)" blocking_labels ".labels += [\"${l}\"]"
 done
-for p in .github/workflows/x.yml .claude/settings.json infra/main.tf config/x.xml deploy/smoke-test.sh CLAUDE.md AGENTS.md .github/CODEOWNERS CODEOWNERS; do
+for p in .github/workflows/x.yml .claude/settings.json infra/main.tf config/x.xml deploy/smoke-test.sh tools/gates/check-merge-policy.sh CLAUDE.md AGENTS.md .github/CODEOWNERS CODEOWNERS; do
   expect_fail "path ${p} (AC2)" human_owned_paths ".changed_paths += [\"${p}\"]"
 done
 expect_fail "DROP migration (AC2)" destructive_migration '.migrations += ["ALTER TABLE t DROP COLUMN c;"]'

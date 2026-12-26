@@ -9,3 +9,5 @@
 /AGENTS.md            @xplore
 /infra/               @xplore
 /config/              @xplore
+/deploy/              @xplore
+/tools/gates/         @xplore
