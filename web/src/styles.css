@@ -13,16 +13,23 @@ h1 {
 }
 .task-form {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
 .task-form input {
-  flex: 1;
+  flex: 1 1 10rem;
+  min-width: 0;
   padding: 0.5rem;
   border: 1px solid #c8ccd4;
   border-radius: 6px;
 }
+input,
+textarea {
+  box-sizing: border-box;
+}
 button {
+  max-width: 100%;
   padding: 0.5rem 0.9rem;
   border: 1px solid #3056d3;
   background: #3056d3;
@@ -57,9 +64,59 @@ button.danger {
   border-radius: 8px;
   border: 1px solid #e3e6eb;
 }
+.task > * {
+  min-width: 0;
+}
+.task strong,
+.task p {
+  overflow-wrap: anywhere;
+}
 .task p {
   margin: 0.25rem 0 0;
   color: #5b6475;
+}
+.task .edit-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 100%;
+  gap: 0.5rem;
+}
+.task .edit-form input,
+.task .edit-form textarea {
+  width: 100%;
+}
+.task .edit-form button {
+  align-self: flex-start;
+}
+[role='status'],
+.error,
+.history,
+.delete-confirm {
+  overflow-wrap: anywhere;
+}
+section[aria-label='Manage tags'] li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+section[aria-label='Manage tags'] li input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+section[aria-label='Manage tags'] li [role='group'],
+section[aria-label='Manage tags'] li [role='alertdialog'] {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 0.5rem;
+  min-width: 0;
+}
+section[aria-label='Manage tags'] li [role='alertdialog'] p {
+  flex-basis: 100%;
+  margin: 0;
 }
 .task .delete-confirm {
   flex-basis: 100%;
@@ -73,7 +130,13 @@ button.danger {
 }
 .task .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
+  max-width: 100%;
+}
+.task .actions input {
+  min-width: 0;
+  max-width: 100%;
 }
 .status-done strong {
   text-decoration: line-through;
@@ -115,6 +178,7 @@ button.danger {
 
 .tag,
 .tag-active {
+  overflow-wrap: anywhere;
   border-radius: 999px;
   padding: 0.1rem 0.6rem;
   font-size: 0.8rem;
@@ -147,10 +211,12 @@ button.danger {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
-  flex: 1;
+  flex: 1 1 8rem;
+  min-width: 0;
 }
 .tag-input input {
-  min-width: 8rem;
+  flex: 1 1 8rem;
+  min-width: 0;
 }
 .tag-suggestions {
   position: absolute;
