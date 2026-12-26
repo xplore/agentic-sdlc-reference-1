@@ -102,7 +102,9 @@ describe('TaskList delete confirmation', () => {
     const { onDelete } = pending();
     await openAndConfirm(onDelete);
     const el = control();
+    el.focus();
     await userEvent.click(el);
+    expect(el).toHaveFocus();
     expect(el).toHaveAttribute('aria-disabled', 'true');
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(panel('Write spec')).toBeInTheDocument();

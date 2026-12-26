@@ -30,7 +30,8 @@ button {
   border-radius: 6px;
   cursor: pointer;
 }
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }
@@ -47,6 +48,7 @@ button.danger {
 }
 .task {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
@@ -58,6 +60,16 @@ button.danger {
 .task p {
   margin: 0.25rem 0 0;
   color: #5b6475;
+}
+.task .delete-confirm {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.task .delete-confirm p {
+  flex-basis: 100%;
+  margin: 0;
 }
 .task .actions {
   display: flex;

@@ -69,7 +69,9 @@ describe('App delete', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(`${errorText}${reason}`);
     expect(screen.getByText('Write spec')).toBeInTheDocument();
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confirm delete' })).not.toHaveAttribute('aria-disabled');
+    const confirmButton = screen.getByRole('button', { name: 'Confirm delete' });
+    expect(confirmButton).not.toHaveAttribute('aria-disabled');
+    expect(confirmButton).toHaveFocus();
   });
 
   it('cancel after failure keeps the message; a successful retry clears it', async () => {
