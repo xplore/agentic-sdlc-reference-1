@@ -366,7 +366,7 @@ Leave this out until the demo loop has run for a few weeks. People hold all thre
 | R-GATE-6 | The ruleset bypass for the app exists only while the spec or merge gate is in `agent` mode, and only through pull requests |
 | R-GATE-7 | After a spec PR merges, in every mode, `agent:implement` is added to its issue with the app's token (P-3, P-14, P-37). A merge whose PR can't be found fails loudly. Without the app, a person adds the label |
 | R-GATE-8 | Move one gate at a time from `human` to `shadow` to `agent`, on measured agreement |
-| R-GATE-9 | A circuit breaker: while an issue labelled `autonomy-paused` is open, or can't be read, every gate is `human`. **Every** check that asks for the mode goes through it, including the one that lets the app start a production deploy; ours first read the raw flag there |
+| R-GATE-9 | A circuit breaker: while an issue labelled `autonomy-paused` is open, or can't be read, every gate is `human`. **Every** check that asks for the mode goes through it, including the one that lets the app start a production deploy; ours first read the raw flag there. It opens by itself after a rollback of a deploy the app started, when `main` goes red after the app's merge, and after two reverts in 7 days. A person closes it, and evidence from before that never opens it again. A job that can't read the facts fails |
 
 ## 7. Phases and exit criteria
 

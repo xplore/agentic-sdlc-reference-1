@@ -27,9 +27,9 @@ done < <(grep -l 'actions/gate-mode' .github/workflows/*.yml)
 uses=$(grep -c 'uses: \./\.github/actions/gate-mode' .github/workflows/*.yml | awk -F: '{n+=$2} END {print n}')
 ((callers > 0 && callers == uses)) || fail "parsed ${callers} of ${uses} gate-mode uses: each needs gate, global and override inputs"
 
-# Without issues: read the breaker is unreadable, and an agent gate would silently stay human.
+# write includes read. Without either, the breaker is unreadable, and an agent gate would silently stay human.
 while IFS= read -r wf; do
-  grep -qE '^ +issues: read' "${wf}" || fail "${wf} uses gate-mode but grants no issues: read"
+  grep -qE '^ +issues: (read|write)( |$)' "${wf}" || fail "${wf} uses gate-mode but grants no issues: read or write"
 done < <(grep -l 'uses: \./\.github/actions/gate-mode' .github/workflows/*.yml)
 
 # Run the action's own script against a stubbed issue list.
