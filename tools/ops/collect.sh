@@ -46,6 +46,11 @@ gh api "repos/${repo}/actions/workflows/deploy.yml/runs?per_page=10" \
   --jq '[.workflow_runs[] | {id, display_title, conclusion, created_at, html_url}]' \
   > "${out}/deploy-runs.json" 2>/dev/null || echo '[]' > "${out}/deploy-runs.json"
 
+# Failed checks on main. A check that isn't required can stay red there for weeks unseen: pull
+# requests are judged on their new lines only (#162).
+bash "$(dirname "${BASH_SOURCE[0]}")/failed-checks.sh" "${repo}" > "${out}/main-checks.json" \
+  || echo '{"error": "the checks of main could not be read"}' > "${out}/main-checks.json"
+
 # Unresolved Sentry issues from the last 24 hours (optional, read-only token)
 if [[ -n "${SENTRY_READ_TOKEN:-}" && -n "${SENTRY_ORG:-}" ]]; then
   curl -fsS --max-time 30 -H "Authorization: Bearer ${SENTRY_READ_TOKEN}" \

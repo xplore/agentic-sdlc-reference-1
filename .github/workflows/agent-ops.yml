@@ -25,6 +25,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read
       issues: write
       id-token: write
     steps:
@@ -52,7 +53,7 @@ jobs:
           prompt: |
             Task: ${{ inputs.question || 'Daily health check' }}
             Repository: ${{ github.repository }}
-            The collected facts are in ./ops-context/ (health, info, deploy-runs, sentry-issues).
+            The collected facts are in ./ops-context/ (health, info, deploy-runs, main-checks, sentry-issues).
           claude_args: >-
             --agent ops-investigator
             --allowedTools "Read,Grep,Glob,Bash(gh run view *),Bash(gh issue list *),Bash(gh issue view *),Bash(gh issue create *),Bash(gh issue comment *)"

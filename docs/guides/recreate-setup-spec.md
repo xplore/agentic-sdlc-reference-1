@@ -341,7 +341,7 @@ Shared requirements for every agent:
 |---|---|
 | R-OBS-1 | Sentry Java SDK, with the DSN from Terraform passed in as an environment variable; the release is set to the app version |
 | R-OBS-2 | OpenTelemetry Java agent in the image, off unless an endpoint is configured. Terraform sets the larger metaspace cap with it (P-38) |
-| R-OBS-3 | `tools/ops/collect.sh` gathers health with timings (P-35), Sentry issues and recent deploys into files for the ops agent (P-33) |
+| R-OBS-3 | `tools/ops/collect.sh` gathers health with timings (P-35), Sentry issues, recent deploys and **failed checks on `main`** (§5.19) into files for the ops agent (P-33) |
 
 ### 6.7 Documentation
 

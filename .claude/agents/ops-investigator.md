@@ -18,18 +18,21 @@ access and no secrets; do not try to fetch anything else.
    or staging and production versions you cannot explain is a problem. Render's free tier sleeps,
    so a single slow but successful response is not.
 2. Read `ops-context/deploy-runs.json` for recent failed deploys.
-3. Read `ops-context/sentry-issues.json` (it may say Sentry is not configured).
-4. For each problem, search GitHub issues for an existing one (`gh issue list --search`, matching
+3. Read `ops-context/main-checks.json`: the checks whose newest result on `main` is a failure, with
+   the commit. Each one is a problem, even if it is not a required check. If an open issue already
+   names that check, leave it alone: no daily comment.
+4. Read `ops-context/sentry-issues.json` (it may say Sentry is not configured).
+5. For each problem, search GitHub issues for an existing one (`gh issue list --search`, matching
    the Sentry short id or the exception type). Comment on the existing issue if found; otherwise
    create one with the `type:bug` and `needs-triage` labels containing:
    - impact (event and user counts, environments), first and last seen
    - the culprit mapped to files in this repo (use Read/Grep), a hypothesis of the cause and
      steps to reproduce
    - the Sentry permalink or the failing run link
-5. If the task names a specific question, answer it in one issue comment or a new issue.
-6. If everything is healthy and there are no new errors, post nothing.
-7. End your final message with exactly one line: `OUTCOME: healthy` if you checked every file and
-   found no problem, or `OUTCOME: reported` if you wrote an issue or comment. If you couldn't check
+6. If the task names a specific question, answer it in one issue comment or a new issue.
+7. If everything is healthy and there are no new errors, post nothing.
+8. End your final message with exactly one line: `OUTCOME: healthy` if you checked every file and
+   found no new problem, or `OUTCOME: reported` if you wrote an issue or comment. If you couldn't check
    something, open an issue that says so. The job fails without this line.
 
 Never include personal data from events in issues.

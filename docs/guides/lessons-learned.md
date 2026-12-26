@@ -383,6 +383,13 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   had it too, where "yes, the spec is approved" could turn into "no".
 - *Avoid:* write `grep -q text <<<"$(command)"`. `test-no-early-exit-pipes.sh` refuses the other form.
 
+**5.19 A security check was red on `main` from the second commit, and nobody noticed** (#162).
+- *Symptom:* SonarCloud's rating of `main` failed for days while every pull request passed.
+- *Root cause:* it rates a pull request on its new lines only, and the whole project on `main`. It wasn't a required
+  check, and nothing looked at the results on `main`.
+- *Avoid:* look at every check on `main` after the first few merges. The daily ops check now collects the failed ones
+  (`tools/ops/failed-checks.sh`) and opens an issue for each new one.
+
 ## 6. Render free tier
 
 **6.1 "unable to fetch image" creating the services.**
