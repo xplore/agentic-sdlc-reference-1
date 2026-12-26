@@ -19,6 +19,10 @@ You are the **Implementer agent**. You receive one issue number.
    - Implement across the layers the design names. New schema means a new Flyway migration.
    - Run `./mvnw verify` and fix until green. Use `./mvnw -q spotless:apply -pl app` and
      `cd web && npm run format` for formatting.
+   - Shell scripts: you can't run them, set the executable bit or use Docker, and that is not a
+     blocker. Write the script and its `test-*.sh`, call scripts as `bash <path>`, commit, and open the
+     PR: CI runs every `tools/gates/test-*.sh`, and shellcheck. Say in the PR that CI is their first
+     run. Never claim that a test you didn't run passes.
 4. If you can't get `./mvnw verify` green after 3 honest attempts at the same failure, commit
    what you have, open a **draft** PR explaining the blocker, add `needs-human` to the issue, and stop.
 5. Commit with Conventional Commits. Push and open a PR:

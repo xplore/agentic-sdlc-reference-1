@@ -45,11 +45,11 @@ No Java, DTO, Flyway or UI change. Scripts are plain bash that read the GitHub A
   2. Every gate workflow computes its mode through `effective-mode.sh`, with `issues: read` to see the breaker.
   3. Repository labels `incident` and `autonomy-paused` (Terraform).
   4. The gatekeeper login comes from the same source as spec 020 (`GATEKEEPER_LOGIN`).
-- **Order**: scripts and tests first (agent PR), then workflow and label changes (maintainer PR). The dispatch of production by the gatekeeper after staging, and its decision logic, are not in this spec.
+- **Order**: three PRs. (1) Agent: AC1 to AC3, the actor check, breaker and effective mode. (2) Agent, after (1) merges: AC4 to AC9, the rollback scripts. (3) Maintainer: workflow and label changes. The dispatch of production by the gatekeeper after staging, and its decision logic, are not in this spec.
 
 ## Test plan
 
-Agents have no Docker, no secrets and no deploy access, so every automated test uses a stubbed `gh`. CI's "Guardrail hook tests" job runs every `tools/gates/test-*.sh`, so a new test needs no workflow change (maintainer PR, lands first).
+Agents have no Docker, no secrets and no deploy access, so every automated test uses a stubbed `gh`. CI's "Guardrail hook tests" job runs every `tools/gates/test-*.sh`, so a new test needs no workflow change. The implementer can't run shell scripts or set the executable bit: it opens the PR without having run the tests, says so, and CI runs them. Tests and callers use `bash <path>`, so the bit isn't needed.
 
 | AC | Test type | Where |
 |---|---|---|
@@ -76,4 +76,3 @@ Agents have no Docker, no secrets and no deploy access, so every automated test 
 - Old code against a newer schema may fail. Additive migrations should work, but this is not guaranteed; the post-rollback smoke test and the incident issue are the only safety net.
 - "Last good" relies on deployment statuses; a version deployed before statuses were recorded is never a target.
 - The breaker is an issue label, so anyone with triage rights can close it. Closing it is the intended human reset.
-- The scripts exceed one small PR if all are written together; the implementer should split them (actor and breaker first, then rollback).
