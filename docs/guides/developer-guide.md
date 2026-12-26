@@ -9,7 +9,7 @@ This guide is the day-to-day workflow for both.
 |---|---|---|---|
 | 1. Ask | Open an issue from the *Feature* or *Bug* template | *triage* labels it, sizes it, finds duplicates, asks questions | |
 | 2. Specify | Add the label `agent:spec` | *spec-writer* opens a PR with `specs/NNN-*.md` | **Gate 1:** you review and merge the spec |
-| 3. Build | Add the label `agent:implement` | *implementer* builds it on `claude/<issue>-<slug>` and opens a PR | |
+| 3. Build | Nothing: merging the spec adds `agent:implement`. Without the gatekeeper app, add it yourself | *implementer* builds it on `claude/<issue>-<slug>` and opens a PR | |
 | 4. Verify | Read the CI results and the AI review | CI runs every gate; *reviewer* comments inline; *ci-fixer* repairs failures (max 3) | **Gate 2:** a CODEOWNER merges |
 | 5. Release | Merge the release PR when you want to ship | release-please and *release-manager* prepare it; the pipeline signs and deploys to staging | |
 | 6. Ship | Run *Deploy* for production | | **Gate 3:** an approver deploys |

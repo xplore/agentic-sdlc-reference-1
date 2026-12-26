@@ -29,9 +29,9 @@ Terraform manages everything outside the code: GitHub governance, Render hosting
 
 ## Going public
 
-Set `repo_is_public = true` (in the HCP workspace variables, or via `TF_VAR_repo_is_public`)
-and apply. That one change makes the repo public and switches on the branch ruleset, the
-required status checks, and the environment reviewers.
+`repo_is_public` is `true` by default. If you started private with `false`, set it to `true` and apply. That one change makes the repo public and switches on the branch ruleset, the
+required status checks, and the environment reviewers (unless `require_environment_approval` is `false`, as here).
+Then make the SonarCloud project public as well; it doesn't follow GitHub.
 
 ## Free-tier notes
 

@@ -31,8 +31,8 @@ What stops an AI agent, or a person, from shipping something harmful, and who is
 | Platform | CODEOWNERS, rulesets, environments, required checks | `.github/CODEOWNERS`, `infra/modules/github` |
 | People | The three gates | above |
 | Production deploy gate | After a release passes staging, fixed rules decide whether the gatekeeper app may deploy it to production: latest release, green `main`, no open incident, no destructive migration, at most 2 a day. Anything that can't be read goes to a person. In `human` mode it does nothing | `gate-deploy.yml`, `tools/gates/decide-deploy.sh` |
-| Circuit breaker | An open issue labelled `autonomy-paused` makes every gate `human`, whatever the flag says. A rollback of a deploy the gatekeeper started opens one; so does a red `main` that began with a gatekeeper merge (under 24 hours old) and 2 reverts on `main` within 7 days. Closing it resumes autonomy, and commits from before the closing never open another | `tools/gates/circuit-breaker.sh`, `effective-mode.sh`, `gather-breaker-facts.sh`, `decide-breaker.sh`, `open-breaker-issue.sh`, run by `breaker-watch.yml` |
-| Kill switch | `AGENTS_ENABLED=false` | repository variable |
+| Circuit breaker | An open issue labelled `autonomy-paused` makes every gate `human`, whatever the flag says. A rollback of a deploy the gatekeeper started opens one; so does a red `main` that began with a gatekeeper merge (under 24 hours old) and 2 reverts on `main` within 7 days. Closing it resumes autonomy, and commits from before the closing never open another | `tools/gates/circuit-breaker.sh`, `effective-mode.sh`, `gather-breaker-facts.sh`, `decide-breaker.sh`, `open-breaker-issue.sh`, run by `breaker-watch.yml` after each CI and Security run on `main` (its hourly schedule is only a backup, and GitHub had not started it once in its first hours) |
+| Kill switch | `AGENTS_ENABLED=false`. Stops the agents and the spec and merge gates, not the deploy gate: open an `autonomy-paused` issue for that | repository variable |
 
 ## GitHub Free on a private repository (fallback)
 
@@ -69,8 +69,8 @@ this variable: a visibility change in the GitHub UI is undone by the next `terra
   `GITHUB_TOKEN`. A Claude Code session that a maintainer drives with their own token (as in
   this repo's setup) acts *as* that maintainer: it may merge only what the maintainer asked
   it to, and never a red PR.
-- **Environment reviewers:** `production` and `infrastructure` wait for someone in
-  `PROD_APPROVERS`, in addition to the workflows' own checks.
+- **Environment reviewers:** off in this repo ([ADR 0009](../adr/0009-unattended-production-deploys.md)). The workflows
+  still check that whoever starts a production deploy or an apply is in `PROD_APPROVERS`. The Terraform default is on.
 - `guard-main.yml` is off (`GUARD_MAIN_ENABLED=false`): the ruleset enforces what it detected.
 
 ## Secrets

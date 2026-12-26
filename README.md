@@ -2,9 +2,9 @@
 
 A working reference for an **AI-agent-driven software development lifecycle**. Claude Code agents plan, build, test, review, document and release a sample app, while humans approve the spec, the merge and the production deploy.
 
-> **Status:** platform complete (app, quality and security gates, Terraform, agents and
-> guardrails, signed releases and deploys, observability, docs). Next: account setup
-> ([docs/guides/accounts.md](docs/guides/accounts.md)), then the [demo script](docs/guides/demo-script.md). The original plan is in
+> **Status:** live. Staging and production run on Render's free tier, and the agents have built the demo backlog
+> through the three gates. To make your own copy, start with the [recreate spec](docs/guides/recreate-setup-spec.md)
+> and [accounts and setup](docs/guides/accounts.md). The original plan is in
 > [docs/proposal/PROPOSAL-agentic-sdlc.md](docs/proposal/PROPOSAL-agentic-sdlc.md); Word copies of every document are in [docs/word/](docs/word/).
 
 ![Ecosystem overview](docs/architecture/rendered/01-ecosystem-overview.svg)
@@ -12,7 +12,7 @@ A working reference for an **AI-agent-driven software development lifecycle**. C
 ## How it works
 
 1. **Plan:** open an issue. The triage agent labels it; `agent:spec` gets a spec PR. **You merge the spec.**
-2. **Build:** `agent:implement` gets a tested pull request from the implementer agent.
+2. **Build:** merging the spec adds `agent:implement` (without the gatekeeper app, you add it), and the implementer agent opens a tested pull request.
 3. **Verify:** CI runs every gate; the reviewer agent reviews; the CI-fixer repairs failures. **You merge.**
 4. **Release:** merging the release PR builds, signs and deploys to staging. **You deploy to production.**
 5. **Operate:** Sentry and OpenTelemetry watch; the ops agent files issues; a weekly report measures it all.
@@ -49,7 +49,7 @@ Run `make help` to list all targets.
 | `.github/workflows/` | CI, security, release, deploy, IaC, guard-main, metrics and `agent-*` workflows |
 | `infra/` | Terraform: GitHub governance, Render hosting, Sentry |
 | `deploy/` | Dockerfile, local compose stack, Render deploy and smoke-test scripts |
-| `tools/` | Docs (diagrams, Word), metrics and ops scripts |
+| `tools/` | Docs (diagrams, Word), metrics, ops and gate scripts |
 | `docs/` | Guides, runbooks, ADRs, diagrams, proposal, Word copies, LinkedIn post |
 
 ## Documentation
@@ -63,8 +63,10 @@ Run `make help` to list all targets.
 | [Governance and security](docs/guides/governance.md) | Review the controls, gates and risks |
 | [IaC guide](docs/guides/iac-guide.md) | Change infrastructure safely |
 | [Observability](docs/guides/observability.md) and [Metrics](docs/guides/metrics.md) | Watch the app and measure the agents |
+| [JVM memory](docs/guides/jvm-memory.md) and [Cold start](docs/guides/cold-start.md) | Fit the app in 512 MB and wake it quickly |
+| [Gate mode analysis](docs/proposal/gate-mode-flag-analysis.md) | See how an agent could hold the gates (all are `human` today) |
 | [Rollout guide](docs/guides/rollout-guide.md) | Adopt this in an organisation, in phases |
-| [Demo script](docs/guides/demo-script.md) | Walk through the seeded demo issues (#2 to #8) |
+| [Demo script](docs/guides/demo-script.md) | Walk through a demo, using issues #2 to #8 as examples |
 | [Lessons learned](docs/guides/lessons-learned.md) | Anticipate and avoid the problems we hit building and deploying this |
 | [Recreate-the-setup spec](docs/guides/recreate-setup-spec.md) | Give it to a Claude agent to rebuild this setup with those problems designed out |
 | [Runbooks](docs/runbooks/) | Deploy, roll back, handle incidents, rotate tokens, stop the agents, rebuild |

@@ -32,7 +32,7 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 | 16 | Run every new workflow once on its real event. Tested scripts inside a workflow that never starts prove nothing | [Agents](#5-claude-code-agents-in-github-actions) |
 | 17 | Don't use `pull_request_target`: GitHub blocks it by default in public repos | [GitHub Free](#1-github-free-limits) |
 | 18 | Size the JVM for 512 MB with explicit caps, and test the real image at that limit | [Render](#6-render-free-tier) |
-| 19 | Expect a 3-minute cold start, and probe in an order that can't mistake it for an outage | [Render](#6-render-free-tier) |
+| 19 | Expect a cold start of up to 3 minutes (about 1 with a class-data archive in the image), and probe in an order that can't mistake it for an outage | [Render](#6-render-free-tier) |
 | 20 | Put the free database's 30-day expiry in a calendar, and practise the rebuild | [Render](#6-render-free-tier) |
 
 ---
@@ -395,6 +395,25 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 - *The five findings:* a database password in `docker-compose.yml` (twice), `npm ci` without `--ignore-scripts`
   (twice), and a workflow-wide read permission. The local password is now random (`deploy/local-env.sh`).
 
+**5.20 Scheduled workflows start hours late, or not at all.**
+- *Measured:* the daily ops check is set for 06:17 UTC and started between 13:04 and 14:01 on five days in a row. The
+  circuit breaker's hourly schedule had not started once in the first six hours after it was merged.
+- *Root cause:* GitHub runs schedules when it has capacity, and may drop them. We don't know why ours are this late.
+- *Avoid:* start anything that matters from an event (the breaker also runs after each CI run on `main`), and use a
+  schedule only as a backup. Check that a new schedule has really fired before you rely on it.
+
+**5.21 The documents fell behind the project.**
+- *Symptom:* a full check on 2026-12-26 found the IaC guide giving the wrong default for `repo_is_public`, the governance
+  guide describing an approval step that was switched off, SonarCloud missing from the account list, and no mention that a
+  copy must replace the owner's username and app ID.
+- *Root cause:* the docs agent looks at one merged pull request at a time. Nobody compared all documents with the code.
+- *Avoid:* compare them regularly, starting from the last commit checked. Test instructions as a newcomer would read
+  them: what is only true for the first owner?
+
+**5.22 The kill switch didn't cover everything.** `AGENTS_ENABLED=false` stops the agents and the spec and merge gates,
+but the deploy gate never reads it. Nothing happened, because every gate is `human`. List what each switch stops, and
+check it against every workflow that can act.
+
 ## 6. Render free tier
 
 **6.1 "unable to fetch image" creating the services.**
@@ -405,7 +424,7 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   2. Re-run bootstrap to create the services.
   3. Deploy.
 
-  Bootstrap must skip service creation until an image exists.
+  Better: let bootstrap skip service creation until an image exists. Ours still doesn't, so its first run stops there.
 
 **6.2 "maintenance mode can only be configured for non-free tier services" on every update.**
 - *Root cause:* the Render provider always sends `maintenance_mode` on update, and free plans
@@ -562,7 +581,7 @@ second opinion, so the owner turned it off. The other checks stay. See
 ## 10. Working with a cloud-hosted building agent
 
 If the building agent runs in a sandboxed cloud session, as this one did:
-- **Its network was restricted.** These hosts were blocked: api.render.com, sonarcloud.io,
+- **Its network was restricted.** These hosts were blocked: api.render.com, sonarcloud.io (allowed later),
   registry.terraform.io, the onrender.com app URLs and GitHub GraphQL.
   - Use GitHub REST, not GraphQL. `gh workflow run` uses GraphQL, so dispatch with
     `gh api -X POST .../actions/workflows/X.yml/dispatches` instead.

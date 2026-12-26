@@ -31,16 +31,22 @@ Agents cannot do any of this: `infra/` is a protected path, and `terraform apply
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `repo_is_public` | `false` | Makes the repo public and switches on platform-enforced protections |
+| `repo_is_public` | `true` | Makes the repo public and switches on platform-enforced protections |
 | `prod_approvers` | bootstrap user | Who can deploy to production and apply infrastructure |
 | `require_environment_approval` | `true` | Whether production deploys and applies also wait for a reviewer in GitHub. This repo sets `false` in `iac.yml` |
 | `agents_enabled` | `true` | Default value of the `AGENTS_ENABLED` kill switch |
+| `gate_mode`, `gate_mode_overrides` | `human`, none | Who decides at the gates: `human`, `shadow` or `agent`, for all or per gate |
+| `gatekeeper_app_id`, `gatekeeper_login` | **this repo's app** | The gatekeeper GitHub App. A copy must set its own ([accounts.md](accounts.md#7-if-you-copy-this-repo)) |
 | `enable_sentry` | `true` | Create the Sentry project and inject its DSN |
+| `sentry_organization`, `sentry_team`, `sentry_base_url` | from bootstrap | Where the Sentry project lives; the URL differs for EU organizations |
 | `otlp_endpoint`, `otlp_headers` | empty | Optional OpenTelemetry export (Grafana Cloud) |
 | `render_region` | `oregon` | Render region |
 
 Set them as HCP workspace variables (mark secrets *sensitive*) or `TF_VAR_*` environment
 variables. Never commit a `.tfvars` file with real values.
+
+**A laptop run doesn't read `iac.yml`.** Bootstrap uses the defaults above, so it would switch the approval step back on.
+Before running it again in this repo: `export TF_VAR_require_environment_approval=false`.
 
 ## Rebuilding the environment
 
