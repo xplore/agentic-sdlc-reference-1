@@ -35,8 +35,8 @@ required status checks, and the environment reviewers.
 
 ## Free-tier notes
 
-- Render's free Postgres expires after 30 days. Run `terraform apply` to recreate it; Flyway
-  rebuilds the schema on the next deploy.
-- Free web services sleep when idle, so the first request after a pause takes about a minute.
+- Render's free Postgres expires after 30 days. A plain apply doesn't recreate it
+  while the locked one still exists: follow [rebuild-infra.md](../docs/runbooks/rebuild-infra.md).
+- Free web services sleep when idle, so the first request after a pause takes about 3 minutes.
 - The lock file (`.terraform.lock.hcl`) is created on the first `terraform init`. Commit it so
   every run uses the same provider builds.

@@ -4,20 +4,35 @@
 |---|---|
 | Purpose | A requirements spec to give a Claude Code agent so it can rebuild this whole setup from an empty repository, with every known pitfall designed out |
 | Audience | The building agent (primary) and the person who supervises it |
-| Companion | [lessons-learned.md](lessons-learned.md) explains each pitfall that the **P-** rules below prevent |
-| Status | Reference. Adapt names, accounts and hosts to your organisation |
+| Companion | [lessons-learned.md](lessons-learned.md) explains each pitfall that the **P-** rules below prevent. This spec works without it |
+| Status | Reference, revised 2026-12-26 with every problem found up to v0.18.0. See [what is not proven](#10-what-this-spec-does-not-prove) |
 
 ## How to use this spec
 
-Give this file to Claude Code in an empty repository, with this instruction:
+1. The person works through [§3](#3-accounts-and-checks-before-phase-1) and answers the questions in
+   [§2](#2-inputs-and-decisions-confirm-before-phase-1). About an hour.
+2. Give this file to Claude Code in an empty repository, with this instruction:
 
 > Build the system this spec describes, phase by phase. At the end of each phase, run its
 > verification steps and show me the results before you start the next phase. Treat every
-> **P-** rule as a hard requirement. Stop and ask when an input marked *(person)* is missing.
-> Never ask me to paste a secret into chat.
+> **P-** rule as a hard requirement, and run its proof. Stop and ask when an input marked
+> *(person)* is missing. Never ask me to paste a secret into chat.
 
-Requirement IDs (`R-…`) are stable, so the person can say "R-AGT-6 isn't met" in review.
-"Must" means required. "Should" means do it unless you write down why not.
+3. The person reviews each phase's proof, not just its summary.
+
+Requirement IDs (`R-…`, `P-…`) are stable, so the person can say "R-AGT-6 isn't met" in review.
+"Must" means required. "Should" means do it unless you write down why not. **[+]** marks a
+requirement that goes further than the reference repository, because the reference was bitten there.
+
+**The five ideas that prevent most of the trouble:**
+1. **Start public, with rulesets.** Private repositories on GitHub Free have no required checks.
+2. **Test the wiring, not only the scripts.** Most late failures were workflows that never started,
+   variables that arrived empty, or denied commands inside a green run. Every workflow is run once
+   for real, on the event that will start it, before anything depends on it.
+3. **Measure on the real container size.** 512 MB and a fraction of a CPU behave unlike a laptop.
+4. **Order matters.** Image, then services, then deploy. Agents on, then issues.
+5. **Say who can do each step.** Agents can't edit guardrails or run Docker. Plan those parts for
+   CI or the person from the start.
 
 ---
 
@@ -39,26 +54,46 @@ released, deployed to staging, and promoted to production. Every step leaves an 
 
 ## 2. Inputs and decisions (confirm before Phase 1)
 
-| ID | Input | Default in the reference build |
+| ID | Input | Recommended |
 |---|---|---|
 | D-1 | Backend language and build tool *(person)* | Java 21, Spring Boot 4, Maven wrapper |
 | D-2 | UI *(person)* | React + TypeScript (Vite), built by Maven, served by Spring Boot |
-| D-3 | Git host and plan *(person)* | GitHub Free, private until demo-ready, then public |
-| D-4 | Claude access *(person)* | A Claude subscription, no API key. Agents use `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` |
-| D-5 | Hosting *(person)* | Render free tier: two web services (staging, production) and two Postgres 16 databases |
+| D-3 | Git host, plan and visibility *(person)* | GitHub Free, **public from the first commit**. If it must be private, use GitHub Team, or accept the weaker controls in P-1 |
+| D-4 | Claude access *(person)* | A Claude subscription, no API key. Agents use `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. Every agent run counts against its limits |
+| D-5 | Hosting *(person)* | Render free tier: two web services (staging, production) sharing **one** free Postgres 16 instance, one schema each |
 | D-6 | IaC and state | Terraform 1.10 or newer; state in HCP Terraform (free) with **local** execution |
-| D-7 | Observability | Sentry (errors), OpenTelemetry Java agent, optional Grafana Cloud |
-| D-8 | Code quality service | SonarCloud (GitHub App, free for public repos and some private ones) |
+| D-7 | Observability | Sentry (errors). OpenTelemetry Java agent in the image but **off**: it does not fit comfortably in 512 MB (P-38) |
+| D-8 | Code quality service | SonarCloud (GitHub App, free for public repos) |
 | D-9 | The person's laptop OS and shell *(person)* | Windows with Git Bash. Bootstrap runs there |
 | D-10 | Repository name and owner *(person)* | `<owner>/agentic-sdlc-reference-1` |
 | D-11 | Sentry region *(person)* | US (`sentry.io`) or EU (`de.sentry.io`). Ask; don't assume |
+| D-12 | Who holds the three gates *(person)* | People. Handing a gate to an agent is optional and comes last ([Phase 11](#7-phases-and-exit-criteria)) |
+| D-13 | Does a production deploy wait for an approval click? *(person)* | Yes, with two or more maintainers. With one, the click adds no second opinion; if you drop it, record that in an ADR |
 
 **P-0:** write the decisions into `docs/adr/` as short ADRs before writing code.
 
-## 3. Accounts the person creates (all free)
+### Versions that worked together
 
-The agent must produce [accounts.md](accounts.md)-style instructions with exact scopes. It must
-never collect the values itself.
+Start from these. Upgrade through Dependabot after Phase 10, not during the build. Read the
+release notes before you change a major version.
+
+| Part | Version |
+|---|---|
+| Java / Spring Boot / Maven | 21 / 4.2.1 / 3.10.3 |
+| Node / React / Vite / Vitest / TypeScript | 22.24.0 / 19.3 / 8.4 / 5.1 / 7.1 |
+| Playwright for Java, ArchUnit, JaCoCo | 1.66.1, 1.5.1, 0.8.16 |
+| Checkstyle, SpotBugs plugin, FindSecBugs, Spotless plugin | 14.5.0, 4.10.5.0, 1.14.0, 3.12.0 |
+| Terraform; providers `integrations/github`, `render-oss/render`, `jianyuan/sentry` | 1.17.3; 6.13, 1.9, 0.19 |
+| `anthropics/claude-code-action` | v1.0.298 |
+| `actions/checkout`, `setup-java`, `upload-artifact`, `create-github-app-token` | v7.0.1, v6.3.0, v7.0.2, v3.5.0 |
+| `googleapis/release-please-action`, `docker/build-push-action`, `sigstore/cosign-installer` | v5.0.4, v7.4.0, v4.1.4 |
+
+Pin the actions by commit SHA (P-31).
+
+## 3. Accounts and checks before Phase 1
+
+All accounts are free. The agent must produce [accounts.md](accounts.md)-style instructions with
+exact scopes. It must never collect the values itself.
 
 | Account | Produces | Exact scopes / notes |
 |---|---|---|
@@ -66,148 +101,158 @@ never collect the values itself.
 | HCP Terraform | `TF_API_TOKEN`, organization, workspace | Workspace execution mode **Local** |
 | GitHub fine-grained PAT, Terraform | `TF_GITHUB_TOKEN` | This repo only: Administration, Environments, Variables, Issues, Contents (read/write) |
 | GitHub fine-grained PAT, release | `RELEASE_PLEASE_TOKEN` | This repo only: Contents, Pull requests, Issues (read/write). **P-3** |
-| GitHub classic PAT, image pull | `GHCR_READ_TOKEN` | `read:packages` only, used by Render to pull the private image (GHCR doesn't accept fine-grained tokens) |
+| GitHub classic PAT, image pull | `GHCR_READ_TOKEN` | `read:packages` only, used by Render to pull the image (GHCR doesn't accept fine-grained tokens) |
 | Render | `RENDER_API_KEY`, `RENDER_OWNER_ID` | Account API key; owner id `usr-…` or `tea-…` |
 | Sentry | `SENTRY_AUTH_TOKEN`, organization and team slugs, region | A **personal** token: `project:admin`, `project:read`, `org:read`, `team:read`. **P-6** |
+| Sentry (optional) | `SENTRY_READ_TOKEN` | `event:read`, `project:read`, `org:read`, for the ops data-collection step only |
 | SonarCloud | GitHub App installation | Import the repo; automatic analysis |
+| GitHub App, gatekeeper (optional) | App ID, `GATEKEEPER_PRIVATE_KEY` | Only for R-GATE. Contents, Pull requests, Issues: write. **No Workflows permission** |
+
+Free-tier limits to plan around. Check them again on the provider's site, because they change:
+
+| Limit | Consequence |
+|---|---|
+| A free Postgres database [expires 30 days after creation](https://render.com/docs/free). It is then locked, and deleted 14 days later. One per workspace | Put the date in a calendar on day one. Practise the rebuild once (P-41) |
+| Free web services sleep after 15 idle minutes | The first request after that took **about 3 minutes** with this stack (P-35) |
+| 750 free instance hours a month for the whole workspace | Two services that never sleep would exceed it, so don't add keep-alive pings |
+| 512 MB of memory | P-38 |
+
+**Checks the person runs first [+].** `infra/bootstrap.sh --check` makes only read calls and prints
+one pass or fail line for each, so a wrong token or slug is found before anything is created:
+
+| Input | Read-only check |
+|---|---|
+| `gh` login | `gh api repos/<owner>/<repo> --jq .permissions.admin` is `true` |
+| `TF_API_TOKEN` | `GET app.terraform.io/api/v2/organizations/<org>/workspaces/<ws>`: `execution-mode` is `local` |
+| `RENDER_API_KEY`, `RENDER_OWNER_ID` | `GET api.render.com/v1/owners` lists the owner id |
+| `SENTRY_AUTH_TOKEN`, slugs, region | `GET <region host>/api/0/teams/<org>/<team>/` answers 200 |
+| `GHCR_READ_TOKEN` | `GET api.github.com/user`: the `X-OAuth-Scopes` header has `read:packages` |
+| Tools | `terraform version` is 1.10 or newer; `jq`, `gh`, JDK 21 and Docker are present |
+
+The script passes tokens to `curl` through a config on stdin (`curl -K -`), so they don't show in
+the process list, and never prints them.
 
 ## 4. Pitfall rules (hard requirements)
 
 Each rule prevents a problem met in the reference build. The section numbers point into
-[lessons-learned.md](lessons-learned.md).
+[lessons-learned.md](lessons-learned.md). A rule is met when its **proof** has been run, not when
+the code looks right. Where the proof is blank, the normal CI checks and the review cover it.
 
-**Platform and governance**
-- **P-1 (§1.1):** on GitHub Free private repos, implement all of these:
-  - a `Guard main` workflow that opens an incident for any commit not from a merged PR;
-  - a `PROD_APPROVERS` actor check in the production deploy;
-  - a staging-first check.
+### 4.1 Platform and governance
 
-  Switch to rulesets when the repo goes public.
-- **P-2 (§1.2):** Gate 2 requires *every* check green, third-party ones included. The reviewer
-  agent reads check-run annotations (`/check-runs/{id}/annotations`) and lists any non-green check
-  as blocking.
-- **P-3 (§1.3):** use `RELEASE_PLEASE_TOKEN` for release-please and for any automation that must
-  trigger further workflows. Remember that `GITHUB_TOKEN` events don't trigger workflows, except
-  `workflow_dispatch` and `repository_dispatch`.
-- **P-4 (§1.4):** every agent workflow checks out with `persist-credentials: false`, so the Claude GitHub App token is git's only credential and agent pushes come from `claude[bot]`, not `github-actions[bot]`. Phase 4 verification includes one agent fix push whose CI runs start without approval, and one deliberately broken agent branch on which the CI fixer starts (`GITHUB_TOKEN` activity never starts `workflow_run`).
-- **P-4b (§1.5):** the mention and CI-fixer agents set `restrict_untrusted_prs: false` only for PRs authored by `claude[bot]` or `claude/*` branches in the repo, so they can run `./mvnw` and `npm` on agent PRs. Every other PR keeps the default.
-- **P-4c (§1.7):** repository visibility is changed only through Terraform's `repo_is_public`, never in the GitHub UI.
+| Rule | Requirement | Proof |
+|---|---|---|
+| **P-1** (§1.1, §1.9) | **Public repo:** a ruleset on the default branch, created by Terraform: pull requests only, no force-push or deletion, linear history, code-owner review, and required checks that must be up to date with `main`. With a single maintainer, admins get a **pull-request-only** bypass, because GitHub never counts an author's own approval. **Private repo on Free:** none of that exists, so add a `Guard main` workflow that opens an incident for any commit not from a merged PR, a `PROD_APPROVERS` actor check, and a staging-first check | A direct push to `main` is refused (or opens an incident), and a PR with a red check shows as blocked |
+| **P-1b** (§1.9) | Required check names match the job names exactly. A workflow with a `paths:` filter is never a required check, because it would never report on other PRs | A docs-only PR can be merged |
+| **P-2** (§1.2) | Gate 2 requires *every* check green, third-party ones included. Whoever merges reads the check-run annotations (`/check-runs/{id}/annotations`), where SonarCloud lists its findings. The reviewer lists any non-green check as blocking | A PR with a deliberate Sonar finding is reported as blocking |
+| **P-3** (§1.3) | Use `RELEASE_PLEASE_TOKEN` for release-please, and an app token or PAT for any automation that must start another workflow. Events made with `GITHUB_TOKEN` start nothing except `workflow_dispatch` and `repository_dispatch` | The release PR's CI starts by itself |
+| **P-4** (§1.4) | Every agent workflow checks out with `persist-credentials: false`, so the Claude App token is git's only credential and pushes come from `claude[bot]`, not `github-actions[bot]` | An agent's fix push starts CI without an approval. Break CI on an agent branch on purpose: the CI fixer starts |
+| **P-4b** (§1.5) | The mention and CI-fixer agents set `restrict_untrusted_prs: false` only for PRs by `claude[bot]` or `claude/*` branches in this repo, so they can run `./mvnw` and `npm` there. Every other PR keeps the default | The agent's reply on an agent PR reports a real `./mvnw` result |
+| **P-4c** (§1.7) | Visibility is changed only through Terraform's `repo_is_public`, never in the GitHub UI | `terraform plan` shows no change |
+| **P-37** (§1.8) | No workflow uses `pull_request_target`. GitHub [blocks it by default in public repositories](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2) since 2026-12-02, and it runs with secrets. To act after a merge, use `push` on `main` with a `paths:` filter and look up the PR from the commit (`/commits/{sha}/pulls`) | A test greps every workflow for it. The post-merge workflow has one real, successful run |
 
-**Secrets and bootstrap**
-- **P-5 (§2.1):** write secrets as `printf '%s' "$value" | gh secret set NAME`. Never use
-  `--body -`. Bootstrap verifies afterwards that each secret exists (`gh secret list`).
-- **P-6 (§2.3–2.4):** the Sentry token is a personal token, and the API base URL comes from the
-  region setting.
-- **P-7 (§2.2):** bootstrap reads `${BOOTSTRAP_CONFIG:-$HOME/.config/agentic-sdlc/bootstrap.env}`
-  as KEY=VALUE data. It never sources the file, accepts CRLF, quotes, `export` and trailing
-  comments, ignores unknown keys, and warns if the file is world-readable. A committed
-  `bootstrap.env.example` shows the format, and `.gitignore` blocks `bootstrap.env`.
-- **P-8 (§3):** the entry point is `bash infra/bootstrap.sh`; `make bootstrap` is only a wrapper.
-  Before any work, the script checks `gh` (logged in), `terraform` (1.10 or newer), `jq` and
-  bash 4+, and prints install hints for anything missing.
-- **P-9 (§3):** commit `.gitattributes` (`* text=auto`, `*.sh text eol=lf`,
-  `*.cmd text eol=crlf`) in the very first commit.
-- **P-10 (§3):** only Terraform creates labels. Seed demo issues *after* the first apply, and use
-  `import` blocks for anything that already exists.
+### 4.2 Secrets and bootstrap
 
-**Agents**
-- **P-11 (§5.1):** never set `track_progress` on label- or issue-triggered agent workflows. The
-  job's `if:` is the trigger, and the prompt tells the agent to comment when it starts and when it
-  finishes.
-- **P-12 (§5.2):** every agent workflow step running `anthropics/claude-code-action` has
-  `id: claude` and is followed by two steps (both `if: always()`):
-  - one that prints `::warning title=Agent tool call denied::…` for every
-    `.permission_denials[]` entry in the `execution_file`;
-  - one that uploads the `execution_file` as artifact `agent-transcript-<job>-<attempt>`, kept for
-    14 days.
-- **P-13 (§5.2):** for each agent, derive `--allowedTools` from the commands its instructions
-  tell it to run. A `scripts/check-agent-tools` test (or a review checklist) asserts each command
-  named in `.claude/agents/<name>.md` is allowed in its workflow.
-- **P-14 (§5.3):** workflows triggered by other agents' pushes set
-  `allowed_bots: "claude[bot],github-actions[bot]"`. The job's `if:` keeps the trust filter.
-- **P-15 (§5.4):** agent workflow changes land in their own PR, before PRs that depend on them.
-  If the action says the "workflow file differs from the default branch", update the PR branch
-  from `main`.
-- **P-16 (§5.5):** every agent run ends with exactly one comment, even if it changed nothing. The
-  CI fixer classifies infrastructure failures (registry, rate limit, network, runner) and reports
-  them instead of changing code.
-- **P-17 (§5.6):** turn on `AGENTS_ENABLED` *before* seeding issues. Triage has a
-  `workflow_dispatch` input `issue` for catch-up runs. Triage ignores issues by people without
-  write access and by bots.
-- **P-18 (§5.8):** even urgent fixes get a spec PR first.
+| Rule | Requirement | Proof |
+|---|---|---|
+| **P-5** (§2.1) | Write secrets as `printf '%s' "$value" \| gh secret set NAME`. Never use `--body -`, which stores a literal `-` | After bootstrap, `gh secret list` shows every name **[+]**, and the first workflow that uses each one authenticates |
+| **P-6** (§2.3, §2.4) | The Sentry token is a personal token, and the API base URL comes from the region setting | The §3 check |
+| **P-7** (§2.2) | Bootstrap reads `${BOOTSTRAP_CONFIG:-$HOME/.config/agentic-sdlc/bootstrap.env}` as KEY=VALUE data. It never sources the file; accepts CRLF, quotes, `export` and trailing comments; ignores unknown keys; and warns if the file is world-readable. Commit a `bootstrap.env.example`; `.gitignore` blocks `bootstrap.env` | A test feeds it CRLF, quoted and hostile (`$(…)`) values |
+| **P-8** (§3) | The entry point is `bash infra/bootstrap.sh`; `make bootstrap` is only a wrapper. Before any work, it checks for `gh` (logged in), `terraform` (1.10 or newer), `jq` and bash 4+, and prints install hints | Run it with one tool missing: it stops before the first prompt |
+| **P-9** (§3) | Commit `.gitattributes` (`* text=auto`, `*.sh text eol=lf`, `mvnw text eol=lf`, `*.cmd text eol=crlf`) in the very first commit | `git ls-files --eol` |
+| **P-10** (§3) | Only Terraform creates labels. Seed demo issues *after* the first apply, and use `import` blocks for anything that already exists | The first apply has no 422 |
 
-**Build and test**
-- **P-19 (§4):** frontend-maven-plugin binds Node install and `npm ci` to `initialize`.
-- **P-20 (§4):** integration tests are named `*IntegrationTest` so Surefire runs them, unless
-  failsafe is configured on purpose.
-- **P-21 (§4):** ArchUnit rules use fully qualified project packages
-  (`com.example.taskflow.persistence..`), never `..persistence..`.
-- **P-22 (§4):** domain objects validate in static factories, not constructors (SpotBugs
-  `CT_CONSTRUCTOR_THROW`).
-- **P-23 (§4):** base images come from ECR Public (`public.ecr.aws/docker/library/...`), with a
-  `BASE_IMAGE` build argument for local overrides. CI allows one re-run for registry rate limits.
-- **P-24 (§4):** UI tests wait on conditions (`waitFor`, `findBy…`), never on sleeps. Flaky tests
-  are filed as bugs.
-- **P-24b (§4):** MockMvc tests pass query values with `.param(...)`, never pre-encoded in the URL string. User text that reaches a request URL in the UI is guarded by a validating regex that throws, then encoded (SonarCloud's request-forgery rule).
-- **P-24c (§5.5c):** every agent that pushes runs the full checks for what it changed before pushing (lint, tests, at least the affected module's `verify`).
+### 4.3 Agents
 
-**Hosting and deploy**
-- **P-25 (§6.1):** first-run order is:
-  1. release an image;
-  2. bootstrap creates the Render services;
-  3. deploy.
+| Rule | Requirement | Proof |
+|---|---|---|
+| **P-11** (§5.1) | Never set `track_progress` on label- or issue-triggered agent workflows. The job's `if:` is the trigger, and the prompt tells the agent to comment when it starts and finishes | The log has no `Trigger result: false` |
+| **P-12** (§5.2) | Every step running `anthropics/claude-code-action` has `id: claude` and two `if: always()` steps after it: one prints `::warning title=Agent tool call denied::…` for every `.permission_denials[]` entry in the `execution_file`; one uploads that file as `agent-transcript-<job>-<attempt>` for 14 days | The first run of each agent has a transcript and zero denials. A green run proves nothing by itself |
+| **P-13** (§5.2) | Derive each agent's `--allowedTools` from the commands its instructions name | A CI test fails if `.claude/agents/<name>.md` names a command its workflow doesn't allow **[+]** |
+| **P-14** (§5.3, §5.12) | A workflow that another bot starts lists that bot in `allowed_bots`: `claude[bot],github-actions[bot]` for review, the gatekeeper app for the agents it hands work to. The job's `if:` keeps the trust filter | A bot-started run gets past "non-human actor" |
+| **P-15** (§5.4) | Agent workflow changes land in their own PR, first. If the action says the "workflow file differs from the default branch", update the PR branch from `main` | |
+| **P-16** (§5.5) | Every agent run ends with exactly one comment, even if it changed nothing. The CI fixer classifies infrastructure failures (registry, rate limit, network, runner) and reports them instead of changing code | Each agent's first run |
+| **P-17** (§5.6) | Turn on `AGENTS_ENABLED` *before* seeding issues. Triage has a `workflow_dispatch` input `issue` for catch-up runs, and ignores issues by bots and by people without write access | Every seeded issue is triaged |
+| **P-18** (§5.8) | Even urgent fixes get a spec PR first | |
+| **P-42** (§5.9) | **Agents never get Docker.** It would give them the runner, which also holds their credentials. Work that needs a container or a measurement is split: the agent writes the script, and a CI job with no secrets and a read-only token runs it on the PR and prints the numbers. The spec says so before the implementer starts | The implementer opens a PR for a measurement task instead of stopping |
+| **P-43** (§5.10) | Every spec lists, by path, what the implementer may write and what the maintainer must do (`.github/`, `.claude/`, `infra/`, `config/`). A maintainer part that must land first is named as such | Spec template; reviewer checks it |
+| **P-44** (§5.11) | **A script's unit test does not prove its workflow.** Each new workflow gets three checks: a static test of its trigger, permissions and inputs; a test that every variable a script needs is passed in; and one real run on its real event before other work depends on it. Composite actions can't read `vars`, so callers pass them as inputs | The PR that adds a workflow links a real run, or says "not proven yet" and names the event that will prove it |
+| **P-45** (§5.13) | One writer per branch at a time. The CI fixer pushes to `claude/*` branches when CI fails, so a person or another session fetches before pushing, and keeps one fix rather than merging two. The mention agent may push a new branch without a PR; someone opens it | |
+| **P-46** (§5.15) | A spec is approved when it is on `main`. The template's status says that, and agents don't stop at the word "Draft" | |
+| **P-24c** (§5.5c) | Every agent that pushes first runs the full checks for what it changed (lint, tests, at least the affected module's `verify`) | |
 
-  Bootstrap skips creating services, with a notice, while no image exists.
-- **P-26 (§6.2):** each Render web service gets its env vars from a `terraform_data` hash, with
-  `lifecycle { replace_triggered_by = [terraform_data.app_config[each.key]] }`. Terraform writes
-  service IDs and URLs to Actions variables. No workflow or doc hard-codes a service URL.
-- **P-27 (§6.3):** JDBC host, database and user are parsed with `regex()` from
-  `connection_info.internal_connection_string`.
-- **P-28 (§6.4):** the deploy script handles `202` with an empty body by finding the deploy by
-  image digest. All `jq` access is null-safe.
-- **P-29 (§6.5, §7.1):** smoke tests retry readiness for up to 5 minutes (cold start), then retry
-  the version check for up to 3 minutes (traffic switch-over). Any other version after that
-  fails.
-- **P-30 (§7.2):** the production gate checks a staging deployment's status *history*:
-  `any(.[]; .state == "success")`.
-- **P-31 (§7.5):** pin every action to a full commit SHA, with the version in a comment. For
-  annotated tags, use the peeled commit (`^{}`).
+### 4.4 Build and test
 
-**Terraform**
-- **P-32 (§8):** every module has `versions.tf` with `required_providers`. List variables are
-  built as JSON with `jq -c`. Plans in CI run with `apply=false` by default. Document exactly when
-  apply happens.
+| Rule | Requirement | Proof |
+|---|---|---|
+| **P-19** (§4) | frontend-maven-plugin binds Node install and `npm ci` to `initialize` | `./mvnw verify` on a clean clone |
+| **P-20** (§4) | Integration tests are named `*IntegrationTest` so Surefire runs them, unless failsafe is configured on purpose | The test count goes up when one is added |
+| **P-21** (§4) | ArchUnit rules use fully qualified project packages (`com.example.taskflow.persistence..`), never `..persistence..` | |
+| **P-22** (§4) | Domain objects validate in static factories, not constructors (SpotBugs `CT_CONSTRUCTOR_THROW`) | |
+| **P-23** (§1.6) | Container images come from ECR Public (`public.ecr.aws/docker/library/...`) through a `BASE_IMAGE` build argument, and **every** place that pulls one falls back to the same official image on Docker Hub: e2e, the container checks and the release build. Shared runner IPs hit "Data limit exceeded" often, so plan the fallback from the start | Point the ECR name at a missing tag on a branch: the job passes with a warning |
+| **P-24** (§4) | UI tests wait on conditions (`waitFor`, `findBy…`), never on sleeps. A flaky test is a bug report: ours was a real race | |
+| **P-24b** (§4) | MockMvc tests pass query values with `.param(...)`, never pre-encoded in the URL string. User text that reaches a request URL in the UI is guarded by a validating regex that throws, then encoded (SonarCloud's request-forgery rule) | |
+| **P-24d** (§4) | Text limits count **code points** in the UI, the API and the database. `@Size` and JavaScript's `length` count UTF-16 units, so the layers disagree on emoji | A boundary test with emoji on both sides |
+| **P-40** (§1.6) | Re-run a failed job **once**, and only for a clearly temporary cause such as a registry limit or a network error. If the same cause returns in another job, fix it for good instead | |
+| **P-47** (§9.2) | Bash runs with `set -euo pipefail`, and never pipes into `grep -q`: the early exit makes the left side fail at random. Read the output into a variable, then `grep -q … <<<"$var"`. shellcheck runs in CI from the first script | A CI search of `*.sh` and `*.yml` for a pipe into `grep -q` finds nothing **[+]** |
+| **P-48** (§9.2) | Load scripts reuse connections. One connection per request runs out of local ports after about 28,000 requests and looks like an app failure | The load run answers every request |
 
-**Security and ops**
-- **P-33 (§9):** LLM agents never receive cloud or observability tokens. Deterministic steps
-  fetch the data, and agents read the files.
-- **P-34 (§9):** scanner false positives get inline ignores with a justification. Scanners are
-  never disabled. Gitleaks jobs get `pull-requests: read`.
-- **P-35 (§6.5):** the ops agent retries a failed health probe after a 90-second wait before it
-  files an issue, and quotes both attempts.
+### 4.5 Hosting and deploy
 
-**Building-agent environment**
-- **P-36 (§10):** if the building agent's network is restricted:
-  - use GitHub REST, not GraphQL. Dispatch workflows with
-    `gh api -X POST repos/O/R/actions/workflows/F/dispatches`;
-  - validate Terraform against a local provider mirror;
-  - read hosting state through Actions logs;
-  - hand local-only steps to the person as copy-paste commands, naming the shell.
+| Rule | Requirement | Proof |
+|---|---|---|
+| **P-25** (§6.1) | First-run order: **1.** release an image; **2.** bootstrap creates the Render services; **3.** deploy. Bootstrap checks whether the image exists and, if not, skips the services with a notice **[+]** | The first bootstrap ends without an error |
+| **P-26** (§6.2, §6.8) | Each Render web service gets its env vars from a `terraform_data` hash, with `lifecycle { replace_triggered_by = [terraform_data.app_config[each.key]] }`, because the free tier refuses in-place updates. **A replaced service gets a new URL and starts on the `latest` image**, so redeploy the current version after every config change. Terraform writes service IDs and URLs to Actions variables; nothing hard-codes a URL | Change one env var: the plan replaces the service, and a redeploy restores the right version |
+| **P-27** (§6.3) | JDBC host, database and user are parsed with `regex()` from `connection_info.internal_connection_string`. Render may not use the names you asked for | The app starts |
+| **P-28** (§6.4) | The deploy script handles `202` with an empty body by finding the deploy by image digest. All `jq` access is null-safe | A test against a fake API |
+| **P-29** (§6.5, §7.1, §7.7) | Smoke tests retry readiness for up to 5 minutes (cold start), then the version for up to 3 minutes (traffic switch-over), then require the **full** `/actuator/health` to say UP within 10 s, and read one API route and the UI. They write nothing | Fakes cover: slow start, old version then new, never switches, full health hanging |
+| **P-30** (§7.2) | The production gate checks a staging deployment's status *history*: `any(.[]; .state == "success")`, because later deployments turn earlier ones `inactive` | |
+| **P-31** (§7.5) | Pin every action to a full commit SHA, with the version in a comment. For annotated tags, use the peeled commit (`^{}`) | |
+| **P-38** (§6.6) | **Size the JVM for the container.** Percentage-based heap (`MaxRAMPercentage=75`) leaves too little for the rest of the JVM in 512 MB. In `JAVA_TOOL_OPTIONS`: `-Xmx176m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+ExitOnOutOfMemoryError`. With 60 threads the caps sum to 446 MB. Operators add options with `JDK_JAVA_OPTIONS`; setting `JAVA_TOOL_OPTIONS` replaces the image's flags. The OTel agent needs `-XX:MaxMetaspaceSize=192m` and about 85 MB more | A CI job runs the real image with `--memory=512m` under load: no OOM kill, peak at most 460 MB, at most 60 threads. Measure again if the stack differs |
+| **P-39** (§7.6) | `deploy.yml` has a read-only `preflight` job, before the job that holds the environment: version format (`v1.2.3`), approver, tag exists, passed staging, image exists. The deploy job repeats the checks. The `environment` input has no production default **[+]** | A request for `0.13.0` fails before anyone is asked to approve |
+| **P-41** (§6.7) | One free Postgres, one schema per environment (`DB_SCHEMA`), and a runbook for the 30-day expiry. An expired database still exists, locked, for 14 days, and a workspace may have only one free database, so a plain apply is not enough: replace it (`bash infra/bootstrap.sh -replace='module.render.render_postgres.db'`), then redeploy both environments. The data is gone | Practise it once in Phase 8 |
+| **P-49** (§7.7) | Every wait has a limit: Hikari `connection-timeout: 5000`, `validation-timeout: 2000`, and a pgjdbc `socketTimeout` of 8 seconds. A dead database then gives `DOWN`, not a hang | An integration test pauses the database container and expects 503 within 10 s |
+
+### 4.6 Terraform
+
+| Rule | Requirement | Proof |
+|---|---|---|
+| **P-32** (§8) | Every module has `versions.tf` with `required_providers`. List variables are built as JSON with `jq -c`. Dispatched runs plan with `apply=false` by default; merging `infra/**` to `main` applies. Say that in the guide, and read every plan line, not just the ones you meant to change | A plan on `main` shows no changes |
+
+### 4.7 Security and operations
+
+| Rule | Requirement | Proof |
+|---|---|---|
+| **P-33** (§9) | LLM agents never receive cloud or observability tokens. Deterministic steps fetch the data, and agents read the files | |
+| **P-34** (§9) | Scanner false positives get inline ignores with a justification. Scanners are never disabled. Gitleaks jobs get `pull-requests: read` | |
+| **P-35** (§6.5, §9.1) | **Probe in an order that can't mislead.** The ops check calls `/actuator/info` first with a 240 s limit, which wakes a sleeping instance and times the wake-up. Then it calls `/actuator/health`, then each health component alone (15 s each), and records the seconds. Both environments run in parallel. Calling health first with a 90 s limit looked exactly like a hanging health check and caused two false incidents | Run it after 30 idle minutes: `info` is slow, everything after it is fast |
+| **P-50** (§9.1) | An incident issue separates what was measured from what is guessed. It is closed only on evidence, and an unexplained cause stays written down as unexplained | |
+
+### 4.8 Building-agent environment
+
+| Rule | Requirement |
+|---|---|
+| **P-36** (§10) | If the building agent's network is restricted: use GitHub REST, not GraphQL (dispatch with `gh api -X POST repos/O/R/actions/workflows/F/dispatches`); validate Terraform against a local provider mirror; read hosting state through Actions logs and SonarCloud through check-run annotations; and hand local-only steps to the person as copy-paste commands, naming the shell |
 
 ---
 
 ## 5. Functional requirements: the product
 
+Build only R-APP-1 to R-APP-7 in Phase 2. **Everything in R-APP-8 and R-APP-9 is the demo backlog:**
+seed it as issues and let the agents build it through the gates in Phase 10. That proves the
+lifecycle with real work and keeps the hand-built part small.
+
 | ID | Requirement | Acceptance |
 |---|---|---|
-| R-APP-1 | REST API `/api/tasks`: list (optional `status` filter and `q` text search over title and description: case-insensitive, max 100 characters after trimming, 400 if longer), get, create, change status, change or clear due date, delete, `PUT /api/tasks/{id}/tags` (replace the task's tags; max 10, case-insensitive unique, 409 if a new tag is created concurrently), an optional `tags` list on create, a `tags` field in every task response, and `GET /api/tasks/{id}/history` (status history, oldest first; each entry has `fromStatus` (null on creation), `toStatus` and `changedAt`; 404 for an unknown task) | `@WebMvcTest` per endpoint; OpenAPI at `/v3/api-docs` |
-| R-APP-2 | Task: id (UUID), title (1–200 characters), description, status TODO/IN_PROGRESS/DONE, due date, overdue flag, created/updated, `@Version`. Every creation and real status change is recorded as a history entry; setting the current status again records nothing, and deleting a task deletes its history | Domain unit tests; invalid input gives a 400 ProblemDetail |
-| R-APP-3 | Errors are RFC 9457 `ProblemDetail`: 404 for not found, 400 for invalid input, 409 for an optimistic-lock conflict, with fixed, non-leaking messages | `@WebMvcTest` for each mapping |
+| R-APP-1 | REST API `/api/tasks`: list (optional `status` filter), get, create, change status (`PUT /{id}/status`), delete | `@WebMvcTest` per endpoint; OpenAPI at `/v3/api-docs` |
+| R-APP-2 | Task: id (UUID), title (1–200 characters), description, status TODO/IN_PROGRESS/DONE, created/updated, `@Version` | Domain unit tests; invalid input gives a 400 ProblemDetail |
+| R-APP-3 | Errors are RFC 9457 `ProblemDetail`: 404 for not found, 400 for invalid input, **409 for an optimistic-lock or unique-key conflict** (flush inside the service method, so the violation is caught there), with fixed, non-leaking messages | `@WebMvcTest` for each mapping; one two-thread Testcontainers test |
 | R-APP-4 | PostgreSQL 16 with a Flyway migration per schema change. Applied migrations are never edited | A Testcontainers integration test per persistence path |
-| R-APP-5 | The UI lists, creates, changes status, sets due dates and deletes tasks, shows a task's status history (History button), and shows load and error states. Task ids are validated as UUIDs before building request URLs | Vitest and Testing Library; one Playwright journey |
-| R-APP-6 | Actuator: `health/readiness`, `health/liveness` and `info` with `build.version`. JSON logs. A `Clock` is injected | The smoke test reads `build.version` |
+| R-APP-5 | The UI lists, creates, changes status and deletes tasks, and shows load and error states. Task ids are validated as UUIDs before building request URLs. A response that arrives late never overwrites or duplicates newer state | Vitest and Testing Library, including a create that finishes before the first list; one Playwright journey |
+| R-APP-6 | Actuator: `health` (component names shown, details hidden), `health/readiness`, `health/liveness` and `info` with `build.version`. JSON logs. A `Clock` is injected | The smoke test reads `build.version` |
 | R-APP-7 | Layers: web → application → domain ← persistence. Entities never leave web. Constructor injection only. No `System.out` | An ArchUnit test |
-| R-APP-8 | `POST /api/tasks` is limited per client to 30 a minute (`TASKFLOW_CREATE_LIMIT_PER_MINUTE`, minimum 1). Over the limit gives a 429 `ProblemDetail` with a `Retry-After` header; other endpoints are not limited. The client is the remote address. The rightmost `X-Forwarded-For` entry is used only when `TASKFLOW_TRUST_PROXY=true`, which Render needs (set through `infra/`). At most `TASKFLOW_RATE_LIMIT_MAX_CLIENTS` (default 10000) clients are tracked | Filter and limiter unit tests; a Testcontainers integration test |
+| R-APP-8 | *(backlog)* `POST /api/tasks` is limited per client to 30 a minute (`TASKFLOW_CREATE_LIMIT_PER_MINUTE`, minimum 1). Over the limit gives a 429 `ProblemDetail` with `Retry-After`. The client is the remote address. The rightmost `X-Forwarded-For` entry is used only when `TASKFLOW_TRUST_PROXY=true`, which Render needs (set through `infra/`; otherwise all users share one limit). At most `TASKFLOW_RATE_LIMIT_MAX_CLIENTS` (default 10000) clients are tracked. Match the route the way the framework does: a path trick such as `;x=1` must not avoid the limit | Filter and limiter unit tests; a Testcontainers integration test |
+| R-APP-9 | *(backlog, one issue each, in this order)* **Due dates** with an overdue flag. **Search** `q` over title and description: case-insensitive, `%` and `_` literal, max 100 code points after trimming, else 400. **Status history** `GET /{id}/history`, oldest first; setting the same status records nothing. **Tags** on tasks: max 10, 1–30 code points, unique ignoring case, 409 on a concurrent create. **Filter by tag**: repeated `tag` values, OR between tags, AND with other filters. **Manage tags** `/api/tags`: list with counts, rename, delete. **Tag colours**: 8 fixed colours with at least 4.5:1 contrast. **Tag autocomplete** `?prefix=`. **Assignee**: 1–40 code points, filterable, blank means unassigned | Each has its own spec; the reference specs are in `specs/001` to `specs/019` |
 
 ## 6. Requirements: the delivery system
 
@@ -218,7 +263,7 @@ Each rule prevents a problem met in the reference build. The section numbers poi
 | R-REPO-1 | Layout: `app/`, `web/`, `e2e/` (Maven modules), `deploy/`, `infra/`, `specs/`, `docs/{guides,runbooks,adr,architecture,word}`, `tools/`, `.claude/`, `.github/` |
 | R-REPO-2 | `CLAUDE.md` has the golden rules (no spec, no code; never push to `main`, merge or deploy; never weaken a gate; don't touch guardrail paths; no secrets; stay in scope; hand off after 3 failures), the stack, commands, architecture, testing expectations and the definition of done |
 | R-REPO-3 | `AGENTS.md` lists each agent's trigger, what it does and what it may not do, plus the human gates, guardrail layers and escalation |
-| R-REPO-4 | `specs/000-template.md` (Problem, Acceptance criteria in Given/When/Then, Design, Test plan, Out of scope, Risks). Spec header `\| Issue \| #N \|` |
+| R-REPO-4 | `specs/000-template.md`: Problem, Acceptance criteria in Given/When/Then, Design (with "agent may write" and "maintainer implements" lists, P-43), Test plan (with who can run each test, P-42), Out of scope, Risks. Header `\| Issue \| #N \|` |
 | R-REPO-5 | Conventional Commits; PR title = squash commit; PR template with What & why, verification, risk and authorship; CODEOWNERS; issue forms that add `needs-triage` |
 
 ### 6.2 Deterministic gates (CI)
@@ -226,31 +271,33 @@ Each rule prevents a problem met in the reference build. The section numbers poi
 | ID | Requirement | Acceptance |
 |---|---|---|
 | R-CI-1 | `./mvnw verify` is the single definition of green: Spotless (google-java-format), Checkstyle, SpotBugs + FindSecBugs, JaCoCo ≥ 80% lines, ArchUnit, unit, WebMvc and Testcontainers tests, plus the UI's Vitest, oxlint and Prettier | It runs on every PR and push |
-| R-CI-2 | End-to-end: Playwright for Java against the packaged app and Postgres | A CI job |
+| R-CI-2 | End-to-end: Playwright for Java against the packaged app and Postgres | A CI job; P-23 fallback |
 | R-CI-3 | Security workflow: Gitleaks, Semgrep, OSV-Scanner, Trivy (filesystem and IaC), on PRs, `main` and weekly | P-34 |
-| R-CI-4 | PR checks: Conventional PR title, actionlint, a small-batch check (warn above 400 changed lines) | |
-| R-CI-5 | Guardrail hook tests run in CI (`.claude/hooks/test-hooks.sh`) | 30+ cases |
+| R-CI-4 | PR checks: Conventional PR title, actionlint, a small-batch check (aim for under 400 changed lines; warn above 600) | |
+| R-CI-5 | Tests for every guard and deploy script run in CI: hooks, preflight, gates. Each is **mutation-tested once**: break the rule on purpose and see the test fail | 30+ hook cases |
 | R-CI-6 | Dependabot for Maven, npm, Actions, Docker and Terraform | |
+| R-CI-7 | A container job runs the real image at the hosting memory limit (P-38). Keep it non-required until it has been stable for a few weeks | Peak memory and thread count in the log |
+| R-CI-8 | A cold-start job, on PRs that change the image or startup configuration, measures before and after at 0.5 and 0.1 CPU. No secrets, read-only token, not required | Medians in the job summary |
 
 ### 6.3 Agents
 
 | ID | Agent | Trigger | Must | Must not |
 |---|---|---|---|---|
-| R-AGT-1 | triage | issue opened by a trusted author; `workflow_dispatch(issue)` | label `type:*` and `size:*`, find duplicates, ask at most 3 questions, remove `needs-triage`, propose splits for L | write code, close issues, add `agent:*` |
+| R-AGT-1 | triage | issue opened by a trusted author; `workflow_dispatch(issue)` | label `type:*` and `size:*`, find duplicates, ask at most 3 questions, remove `needs-triage`, propose splits for L, flag human-owned paths | write code, close issues, add `agent:*` |
 | R-AGT-2 | spec-writer | label `agent:spec` | branch `claude/<n>-spec-<slug>`, write `specs/NNN-*.md` from the template, open a PR saying "merging approves the spec" | touch `app/`, `web/` |
-| R-AGT-3 | implementer | label `agent:implement` | find the merged spec, work test-first, get `./mvnw verify` green, open a PR with `Closes #n` and AC→test mapping, label `agent-authored`; draft PR plus `needs-human` after 3 failed attempts | merge, push to `main`, edit guardrail paths |
-| R-AGT-4 | reviewer (+ test-engineer, security-reviewer) | PR opened or updated by a trusted author or `claude[bot]` | one sticky summary: verdict ✅/⚠️/❌, an AC coverage table, items tagged `[blocking]`/`[suggestion]`/`[question]`, any non-green check (P-2) | approve or merge |
+| R-AGT-3 | implementer | label `agent:implement` | find the merged spec, work test-first, get `./mvnw verify` green, open a PR with `Closes #n` and AC→test mapping, label `agent-authored`; draft PR plus `needs-human` after 3 failed attempts | merge, push to `main`, edit guardrail paths, invent a measurement |
+| R-AGT-4 | reviewer (+ test-engineer, security-reviewer) | PR opened or updated by a trusted author or `claude[bot]`, not a draft | one sticky summary: verdict ✅/⚠️/❌, an AC coverage table, items tagged `[blocking]`/`[suggestion]`/`[question]`, any non-green check (P-2), and a last line `<!-- review-verdict: approve\|changes\|block; blocking: N; sha: <head> -->` | approve or merge |
 | R-AGT-5 | mention | `@claude` in a comment or review by a trusted author | do the requested change on the PR branch and report | act on untrusted authors |
 | R-AGT-6 | ci-fixer | `workflow_run` CI failed on `claude/*` | fix the root cause (at most 3 attempts, then `needs-human`), classify infrastructure failures (P-16) | skip or weaken checks |
 | R-AGT-7 | release-notes | release-please PR | human-readable notes | deploy |
 | R-AGT-8 | docs-writer | PR merged | a docs PR if behaviour changed, otherwise a comment saying why not | change code |
-| R-AGT-9 | ops-investigator | daily schedule, `workflow_dispatch(question)` | read data a deterministic step collected (P-33), retry probes (P-35), file reproducible bug issues | restart, roll back, change infra |
+| R-AGT-9 | ops-investigator | daily schedule, `workflow_dispatch(question)` | read data a deterministic step collected (P-33, P-35), file reproducible bug issues (P-50) | restart, roll back, change infra |
 | R-AGT-10 | metrics | weekly | an issue reporting lead time, agent run counts, CI pass rate, change failure rate, and runs with tool denials counted separately | |
 
 Shared requirements for every agent:
 - **R-AGT-11:** pinned `anthropics/claude-code-action`, `claude_code_oauth_token`, `--agent <name>`,
   a minimal `--allowedTools`, and minimal job `permissions:`.
-- **R-AGT-12:** the P-11 to P-16 rules apply.
+- **R-AGT-12:** the rules in §4.3 apply.
 - **R-AGT-13:** the kill switch `vars.AGENTS_ENABLED == 'true'` is in every agent job's `if:`.
 - **R-AGT-14:** guard hooks in `.claude/hooks/` block:
   - edits to `.github/`, `.claude/`, `infra/`, `config/`, `CLAUDE.md` and `AGENTS.md`;
@@ -260,68 +307,131 @@ Shared requirements for every agent:
   - `terraform apply` and `terraform destroy`.
 
   `.claude/settings.json` has matching deny rules.
+- **R-AGT-15:** agent reviews are advice. Whoever holds Gate 2 checks the claims against the code: in the
+  reference build, reviews both missed a real rate-limit bypass and reported correct code as wrong.
 
 ### 6.4 Release and deploy
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| R-REL-1 | release-please (P-3) keeps a release PR. Merging it tags `vX.Y.Z` and updates `CHANGELOG.md` and the pom versions | |
-| R-REL-2 | The release job builds the image (non-root user, OTel agent; P-23) and pushes it to GHCR. It signs the image with cosign (keyless) and attaches an SBOM | `cosign verify` in the deploy job |
+| R-REL-1 | release-please (P-3) keeps a release PR. Merging it tags `vX.Y.Z` and updates `CHANGELOG.md` and the pom versions. Only `feat`, `fix` and breaking commits cut a release | |
+| R-REL-2 | The release job builds the image (non-root user, OTel agent downloaded with a checksum; P-23) and pushes it to GHCR. It checks that it has a `sha256:` digest, signs the image with cosign (keyless) and attaches an SBOM | `cosign verify` in the deploy job |
 | R-REL-3 | Staging deploys automatically after a release | Smoke test passes (P-29) |
-| R-DEP-1 | `deploy.yml` (`workflow_dispatch`: environment, version): resolve the tag to a digest, verify the signature, check P-1/P-30 for production, deploy by digest (P-28), record a GitHub deployment, smoke test | |
-| R-DEP-2 | Rollback = deploy the previous version through the same workflow | A runbook |
+| R-DEP-1 | `deploy.yml` (`workflow_dispatch`: environment, version): preflight (P-39), resolve the tag to a digest, verify the signature, check P-1/P-30 for production, deploy by digest (P-28), record a GitHub deployment, smoke test | |
+| R-DEP-2 | Rollback = deploy the previous version through the same workflow | A runbook, practised once |
 
 ### 6.5 Infrastructure as code
 
 | ID | Requirement |
 |---|---|
-| R-IAC-1 | `infra/` root with `modules/github` (repo settings, topics, labels, variables, secrets, environments), `modules/render` (two Postgres databases and two web services; P-25 to P-27) and `modules/sentry` (project, client key; P-6, using `dsn["public"]`) |
-| R-IAC-2 | `iac.yml`: fmt, validate and tflint; plan on PRs; apply on push to `main` for `infra/**` only when the actor is in `PROD_APPROVERS`; `workflow_dispatch(apply=false)` checks for drift |
-| R-IAC-3 | `infra/bootstrap.sh`: the one-time laptop run (P-5, P-7, P-8, P-10), passing `"$@"` to `terraform plan` so `-replace` works |
+| R-IAC-1 | `infra/` root with `modules/github` (repo settings, ruleset, labels, variables, environments), `modules/render` (one Postgres instance and two web services; P-25 to P-27, P-41) and `modules/sentry` (project, client key; P-6, using `dsn["public"]`) |
+| R-IAC-2 | `iac.yml`: fmt, validate and tflint; plan on PRs; apply on push to `main` for `infra/**` only when the actor is in `PROD_APPROVERS`; `workflow_dispatch(apply=false)` checks for drift. One run at a time |
+| R-IAC-3 | `infra/bootstrap.sh`: the one-time laptop run (P-5, P-7, P-8, P-10), passing `"$@"` to `terraform plan` so `-replace` works, and `--check` for the §3 checks |
+| R-IAC-4 | `require_environment_approval` (default `true`) controls the reviewers on `production` and `infrastructure` (D-13). When `false`, the `PROD_APPROVERS`, staging-first and signature checks still apply |
 
 ### 6.6 Observability
 
 | ID | Requirement |
 |---|---|
 | R-OBS-1 | Sentry Java SDK, with the DSN from Terraform passed in as an environment variable; the release is set to the app version |
-| R-OBS-2 | OpenTelemetry Java agent in the image, off unless an endpoint is configured |
-| R-OBS-3 | `tools/ops/collect.sh` gathers health, Sentry issues and recent deploys into files for the ops agent (P-33) |
+| R-OBS-2 | OpenTelemetry Java agent in the image, off unless an endpoint is configured. Terraform sets the larger metaspace cap with it (P-38) |
+| R-OBS-3 | `tools/ops/collect.sh` gathers health with timings (P-35), Sentry issues and recent deploys into files for the ops agent (P-33) |
 
 ### 6.7 Documentation
 
 | ID | Requirement |
 |---|---|
-| R-DOC-1 | Guides: ecosystem overview, accounts, developer guide, agent playbook, governance, IaC guide, observability, metrics, rollout, demo script, lessons learned |
-| R-DOC-2 | Runbooks: deploy, rollback, incident, rotate tokens, agents kill switch, rebuild infra |
+| R-DOC-1 | Guides: ecosystem overview, accounts, developer guide, agent playbook, governance, IaC guide, observability, JVM memory, metrics, rollout, demo script, lessons learned |
+| R-DOC-2 | Runbooks: deploy, rollback, incident, rotate tokens, agents kill switch, rebuild infra (with the database expiry) |
 | R-DOC-3 | ADRs for every decision in §2 and for P-1, P-26 and signed-by-digest deploys |
 | R-DOC-4 | Colour Mermaid diagrams (legend, ecosystem, change lifecycle, CI/CD, guardrails, IaC), rendered to SVG and PNG |
 | R-DOC-5 | `tools/docs/build-word.sh` builds a `.docx` for each Markdown doc, plus one combined handbook (pandoc; landscape sections for wide diagrams). Commit only `.docx` files whose content changed |
 
+### 6.8 Optional: agent-held gates
+
+Leave this out until the demo loop has run for a few weeks. People hold all three gates by default.
+
+| ID | Requirement |
+|---|---|
+| R-GATE-1 | A Terraform variable `gate_mode` with three values: `human` (people decide), `shadow` (people decide, and the agent records what it would have done) and `agent`. Optional overrides per gate. A missing or invalid value means `human`. Changing it is always a person's Terraform change |
+| R-GATE-2 | The decider is a **separate GitHub App**, never the app that writes code. Its login comes from the token step's `app-slug`, never typed in. Only the job that acts gets its write token, and it has no Workflows permission |
+| R-GATE-3 | A read-only gatekeeper agent only answers `approve`, `request-changes` or `escalate` for a given head SHA. A script acts on the answer, and merges with that SHA so a later push is refused |
+| R-GATE-4 | A deterministic policy runs first: all required checks green, a review verdict on the head SHA with no blocking items, linked issue and spec, size, no human-owned path, no `security` or `needs-human` label, no destructive migration, daily cap. A fact that can't be read means **escalate**, never pass |
+| R-GATE-5 | Daily caps (5 merges, 2 production deploys) count real events. Prove each limit by reaching it in a test: ours first read a hard-coded 0, so it could never trigger |
+| R-GATE-6 | The ruleset bypass for the app exists only while the spec or merge gate is in `agent` mode, and only through pull requests |
+| R-GATE-7 | After a spec PR merges, in every mode, `agent:implement` is added to its issue with the app's token (P-3, P-14, P-37). A merge whose PR can't be found fails loudly. Without the app, a person adds the label |
+| R-GATE-8 | Move one gate at a time from `human` to `shadow` to `agent`, on measured agreement |
+
 ## 7. Phases and exit criteria
 
-Each phase ends with the listed verification, shown to the person.
+Each phase ends with the listed verification, shown to the person. Don't start the next phase with
+a failed or skipped check.
 
 | Phase | Builds | Verification (all must pass) |
 |---|---|---|
-| 0. Decide | §2 inputs, ADRs, a proposal doc for the person to review | The person approves the proposal |
+| 0. Decide | §2 inputs, ADRs, a proposal doc for the person to review | The person approves the proposal; the §3 accounts exist |
 | 1. Skeleton | P-9, repo layout, CLAUDE.md, AGENTS.md, spec template | The first commit includes `.gitattributes` |
-| 2. Product + gates | R-APP-*, R-CI-1/2 | `./mvnw verify` green locally; e2e green; coverage ≥ 80% |
-| 3. CI + security | R-CI-3..6, P-31, P-34 | All workflows green on `main`; actionlint clean |
-| 4. Agents + guardrails | R-AGT-*, hooks and hook tests | Hook tests pass. Each agent runs once on a throwaway issue or PR, with **zero denial warnings** and one final comment (P-12, P-16) |
-| 5. IaC | R-IAC-*, P-32 | `terraform validate` and tflint clean; bootstrap dry run with fake `gh`/`terraform` |
-| 6. Release + deploy | R-REL-*, R-DEP-*, deploy scripts | `render-deploy.sh` and `smoke-test.sh` tested against fakes, covering 202-without-body, old-version-then-new and never-switches |
-| 7. Person's bootstrap | §3 accounts; the person runs bootstrap | Secrets present (`gh secret list`), labels created by Terraform, services skipped until an image exists (P-25) |
-| 8. First release | Merge the release PR; re-run bootstrap; deploy staging, then production | Staging and production smoke tests pass; production gate checked (P-30) |
+| 2. Product + gates | R-APP-1 to R-APP-7, R-CI-1/2, P-19 to P-24d, P-49 | `./mvnw verify` green on a clean clone; e2e green; coverage ≥ 80% |
+| 3. CI + security | R-CI-3 to R-CI-8, P-23, P-31, P-34, P-37, P-38, P-47 | All workflows green on `main`; actionlint and shellcheck clean; the container job reports its peak memory |
+| 4. IaC | R-IAC-*, P-32, the ruleset (P-1) | `terraform validate` and tflint clean; bootstrap tested with fake `gh` and `terraform` |
+| 5. Release + deploy | R-REL-*, R-DEP-*, deploy scripts | `render-deploy.sh`, `smoke-test.sh` and `preflight.sh` tested against fakes, covering 202-without-body, old-version-then-new, never-switches and a bad version |
+| 6. Person's bootstrap | The person runs `--check`, then bootstrap | Every check passes; secrets present; labels and ruleset created by Terraform; services skipped until an image exists (P-25); a direct push to `main` is refused |
+| 7. Agents + guardrails | R-AGT-*, hooks and hook tests, P-11 to P-18, P-42 to P-46 | Hook tests pass. **Each agent runs once, on its real event,** on a throwaway issue or PR, with zero denial warnings and one final comment. The CI fixer starts on a branch broken on purpose |
+| 8. First release | Merge the release PR; re-run bootstrap; deploy staging, then production | Both smoke tests pass; the production gate refused an unstaged version (P-30); one rollback and one database rebuild practised (P-41); the expiry date is in the person's calendar |
 | 9. Docs | R-DOC-* | Every doc has a `.docx`; the handbook builds |
-| 10. Demo loop | Turn agents on (P-17), seed issues, run one issue through all three gates | An issue closed by an agent PR, released and in production; metrics issue posted |
+| 10. Demo loop | Turn agents on (P-17), seed the R-APP-8/9 backlog, run one issue through all three gates | An issue closed by an agent PR, released and in production; metrics issue posted; the ops check is run once after 30 idle minutes (P-35) |
+| 11. Optional | R-GATE-* | Shadow mode for at least two weeks before any gate is set to `agent` |
 
-## 8. Definition of done
+Agents come after bootstrap because they need its secrets, labels and variables: they can't be
+proven on their real events before that.
 
-- [ ] Every R-requirement is met, and every P-rule is implemented or has a written reason in an
-      ADR.
+## 8. If something fails, check this first
+
+| Symptom | Most likely cause | Rule |
+|---|---|---|
+| A workflow shows `startup_failure` with no jobs | `pull_request_target` in a public repo, or invalid workflow syntax | P-37 |
+| An agent run is green but nothing happened | A denied command, or tag mode | P-11, P-12 |
+| CI on an agent's push shows `action_required` or never starts | The push used `GITHUB_TOKEN` | P-4 |
+| "non-human actor" | The bot isn't in `allowed_bots` | P-14 |
+| "workflow file differs from the default branch" | The PR branch is behind `main` | P-15 |
+| `***` in a log where a dash should be; 401 from every service | A secret holds a literal `-` | P-5 |
+| "Data limit exceeded", 429 on an image pull | Registry limit on a shared runner IP | P-23 |
+| "unable to fetch image" on apply | No release yet | P-25 |
+| "maintenance mode can only be configured…" | In-place update of a free Render service | P-26 |
+| The wrong version runs after an infra change | The replaced service started on `latest` | P-26 |
+| Health times out, but info answers | A cold start, probed in the wrong order | P-35 |
+| The first request takes minutes | A cold start: about 3 minutes on the free tier is normal for this stack | P-35 |
+| The app restarts under load | Memory over 512 MB | P-38 |
+| Everything fails about a month after setup | The free database expired | P-41 |
+| A script fails at random in CI | `… \| grep -q` with `pipefail` | P-47 |
+
+Re-run a failed job once at most (P-40). A second failure needs a diagnosis.
+
+## 9. Definition of done
+
+- [ ] Every R-requirement is met, and every P-rule's proof was run or has a written reason in an
+      ADR. (R-GATE is optional.)
 - [ ] One full demo loop completed (Phase 10), with transcripts kept and zero unexplained denial
       warnings.
-- [ ] On `main`, CI, Security, Release, IaC (plan, no drift) and Guard main are green.
-- [ ] The person can rotate any token by following `docs/runbooks/rotate-tokens.md` alone.
-- [ ] Making the repo public is a checklist: switch to rulesets, set `GUARD_MAIN_ENABLED=false`,
-      re-check SonarCloud and secret scanning.
+- [ ] Every workflow has at least one successful run on its real event.
+- [ ] On `main`, CI, Security, Release and IaC (plan, no drift) are green, and so is Guard main if
+      the repo is private.
+- [ ] The person can rotate any token by following `docs/runbooks/rotate-tokens.md` alone, and has
+      the token and database expiry dates in a calendar.
+- [ ] If the repo started private, making it public is a checklist: change `repo_is_public`, check
+      that the ruleset is active, set `GUARD_MAIN_ENABLED=false`, re-check SonarCloud and secret
+      scanning, and search for `pull_request_target`.
+
+## 10. What this spec does not prove
+
+- **Nobody has rebuilt the setup from this file alone yet.** Its rules come from problems met while
+  building and running the reference repository. The items marked **[+]** are new, and untested there.
+- **Agent mode for the gates has never run live** in the reference repository. Its scripts are
+  tested, but every gate there is `human`.
+- **The 3-minute cold start isn't fixed yet**, and the job that measures it (R-CI-8) is new ([#126](https://github.com/xplore/agentic-sdlc-reference-1/issues/126)).
+- **A set of 502 errors on 2026-12-24 and 2026-12-25 was never explained.** Sizing the JVM (P-38) is
+  sensible anyway, but isn't claimed to be the fix.
+- **Free-tier limits and default policies change.** Check §3 and P-37 on the day you start.
+
+When you hit a problem this spec didn't prevent, add it to `lessons-learned.md`, and add or correct a
+P-rule here in the same pull request.

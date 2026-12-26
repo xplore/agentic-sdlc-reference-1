@@ -4,7 +4,7 @@ Everything outside the code is in Terraform, so rebuilding is an apply.
 
 | Situation | Action |
 |---|---|
-| Render's free Postgres expired (30 days) | Run *Actions, IaC* (or merge any `infra/` PR). Terraform recreates the database; the next deploy runs Flyway on the empty schema. Then redeploy the current version to staging and production. |
+| Render's free Postgres expired (30 days) | Render locks the database, then deletes it 14 days later. While it still exists, a normal apply changes nothing, so replace it from a laptop: `bash infra/bootstrap.sh -replace='module.render.render_postgres.db'`. Read the plan: the services are replaced too, and get new URLs. Then redeploy the current version to staging and production; Flyway fills the empty database. **The data is lost.** Not practised yet in this repo. |
 | A Render service was deleted | Apply; then redeploy the current version (the service starts on the `latest` tag until then) |
 | Variables or labels were changed by hand | Apply; Terraform restores the declared values |
 | Whole environment from scratch (new accounts) | Follow [../guides/accounts.md](../guides/accounts.md) and run `make bootstrap` |

@@ -3,18 +3,18 @@
 This guide lists the problems that came up while building and deploying this reference setup that
 nobody planned for. Each entry gives the symptom you will see, the root cause, what we changed, and
 how to **avoid it from day one**. If you build a similar setup, read the
-[top 15 checklist](#top-15-checklist) first. To have an agent rebuild everything with these
+[top 20 checklist](#top-20-checklist) first. To have an agent rebuild everything with these
 lessons already applied, give it [recreate-setup-spec.md](recreate-setup-spec.md).
 
-The setup: GitHub Free (private repo), Claude Code agents in GitHub Actions on a Claude
+The setup: GitHub Free (private at first, now public), Claude Code agents in GitHub Actions on a Claude
 subscription (no API key), Java 21 / Spring Boot / React built with Maven, Terraform with HCP state,
 Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time bootstrap.
 
-## Top 15 checklist
+## Top 20 checklist
 
 | # | Do this up front | Section |
 |---|---|---|
-| 1 | Turn on required status checks and environment reviewers, or plan detective controls for when you can't: GitHub Free private repos have neither | [GitHub Free](#1-github-free-limits) |
+| 1 | Start with a public repo and a ruleset, or plan detective controls: GitHub Free private repos have no required checks and no environment reviewers | [GitHub Free](#1-github-free-limits) |
 | 2 | Make every third-party check you rely on (SonarCloud, for example) a gate that someone looks at. A red check nobody reads is not a gate | [GitHub Free](#1-github-free-limits) |
 | 3 | Create a fine-grained PAT for release-please and any automation that must trigger further workflows; `GITHUB_TOKEN` events don't start workflows | [Tokens](#2-tokens-and-secrets) |
 | 4 | Store secrets with `gh secret set NAME` reading stdin, never `--body -` | [Tokens](#2-tokens-and-secrets) |
@@ -29,6 +29,11 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 | 13 | Make smoke tests wait for the *new version*, not just for health | [Deploy](#7-release-and-deploy-pipeline) |
 | 14 | Check a deployment's history of statuses, not its current one, when gating production on staging | [Deploy](#7-release-and-deploy-pipeline) |
 | 15 | Expect agents to start only from events: issues opened while agents were off, or by a bot, need a manual triage re-run | [Agents](#5-claude-code-agents-in-github-actions) |
+| 16 | Run every new workflow once on its real event. Tested scripts inside a workflow that never starts prove nothing | [Agents](#5-claude-code-agents-in-github-actions) |
+| 17 | Don't use `pull_request_target`: GitHub blocks it by default in public repos | [GitHub Free](#1-github-free-limits) |
+| 18 | Size the JVM for 512 MB with explicit caps, and test the real image at that limit | [Render](#6-render-free-tier) |
+| 19 | Expect a 3-minute cold start, and probe in an order that can't mistake it for an outage | [Render](#6-render-free-tier) |
+| 20 | Put the free database's 30-day expiry in a calendar, and practise the rebuild | [Render](#6-render-free-tier) |
 
 ---
 
@@ -100,11 +105,16 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   restricted.
 - *Avoid:* after the first agent fix on an agent PR, read its reply for "could not run".
 
-**1.6 A release image build failed with 429 from public.ecr.aws.**
-- *Symptom:* "Build, sign and publish image" failed when pulling the base image.
-- *Root cause:* the anonymous pull rate limit of public.ecr.aws, which is transient.
-- *Fix:* re-run the failed jobs. The tag already exists, so release-please doesn't need to run again.
-- *Avoid:* re-run once before debugging. If it keeps happening, mirror the base image to GHCR.
+**1.6 Image pulls from public.ecr.aws failed again and again ("429", "Data limit exceeded").**
+- *Symptom:* the e2e job, a release PR and two release image builds failed while pulling Postgres or
+  the Java base image. It had nothing to do with the change being tested.
+- *Root cause:* anonymous pulls are limited per IP address, and GitHub's runners share addresses.
+- *What didn't last:* re-running. It worked, but the problem came back in the next job that pulled an
+  image. We added the fallback one job at a time (#97, #99, #136, #138).
+- *Fix:* every pull falls back to the same official image on Docker Hub and prints a warning. In the
+  release, a second build step uses Docker Hub as `BASE_IMAGE`, and a check refuses an empty digest
+  before signing. If the tag already exists, release-please doesn't need to run again.
+- *Avoid:* put the fallback in every job that pulls an image from day one.
 
 **1.7 Terraform would make a public repo private again.**
 - *Symptom:* the plan for an unrelated infra change showed `visibility = "public" -> "private"`.
@@ -112,6 +122,28 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   was still `false`.
 - *Avoid:* change visibility only through `repo_is_public`, and read every IaC plan line before
   approving the apply, not just the resources you meant to change.
+
+**1.8 A workflow on `pull_request_target` never started (`startup_failure`).**
+- *Symptom:* merging a spec should have started the implement agent. Every run of the workflow showed
+  `startup_failure` with no jobs and no log. It was noticed only when the agent didn't start.
+- *Root cause (very likely):* since 2026-12-02 GitHub
+  [blocks this event by default in public repositories](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2).
+  The timing and symptoms match. We couldn't read GitHub's own message from the building session.
+- *Fix (#140):* run on `push` to `main` with `paths: ["specs/**"]`, and find the pull request from the
+  commit. That needs fewer rights and always runs main's own code. A test now fails if any workflow
+  uses the blocked event. Proven on the next merge (#141): the label was added and the agent started
+  within seconds.
+- *Avoid:* don't re-enable the event. Design post-merge automation on `push`.
+
+**1.9 A single maintainer can't satisfy "one approval" on their own pull requests.**
+- *Root cause:* GitHub never counts an author's own approval, and the release PR is opened with the
+  maintainer's token, so it counts as theirs.
+- *Fix:* repository admins may bypass the ruleset **only by merging a pull request**, never by pushing.
+  Agents aren't admins, so their PRs still need the code owner.
+- *Avoid:* decide this when you write the ruleset. Remove the bypass once there is a second maintainer.
+- *Also:* required checks must run on every PR. Never require a workflow that has a `paths:` filter. And
+  because branches must be up to date with `main`, open PRs re-run their checks after each merge, so
+  merge small batches in order.
 
 ## 2. Tokens and secrets
 
@@ -174,11 +206,14 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 | An ArchUnit rule `..persistence..` matched `jakarta.persistence` | Package wildcard too broad | Scope rules to fully qualified project packages |
 | SpotBugs `CT_CONSTRUCTOR_THROW` | Validation in a constructor | Validate in a static factory before constructing (also a CLAUDE.md rule) |
 | An XML comment broke the e2e pom | A `--` inside an XML comment | Never put `--` in XML comments |
-| Docker Hub 429, then "Data limit exceeded" from `public.ecr.aws` | Anonymous pull limits on CI runners | Use ECR Public for base images. The e2e job retries the Postgres pull, then falls back to Docker Hub's `library/postgres:16-alpine` and shows a warning annotation. Allow one re-run for other registry limits; it is an infrastructure fault, not a code fault |
+| Docker Hub 429, then "Data limit exceeded" from `public.ecr.aws` | Anonymous pull limits on CI runners | Use ECR Public first and fall back to Docker Hub, in every job that pulls an image (§1.6). It is an infrastructure fault, not a code fault |
 | OTel agent unreadable in the image | `ADD --chmod` left the directory unreadable | Create the directory with `mkdir -m 755` first |
 | A test named `*IT` would never run | There is no failsafe plugin; Surefire runs only `*Test` | Name integration tests `*IntegrationTest`, or add failsafe deliberately |
 | An HTTP-level test of `?q=%20` got `[]` | MockMvc's `get(String)` treats the string as a URI template and encodes it again, so `%20` arrives as the text `%20` | Pass query values with `.param("q", " ")`, never pre-encoded in the URL string |
 | SonarCloud flagged `fetch()` with user text as request forgery, even after `encodeURIComponent` and a length check | Its taint analysis accepts a regular-expression test that throws as a sanitizer, not encoding | Guard user text that reaches a URL with a validating regex (here: no control characters, 1–100 characters), then encode. If it's a true false positive, mark it "safe" in SonarCloud with a reason |
+| The UI and the API disagreed on the maximum search length (#30) | `@Size` and JavaScript's `length` count UTF-16 units, so an emoji counts as two | Count code points in every layer, with a boundary test that uses emoji |
+| A concurrent rename could surface as a 500 | The unique-index violation is raised at commit, outside the service method's `try` | Flush inside the method, translate the exception to 409, and test with two threads |
+| A rate limit could be avoided with `;x=1` in the path | The filter compared the raw path, while the framework ignores path parameters | Match the route the way the framework does, and test the trick. The AI review had called that PR fine |
 | Flaky e2e: a created task shown twice | A real race between the initial list load and a create (issue #14) | Treat flakes as bugs: find the race, fix it, and make the test deterministic with `waitFor` on a condition, not a sleep |
 
 ## 5. Claude Code agents in GitHub Actions
@@ -266,6 +301,50 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 - *Fix:* spec 003 was written afterwards and says so.
 - *Avoid:* even urgent fixes get a short spec PR first. It takes minutes with the spec agent.
 
+**5.9 The implementer stopped because the work needed Docker.**
+- *Symptom:* on #126 the agent wrote no code. Its spec asked for startup times measured in a container,
+  and `docker` isn't on its allow-list. It said so and refused to invent numbers, which was right.
+- *Root cause:* the spec didn't ask who could run its own test plan.
+- *Fix (#141):* the agent writes the scripts and the change. A CI job without secrets builds the images
+  before and after, measures them and prints the numbers.
+- *Avoid:* don't give an agent Docker. It means control of a runner that also holds the agent's
+  credentials. For each test in a spec, write down where it runs.
+
+**5.10 Specs that mix agent work and maintainer work.**
+- *Symptom:* agents can't edit `.github/`, `infra/` or `.claude/`, so criteria that needed those paths
+  waited for a maintainer. One had to land *before* the agent's PR: the OTel agent needed a larger
+  memory cap in Terraform (#133) before the image changed (#132).
+- *Avoid:* every spec has two lists, "agent may write" and "maintainer implements", and says what goes first.
+
+**5.11 The scripts were tested, but the workflow around them was broken.** This happened three times:
+  - a composite action read `vars`, which isn't available there, so the mode was always empty. actionlint
+    didn't catch it (#89);
+  - the fact-gathering scripts needed `GATEKEEPER_LOGIN`, and no workflow set it (#114);
+  - the spec hand-off never started at all (§1.8).
+- *Root cause:* unit tests with a fake `gh` cover the script, not its trigger, inputs or permissions.
+- *Avoid:* add a static test for the wiring, and link one real run on the real event before calling a
+  workflow done. If that isn't possible yet, write "not proven yet" in the PR.
+
+**5.12 An app that hands work to an agent is refused as a bot.**
+- *Fix (#134):* list the app in `allowed_bots`, only on the agents it hands work to. The mention agent
+  accepts it only for comments that start with a fixed marker.
+
+**5.13 Two writers on one branch.**
+- *Symptom:* the CI fixer pushed its own fix to a `claude/*` branch while a maintainer session was
+  fixing the same failure (#136). The merge conflict had to be resolved by comparing the two.
+- *Avoid:* fetch before pushing, and keep one fix. The mention agent may also push a new branch without
+  opening a PR, so look for a "Create PR" link in its reply.
+
+**5.14 A safety limit that could never trigger.**
+- *Symptom:* the daily cap on autonomous merges read `autonomous_merges_today: 0`, a fixed value. It was
+  found in review before any gate used it.
+- *Avoid:* test each limit by reaching it. A count that can't be read must stop the action, not become 0.
+
+**5.15 Approved specs still said "Draft".**
+- *Symptom:* nothing updated the status when a spec merged, and an implementer asked whether its spec
+  was approved.
+- *Fix:* the template says that a spec on `main` is approved.
+
 ## 6. Render free tier
 
 **6.1 "unable to fetch image" creating the services.**
@@ -306,10 +385,35 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   (`.[].deploy | select(.image.ref == $ref or .image.sha == $sha)`). Use null-safe `jq`
   (`.id? // empty`).
 
-**6.5 Free services sleep after about 15 idle minutes.** The first request takes up to about a
-minute. Smoke tests retry readiness for up to 5 minutes. The ops agent's health probe timed out
-on a cold start and filed issue #20. Probe timeouts must allow for cold starts, or the ops agent
-should retry before filing an issue.
+**6.5 Free services sleep after 15 idle minutes, and waking takes about 3 minutes.**
+- *Measured:* 162 s on staging and 180 s on production for the first request (#119). Everything after it
+  took under 1 s. An earlier version of this guide said "about a minute", which is what Render quotes. A
+  Java app on a fraction of a CPU is slower.
+- *Consequences:* smoke tests retry readiness for up to 5 minutes. Probes need the order in §9.1. A
+  visitor to the demo waits, so wake it up before you show it.
+- *Status:* shortening it is #126.
+
+**6.6 The JVM's default sizing didn't fit 512 MB.**
+- *Root cause:* `MaxRAMPercentage=75` allows a 384 MB heap. Class metadata, compiled code, thread stacks
+  and buffers come on top of that, so the total could pass the limit.
+- *Fix (#132, #136):* explicit caps that add up to 446 MB with 60 threads, and a CI job that loads the
+  real image at `--memory=512m`. It peaks at about 350 MB. See [jvm-memory.md](jvm-memory.md).
+- *Watch out:* the OpenTelemetry agent needs a larger metaspace cap (192 MB) and about 85 MB more.
+  `JAVA_TOOL_OPTIONS` on the host *replaces* the image's flags; use `JDK_JAVA_OPTIONS` to add to them.
+- *Not claimed:* that this explains the 502 errors of 2026-12-24 and 2026-12-25. Their cause is unknown.
+
+**6.7 One free database, and it expires.**
+- Staging and production share one Postgres instance, with a schema each.
+- Render [locks a free database 30 days after creation](https://render.com/docs/free) and deletes it 14
+  days later. A workspace may have only one. While the locked one still exists, a plain
+  `terraform apply` sees nothing to create, so it has to be replaced.
+- Put the date in a calendar, and follow [rebuild-infra.md](../runbooks/rebuild-infra.md). The data is
+  lost. We haven't had to do this yet, so practise it before it is urgent.
+
+**6.8 A replaced service starts on the `latest` image.**
+- *Root cause:* a config change replaces the service (§6.2). Terraform knows the image name, not which
+  release was running, so the new service starts on `latest`, which may be newer than what production had.
+- *Avoid:* redeploy the current version after every apply that replaces a service.
 
 ## 7. Release and deploy pipeline
 
@@ -325,8 +429,8 @@ should retry before filing an issue.
 - *Fix:* check the status history: `any(.[]; .state == "success")` over
   `/deployments/{id}/statuses`.
 
-**7.3 Deploy the right environment.** `workflow_dispatch` defaults to `staging`. Always pass
-`-f environment=production` explicitly, and confirm the run's `TARGET_ENV` line in the log.
+**7.3 Deploy the right environment.** The manual deploy form currently defaults to `production`. Always
+choose the environment explicitly, and check the run's name, which shows the version and the target.
 
 **7.4 Test-only changes don't cut a release.** release-please releases only for `feat` and `fix`
 commits (and breaking changes). A `test:` or `docs:` merge shipping nothing is expected.
@@ -334,6 +438,21 @@ commits (and breaking changes). A `test:` or `docs:` merge shipping nothing is e
 **7.5 Pin actions by SHA, resolving annotated tags to the commit.** An annotated tag's SHA is
 not the commit's. Use `git ls-remote <repo> 'refs/tags/vX^{}'` (the peeled ref) for trivy,
 sbom-action, claude-code-action and others.
+
+**7.6 An approval was wasted on a request that could never work.**
+- *Symptom:* a production deploy was approved, then failed because the version was `0.13.0`, not `v0.13.0`.
+- *Root cause:* the inputs were checked inside the job that waits for the approval.
+- *Fix (#93):* a read-only preflight job checks the request first. The deploy job repeats the checks.
+
+**7.7 Deploys were green while nobody checked full health.**
+- *Root cause:* Render and the smoke test both used the readiness probe only, so a slow or failing
+  `/actuator/health` could go unnoticed.
+- *Fix (#49, #50):* time limits on database connections and reads, and the smoke test requires the full
+  endpoint to say UP within 10 s.
+
+**7.8 One maintainer approving their own deploys.** The approval click held up releases without adding a
+second opinion, so the owner turned it off. The other checks stay. See
+[ADR 0009](../adr/0009-unattended-production-deploys.md).
 
 ## 8. Terraform and IaC
 
@@ -354,6 +473,23 @@ sbom-action, claude-code-action and others.
 - **Gitleaks 403 on Dependabot PRs:** the job needs `pull-requests: read`.
 - **shellcheck SC2155 and SC2337:** use here-strings and separate declarations. Run shellcheck in
   CI from the start.
+
+**9.1 Our own probe order caused two false incidents (#20, #119).**
+- *Symptom:* `/actuator/health` "hung" for 90 s on both environments while `/actuator/info` answered.
+- *Root cause:* the check called health first. The call used up its 90 s while the instance woke up, and
+  then info answered. It looked like a broken health check, and we first diagnosed it as one.
+- *Fix (#123):* call info first with a 240 s limit, then health, then each component, and record the times.
+- *Avoid:* on a host that sleeps, the first probe measures the wake-up. In an incident, keep what was
+  measured apart from what is guessed, and correct the issue when the guess turns out wrong.
+
+**9.2 Shell traps in the checks themselves.**
+
+| Symptom | Root cause | Avoid |
+|---|---|---|
+| A check failed at random, though the text it looked for was there | `docker logs … \| grep -q` under `pipefail`: grep exits at the first match and the left side is killed | Read the output into a variable, then `grep -q … <<<"$var"` |
+| 677 requests got no answer in a load test | The load script, not the app: one connection per request used up about 28,000 local ports | Reuse connections |
+| The thread check failed at 46 against a budget of 40 | The budget came from a lighter load | Set budgets from the CI run itself, with headroom, and keep the memory sum in step |
+| SonarCloud flagged `http://` in a test script | A clear-text URL built from a variable host | Write `127.0.0.1` in the URL and read only the port |
 
 ## 10. Working with a cloud-hosted building agent
 
