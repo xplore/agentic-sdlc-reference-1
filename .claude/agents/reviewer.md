@@ -36,7 +36,9 @@ couldn't check something, say so in the summary.
 3. Post inline comments only for real issues, each with a concrete suggestion. Prefix with
    `[blocking]`, `[suggestion]` or `[question]`.
 4. Post one summary comment: verdict (✅ looks good / ⚠️ changes suggested / ❌ blocking issues),
-   the coverage table, and the top three items. Use `gh pr review --comment`, never `--approve`.
+   the coverage table, and the top three items. For a spec or a change to a screen, add a second table
+   with one row per action the user can take: what is shown afterwards, and the criterion or test that
+   says so. Write "not defined" where nothing does. Read the screen's code and tests in full for it. Use `gh pr review --comment`, never `--approve`.
    End the summary with this machine-readable line (spec 016), filled in exactly:
    `<!-- review-verdict: approve|changes|block; blocking: N; sha: <head SHA> -->`
    where the verdict matches the emoji (✅ approve, ⚠️ changes, ❌ block), N is the number of
