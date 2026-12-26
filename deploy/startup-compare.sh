@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Compares the cold start of two images (spec 022, #126): median for before and after, then the
 # after image with each candidate option on its own. At 0.5 CPU exits non-zero if the after
-# median is not at least TARGET_PERCENT below the before median (AC1).
+# median is not at least TARGET_PERCENT below the before median (AC1). At any CPU it exits non-zero if
+# the after image fails AC3 or AC5.
 # Usage: deploy/startup-compare.sh <before-image> <after-image>
 # Env: CPUS (default 0.5), RUNS (default 3), TARGET_PERCENT (default 25).
 set -uo pipefail
@@ -14,8 +15,9 @@ target="${TARGET_PERCENT:-25}"
 measure() { QUIET=1 "${here}/startup-check.sh" "$@"; }
 
 echo "CPUS=${CPUS} RUNS=${RUNS:-3}"
+failed=0
 b=$(measure "${before}") || echo "note: before image reported a failed check"
-a=$(measure "${after}") || echo "note: after image reported a failed check"
+a=$(measure "${after}") || { echo "FAIL: the after image failed AC3 or AC5 (see above)"; failed=1; }
 if ! [[ "${a}" =~ ^[0-9.]+$ && "${b}" =~ ^[0-9.]+$ ]]; then
   echo "FAIL: no measurement (before='${b}' after='${a}')"
   exit 1
@@ -44,5 +46,6 @@ awk -v b="${b}" -v a="${a}" -v t="${target}" 'BEGIN {
   exit !(gain >= t)
 }'
 result=$?
+((failed)) && exit 1
 [[ "${CPUS}" == "0.5" ]] && exit "${result}"
 exit 0

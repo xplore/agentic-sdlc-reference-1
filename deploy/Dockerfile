@@ -27,7 +27,7 @@ RUN ( apk add --no-cache postgresql su-exec \
       && cd /app \
       && DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/taskflow DATABASE_USERNAME=taskflow DATABASE_PASSWORD=taskflow \
          java -XX:ArchiveClassesAtExit=/app/app.jsa -Dspring.context.exit=onRefresh -jar /app/app.jar \
-    ) || echo "CDS training run failed; the image ships without an archive"
+    ) || { rm -f /app/app.jsa; echo "CDS training run failed; the image ships without an archive"; }
 
 FROM ${BASE_IMAGE}
 ARG OTEL_AGENT_VERSION

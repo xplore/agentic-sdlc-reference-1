@@ -22,7 +22,9 @@ check "AC3: the JVM runs no agent by default" '! grep -q javaagent <<<"${flags}"
 log=$(docker run --rm --entrypoint java "${image}" -Xshare:auto -Xlog:cds -XX:SharedArchiveFile=/app/app.jsa \
   -cp /app/app.jar -version 2>&1 || true)
 check "AC4: the CDS archive exists in the image" 'docker run --rm --entrypoint test "${image}" -s /app/app.jsa'
-check "AC4: the JVM log shows the archive was mapped" 'grep -qiE "(mapped|map_regions|Opened (dynamic|shared) archive|Dynamic.*archive)" <<<"${log}" && ! grep -qi "unable to use shared archive" <<<"${log}"'
+# "Mapped static region" is the JDK's own archive; ours is the dynamic one. A truncated archive logs no
+# dynamic region; one that does not match its jar logs the regions and then "unable to use".
+check "AC4: the JVM log shows our archive was mapped" 'grep -qiE "mapped dynamic +region" <<<"${log}" && ! grep -qi "unable to use shared archive" <<<"${log}"'
 check "AC4: the image uses -Xshare:auto, never :on" \
   'grep -q "Xshare:auto" <<<"${env_all}" && ! grep -q "Xshare:on" <<<"${env_all}"'
 
