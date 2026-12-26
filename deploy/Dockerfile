@@ -33,7 +33,7 @@ ADD --chmod=444 --checksum=sha256:${OTEL_AGENT_SHA256} \
   /otel/opentelemetry-javaagent.jar
 USER 10001
 EXPOSE 8080
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError" \
+ENV JAVA_TOOL_OPTIONS="-Xmx176m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+ExitOnOutOfMemoryError" \
     SENTRY_RELEASE="taskflow@${APP_VERSION}" \
     OTEL_SERVICE_NAME="taskflow" \
     OTEL_SERVICE_VERSION="${APP_VERSION}"

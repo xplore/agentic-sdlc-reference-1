@@ -29,6 +29,10 @@ tier's 512 MB for the app. Setting `otlp_endpoint` in Terraform sets that and th
 variables for both services. Traces then show every HTTP request and SQL statement, tagged
 with `service.name=taskflow`, `service.version` and `deployment.environment.name`.
 
+**Memory:** the agent loads many classes and adds about 85 MB, so the default 160 MB metaspace cap is not enough
+with it. Terraform sets `-XX:MaxMetaspaceSize=192m` next to `-javaagent`; if you attach the agent another way, add that
+flag too. Numbers and reasons are in [jvm-memory.md](jvm-memory.md).
+
 ## How the agents use it
 
 - The **ops-investigator** runs daily. First a deterministic step (`tools/ops/collect.sh`)
