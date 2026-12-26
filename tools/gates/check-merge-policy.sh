@@ -57,7 +57,7 @@ result=$(jq -c --argjson cap "${DAILY_MERGE_CAP}" '
     ( [$f.labels[] | select(. == "security" or . == "needs-human" or . == "governance")] as $l
       | item("blocking_labels"; ($l | length) == 0;
           if ($l | length) > 0 then "blocking label(s): \($l | join(", "))" else "no blocking labels" end)),
-    ( [$f.changed_paths[] | select(test("^(\\.github/|\\.claude/|infra/|config/|deploy/)") or . == "CLAUDE.md" or . == "AGENTS.md" or . == "CODEOWNERS" or test("(^|/)CODEOWNERS$"))] as $p
+    ( [$f.changed_paths[] | select(test("^(\\.github/|\\.claude/|infra/|config/|deploy/|tools/gates/)") or . == "CLAUDE.md" or . == "AGENTS.md" or . == "CODEOWNERS" or test("(^|/)CODEOWNERS$"))] as $p
       | item("human_owned_paths"; ($p | length) == 0;
           if ($p | length) > 0 then "human-owned path(s): \($p | join(", "))" else "no human-owned paths changed" end)),
     ( [$f.migrations[] | select(test("\\b(DROP|RENAME|TRUNCATE)\\b|DELETE\\s+FROM|ALTER\\s+COLUMN\\b[^;]*\\bTYPE\\b"; "i"))] | length) as $d

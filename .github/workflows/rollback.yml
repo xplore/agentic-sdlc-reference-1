@@ -14,6 +14,9 @@ on:
       failed_version:
         type: string
         required: true
+    secrets:
+      RENDER_API_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       failed_version:

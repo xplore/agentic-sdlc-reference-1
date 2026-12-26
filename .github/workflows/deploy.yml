@@ -222,4 +222,5 @@ jobs:
     with:
       environment: production
       failed_version: ${{ inputs.version }}
-    secrets: inherit
+    secrets:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}

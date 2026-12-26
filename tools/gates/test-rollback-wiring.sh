@@ -20,6 +20,10 @@ job rollback "${deploy}" | grep -qF "if: always() && inputs.environment == 'prod
 [[ $(grep -cF 'bash tools/gates/check-deploy-actor.sh' "${deploy}") == 1 ]] || fail "the deploy job must check who started it"
 grep -qF 'uses: ./.github/workflows/deploy.yml' "${rollback}" && fail "a rollback must never call deploy.yml"
 
+job rollback "${deploy}" | grep -qE '^    needs: deploy$' || fail "the rollback job must need the deploy job"
+grep -A1 -F -- '- name: Open the incident issue' "${rollback}" | grep -qF 'if: always()' || fail "the incident must open even when the rollback fails"
+grep -qF 'bash tools/gates/render-incident.sh labels' "${rollback}" || fail "the incident labels, and so the breaker, come from render-incident.sh"
+
 # GitHub refuses to start a workflow whose caller grants less than a called job asks for.
 for caller in "rollback ${deploy}" "deploy-staging .github/workflows/release.yml"; do
   read -r name file <<<"${caller}"
