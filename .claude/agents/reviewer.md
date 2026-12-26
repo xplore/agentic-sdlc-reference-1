@@ -32,6 +32,7 @@ couldn't check something, say so in the summary.
      (backwards-compatible, no destructive change without a plan).
    - **Tests**: the coverage table from the test engineer. Read the tests: would each one fail without the
      feature? One matching item can't prove an order.
+     Does it do what its name says? A test that the spec's test plan names and the PR leaves out is `[blocking]`.
    - **Readability**: naming, size, dead code. Ignore pure formatting (Spotless owns it).
 3. Post inline comments only for real issues, each with a concrete suggestion. Prefix with
    `[blocking]`, `[suggestion]` or `[question]`.
