@@ -9,8 +9,6 @@ const NEXT: Record<TaskStatus, TaskStatus> = {
   DONE: 'TODO',
 };
 
-const LABEL = STATUS_LABEL;
-
 interface Props {
   tasks: Task[];
   searching?: boolean;
@@ -45,8 +43,8 @@ type HistoryState = { entries: StatusHistoryEntry[] } | { error: string };
 
 function describe(entry: StatusHistoryEntry): string {
   return entry.fromStatus
-    ? `${LABEL[entry.fromStatus]} → ${LABEL[entry.toStatus]}`
-    : `Created as ${LABEL[entry.toStatus]}`;
+    ? `${STATUS_LABEL[entry.fromStatus]} → ${STATUS_LABEL[entry.toStatus]}`
+    : `Created as ${STATUS_LABEL[entry.toStatus]}`;
 }
 
 export function TaskList({
@@ -279,10 +277,10 @@ export function TaskList({
                 )}
                 <button
                   type="button"
-                  aria-label={`Move "${task.title}" to ${LABEL[NEXT[task.status]]}`}
+                  aria-label={`Move "${task.title}" to ${STATUS_LABEL[NEXT[task.status]]}`}
                   onClick={() => onStatusChange(task.id, NEXT[task.status])}
                 >
-                  {LABEL[task.status]}
+                  {STATUS_LABEL[task.status]}
                 </button>
                 <button
                   type="button"

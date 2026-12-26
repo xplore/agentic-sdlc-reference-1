@@ -136,3 +136,22 @@ describe('TaskList assignee', () => {
     expect(screen.getByText('No tasks match the assignee filter.')).toBeInTheDocument();
   });
 });
+
+describe('TaskList status empty message', () => {
+  const noop = { onStatusChange: vi.fn(), onDueDateChange: vi.fn(), onDelete: vi.fn() };
+
+  it.each([
+    ['assignee', { assigneeFiltered: true }, 'No tasks match the assignee filter.'],
+    ['tag', { tagFiltered: true }, 'No tasks have the selected tags.'],
+    ['search', { searching: true }, 'No tasks match your search.'],
+  ])('the %s message wins over the status message', (_name, filter, message) => {
+    render(<TaskList tasks={[]} statusFiltered {...filter} {...noop} />);
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByText('No tasks have this status.')).not.toBeInTheDocument();
+  });
+
+  it('shows the status message when only the status filters', () => {
+    render(<TaskList tasks={[]} statusFiltered {...noop} />);
+    expect(screen.getByText('No tasks have this status.')).toBeInTheDocument();
+  });
+});
