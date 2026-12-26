@@ -6,7 +6,7 @@ set -euo pipefail
 base_url="${1:?base url required}"
 base_url="${base_url%/}"
 expected_version="${2:-}"
-# Render's free tier sleeps idle services; the first request can take about a minute.
+# Render's free tier sleeps idle services; the first request takes about 3 minutes (measured on #119).
 attempts="${SMOKE_ATTEMPTS:-30}"
 
 fail() {
