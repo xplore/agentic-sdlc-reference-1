@@ -1,5 +1,13 @@
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
 
+export const TASK_STATUSES: readonly TaskStatus[] = ['TODO', 'IN_PROGRESS', 'DONE'];
+
+export const STATUS_LABEL: Record<TaskStatus, string> = {
+  TODO: 'To do',
+  IN_PROGRESS: 'In progress',
+  DONE: 'Done',
+};
+
 /** Absent means the server default, newest first. */
 export type TaskSort = 'DUE_DATE';
 
@@ -79,7 +87,13 @@ const ASSIGNEE_TEXT = /^[^\p{Cc}]{0,40}$/u;
  * URL of the task list, optionally filtered by text. The text ends up in the query string, so it is
  * trimmed, length-limited like the server, and always percent-encoded.
  */
-export function searchUrl(q?: string, tags: string[] = [], assignee?: string, sort?: TaskSort): string {
+export function searchUrl(
+  q?: string,
+  tags: string[] = [],
+  assignee?: string,
+  sort?: TaskSort,
+  status?: TaskStatus,
+): string {
   const text = (q ?? '').trim();
   const params: string[] = [];
   if (text) {
@@ -95,6 +109,11 @@ export function searchUrl(q?: string, tags: string[] = [], assignee?: string, so
   }
   // The default order (newest first) is the server's default, so it is never sent.
   if (sort === 'DUE_DATE') params.push('sort=DUE_DATE');
+  // undefined = all statuses, which is never sent; anything else must be a known status.
+  if (status !== undefined) {
+    if (!TASK_STATUSES.includes(status)) throw new Error('Invalid status filter');
+    params.push(`status=${status}`);
+  }
   return params.length ? `${BASE}?${params.join('&')}` : BASE;
 }
 
@@ -118,8 +137,9 @@ export const tasksApi = {
     tags,
     assignee,
     sort,
-  }: { q?: string; tags?: string[]; assignee?: string; sort?: TaskSort } = {}): Promise<Task[]> =>
-    fetch(searchUrl(q, tags, assignee, sort)).then((r) => handle<Task[]>(r)),
+    status,
+  }: { q?: string; tags?: string[]; assignee?: string; sort?: TaskSort; status?: TaskStatus } = {}): Promise<Task[]> =>
+    fetch(searchUrl(q, tags, assignee, sort, status)).then((r) => handle<Task[]>(r)),
 
   create: (task: NewTask): Promise<Task> =>
     fetch(BASE, {

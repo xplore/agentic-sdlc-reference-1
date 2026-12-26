@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { TagChip } from './TagChip';
-import { ApiError, tasksApi } from '../api/tasks';
+import { ApiError, STATUS_LABEL, tasksApi } from '../api/tasks';
 import type { StatusHistoryEntry, Task, TaskEdit, TaskStatus } from '../api/tasks';
 
 const NEXT: Record<TaskStatus, TaskStatus> = {
@@ -9,17 +9,14 @@ const NEXT: Record<TaskStatus, TaskStatus> = {
   DONE: 'TODO',
 };
 
-const LABEL: Record<TaskStatus, string> = {
-  TODO: 'To do',
-  IN_PROGRESS: 'In progress',
-  DONE: 'Done',
-};
+const LABEL = STATUS_LABEL;
 
 interface Props {
   tasks: Task[];
   searching?: boolean;
   tagFiltered?: boolean;
   assigneeFiltered?: boolean;
+  statusFiltered?: boolean;
   onAssigneeChange?: (id: string, assignee: string | null) => Promise<boolean> | void;
   onTagClick?: (name: string) => void;
   onStatusChange: (id: string, status: TaskStatus) => void;
@@ -57,6 +54,7 @@ export function TaskList({
   searching = false,
   tagFiltered = false,
   assigneeFiltered = false,
+  statusFiltered = false,
   onAssigneeChange,
   onTagClick,
   onStatusChange,
@@ -167,13 +165,20 @@ export function TaskList({
   if (tasks.length === 0 && searching) {
     return <p className="empty">No tasks match your search.</p>;
   }
+  if (tasks.length === 0 && statusFiltered) {
+    return <p className="empty">No tasks have this status.</p>;
+  }
   if (tasks.length === 0) {
     return <p className="empty">No tasks yet. Add one above.</p>;
   }
   return (
     <ul className="task-list">
       {tasks.map((task) => (
-        <li key={task.id} className={`task status-${task.status.toLowerCase()}${task.overdue ? ' overdue' : ''}`}>
+        <li
+          key={task.id}
+          data-task-id={task.id}
+          className={`task status-${task.status.toLowerCase()}${task.overdue ? ' overdue' : ''}`}
+        >
           {editing?.id === task.id ? (
             <form className="edit-form" aria-label={`Edit "${task.title}"`} onSubmit={(e) => void saveEdit(e)}>
               <input

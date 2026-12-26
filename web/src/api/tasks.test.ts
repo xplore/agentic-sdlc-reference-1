@@ -82,6 +82,18 @@ describe('searchUrl', () => {
     expect(searchUrl('   ')).toBe('/api/tasks');
   });
 
+  it('adds status only for valid values', () => {
+    for (const s of ['TODO', 'IN_PROGRESS', 'DONE'] as const) {
+      expect(searchUrl(undefined, [], undefined, undefined, s)).toBe(`/api/tasks?status=${s}`);
+    }
+    expect(searchUrl('a', [], undefined, 'DUE_DATE', 'DONE')).toBe('/api/tasks?q=a&sort=DUE_DATE&status=DONE');
+  });
+
+  it('rejects an unknown status', () => {
+    expect(() => searchUrl(undefined, [], undefined, undefined, 'ALL' as never)).toThrow('Invalid status filter');
+    expect(() => searchUrl(undefined, [], undefined, undefined, 'x&y=1' as never)).toThrow('Invalid status filter');
+  });
+
   it('trims and percent-encodes the text', () => {
     expect(searchUrl('  rep ort  ')).toBe('/api/tasks?q=rep%20ort');
     expect(searchUrl('a&b=c#d?e/../f')).toBe('/api/tasks?q=a%26b%3Dc%23d%3Fe%2F..%2Ff');
