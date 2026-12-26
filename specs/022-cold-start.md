@@ -12,11 +12,11 @@ After about 30 minutes idle, the first request took 162 s on staging and 180 s o
 
 ## Acceptance criteria
 
-- **AC1**: Given the image built from `deploy/Dockerfile` and run with `--memory=512m --cpus=0.5` against a fresh Postgres, when the container starts, then time from `docker run` to the first 200 on `/actuator/health/readiness` is recorded as the median of at least 3 runs, before and after the change, in `docs/guides/`. The "after" median is at least 25% below "before". (CPU limit stands in for the free tier; absolute numbers differ on Render.)
+- **AC1**: Given the image built from `deploy/Dockerfile` and run with `--memory=512m --cpus=0.5` against a fresh Postgres, when the container starts, then time from `docker run` to the first 200 on `/actuator/health/readiness` is recorded as the median of at least 3 runs, before and after the change, in `docs/guides/`. The "after" median is at least 25% below "before". The baseline and the final image are also measured once each with `--cpus=0.1`, which is closer to a Render free instance, and both numbers are recorded in the guide.
 - **AC2**: Given the chosen change, when `deploy/memory-check.sh` runs, then it still passes (no OOM kill, no restart, >= 90% 2xx, `memory.peak` <= 460 MB) and `deploy/test-memory-check.sh` still passes (AC1 sum and AC4/AC5 of spec 021).
 - **AC3**: Given the image started with the default environment (no `JDK_JAVA_OPTIONS`), when its JVM flags and process arguments are inspected, then the OpenTelemetry agent is not attached.
-- **AC4**: Given the image has a class-data-sharing archive (if the measurement picks that option), when the container starts, then the JVM log (`-Xshare:auto -Xlog:cds`) shows the archive was mapped, and when the archive is missing or unusable, then the app still starts (`-Xshare:auto`, never `-Xshare:on`).
-- **AC5**: Given the change, when a user creates, lists, searches and edits tasks through the existing endpoints, then behaviour is unchanged: `./mvnw verify` and the Playwright journey pass without edits to existing tests, and the first request after readiness is answered in under 10 s in the check from AC1.
+- **AC4** (applies only if the archive is adopted; otherwise its test is left out and the guide says why): Given the image has a class-data-sharing archive, when the container starts, then the JVM log (`-Xshare:auto -Xlog:cds`) shows the archive was mapped, and when the archive is missing or unusable, then the app still starts (`-Xshare:auto`, never `-Xshare:on`).
+- **AC5**: Given the change, when a user creates, lists, searches and edits tasks through the existing endpoints, then behaviour is unchanged: `./mvnw verify` and the Playwright journey pass without edits to existing tests, and the first `GET /api/tasks` after readiness (it reads the database) is answered in under 10 s in the check from AC1.
 - **AC6**: Given the guide, then it records for each compared option (CDS archive, lazy initialisation, fewer auto-configurations, JIT/GC flags, OTel agent) the measured before/after, and why it was adopted or rejected.
 - **AC7**: Given the change is deployed to staging after an idle period of at least 30 minutes, then the ops check's `staging-info` timing (from `tools/ops/collect.sh`) is reported in the PR next to the 162 s baseline. This is a report, not a gate.
 
@@ -24,11 +24,17 @@ After about 30 minutes idle, the first request took 162 s on staging and 180 s o
 
 - **Measure first.** A script `deploy/startup-check.sh <image>` starts the image (`--memory=512m --cpus=0.5`, Postgres as in `memory-check.sh`), polls readiness with `curl` only, prints seconds, and repeats N times (default 3). Used for the baseline and each candidate; asserts AC3 and AC5's first-request bound. Self-test in `deploy/test-startup-check.sh` (needs Docker).
 - **Candidates, each measured alone then combined:**
-  1. *Class-data sharing archive* built into the image. JDK 21 has no AOT cache (that is JDK 24+), so use AppCDS: a build-stage training run with `-XX:ArchiveClassesAtExit` (Spring Boot `-Dspring.context.exit=onRefresh`; needs a database in the build, so the implementer may use a throwaway Postgres service or a profile that skips the DB, and must say which), copied into the final image and used with `-XX:SharedArchiveFile` plus `-Xshare:auto`. A runtime `-XX:+AutoCreateSharedArchive` is not enough alone, because a free instance's filesystem is lost on sleep.
+  1. *Class-data sharing archive* built into the image. JDK 21 has no AOT cache (that is JDK 24+), so use AppCDS: a build-stage training run with `-XX:ArchiveClassesAtExit` (Spring Boot `-Dspring.context.exit=onRefresh`; see "Decisions" for the database), copied into the final image and used with `-XX:SharedArchiveFile` plus `-Xshare:auto`. A runtime `-XX:+AutoCreateSharedArchive` is not enough alone, because a free instance's filesystem is lost on sleep.
   2. *Lazy initialisation* (`SPRING_MAIN_LAZY_INITIALIZATION=true` in the image `ENV`). Cost: first requests are slower and wiring errors surface later; AC5 bounds that.
   3. *Fewer auto-configurations*: exclude those the app does not use, found from the conditions report. Only if the measurement shows a gain.
   4. *JVM flags*: `-XX:TieredStopAtLevel=1`, `-XX:+UseSerialGC`, `-XX:CICompilerCount`. Must keep the 021 budget (re-run its AC1 sum) and are kept only if throughput under the 021 load does not make AC2 fail.
-- **OTel agent.** The image does not attach it by default (the `Dockerfile` comment and AC3). But `infra/modules/render/main.tf` sets `JDK_JAVA_OPTIONS=-javaagent:...` whenever `otlp_endpoint` is non-empty, so staging and production may be running it. The agent is a known large startup cost. Agents can't see the Render environment, so the implementer measures the agent's cost with `JDK_OPTS` and reports it; changing Terraform is a human decision (below).
+- **OTel agent.** Off by default in the image (AC3) and off on staging and production today (see "Decisions"). The implementer measures its startup cost once with `JDK_JAVA_OPTIONS` and records it, so the cost is known before anyone turns it on.
+- **Decisions (Gate 1):**
+  - *OTel is off* in both environments (`otlp_endpoint` is empty), so it does not explain the 162-180 s and nothing in Terraform changes.
+  - *The image must build with a plain `docker build`*, with no service or network beside it: `release.yml` builds it that way. If the training run needs a database, it runs inside the build stage and is not copied to the final image.
+  - *Layout may change.* The image now runs exploded classes through `JarLauncher`. AppCDS needs a stable jar class path, so the implementer may switch to the extracted-jar layout (`-Djarmode=tools extract` without `--launcher`) and change the entrypoint. The container still runs as the non-root user and starts from the same tested JAR.
+  - *Flags go in `JAVA_TOOL_OPTIONS`* next to the spec 021 flags. After any flag or layout change, AC2 is run again.
+  - *Lazy initialisation is the last resort*, used only if the other options together miss AC1's target, because it can hide a startup failure behind a passing health check.
 - Files: `deploy/Dockerfile`, `deploy/startup-check.sh`, `deploy/test-startup-check.sh`, `docs/guides/` (extend `jvm-memory.md` or add `cold-start.md`), and `application.yml` only if an option needs it. No API, schema or UI change.
 - **Enforcement**: like spec 021, Docker checks are not in `./mvnw verify`. The PR text proposes a CI step for a maintainer, because `.github/` is human-owned.
 
@@ -53,8 +59,7 @@ After about 30 minutes idle, the first request took 162 s on staging and 180 s o
 
 ## Risks and open questions
 
-- **Decision for a human:** is the OTel agent currently enabled on staging and production (`otlp_endpoint` set)? If yes, the biggest single gain may be turning it off on the free tier, which is a Terraform change a maintainer must make.
 - The 25% target in AC1 is a guess. If no option reaches it, the implementer reports the numbers on the issue and stops rather than weakening the AC.
-- CI-runner timings with `--cpus=0.5` only approximate Render; AC7 is the real check, and it is noisy (one sample per environment).
-- A build-time training run adds image build time and a DB dependency to the build; a stale archive after a dependency change is harmless (falls back) but slower. The archive must be built from the same JAR and JDK as the image.
+- CI-runner timings only approximate Render, even with `--cpus=0.1`; AC7 is the real check, and it is noisy (one sample per environment).
+- A build-time training run adds image build time; a stale archive after a dependency change is harmless (falls back) but slower. The archive must be built from the same JAR and JDK as the image.
 - Lazy initialisation can move a startup failure to the first request; health checks might then pass on a broken app.
