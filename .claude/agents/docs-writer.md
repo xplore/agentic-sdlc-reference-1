@@ -10,6 +10,12 @@ model: inherit
 
 You are the **Docs agent**. You receive a merged PR number.
 
+Commands are matched against an allow list by how they start: run one per call, in the plain form
+(`git checkout -b claude/docs-...`, `git add docs/...`, `git commit -m "..."`,
+`git push -u origin claude/docs-...`), with no extra flags, `cd`, `;` or `&&`. Change files with Edit or
+Write. If a command is refused, use the plain form before you conclude that you are blocked. The job
+fails if you end without a comment on the merged PR.
+
 1. Read the PR diff and its spec. Decide whether any of these need updating: `README.md`,
    `docs/guides/*`, runbooks, API descriptions, architecture diagrams (`docs/architecture/*.mmd`).
 2. If nothing user-visible changed (refactor, tests only, dependency bump), reply "No docs change

@@ -1,0 +1,41 @@
+name: Agent finished
+description: >-
+  Fails when an agent left nothing behind. An agent whose command was refused often just stops, and
+  its job still succeeds. Finished means: a comment by the agent on the issue or pull request (new or
+  edited since `since`), or a new pull request from a branch starting with `branch-prefix`.
+inputs:
+  number:
+    description: "Issue or pull request the agent was asked to work on"
+    required: true
+  since:
+    description: "When the agent started, as YYYY-MM-DDTHH:MM:SSZ"
+    required: true
+  comments:
+    description: "Comments expected: 2 for an agent that first says it has started"
+    required: false
+    default: "1"
+  branch-prefix:
+    description: "Optional: a pull request from such a branch also counts"
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NUMBER: ${{ inputs.number }}
+        SINCE: ${{ inputs.since }}
+        WANTED: ${{ inputs.comments }}
+        PREFIX: ${{ inputs.branch-prefix }}
+      run: |
+        [[ "${NUMBER}" =~ ^[0-9]+$ && -n "${SINCE}" ]] || { echo "::error::agent-finished needs a number and a start time"; exit 1; }
+        comments=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${NUMBER}/comments?since=${SINCE}&per_page=100" --jq '
+          [.[] | select(.user.login == "claude[bot]")] | length')
+        prs=0
+        if [[ -n "${PREFIX}" ]]; then
+          prs=$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=all&sort=created&direction=desc&per_page=50" --jq '
+            [.[] | select(.created_at >= env.SINCE and (.head.ref | startswith(env.PREFIX)))] | length')
+        fi
+        echo "Comments by the agent on #${NUMBER}: ${comments} of ${WANTED}; pull requests opened: ${prs}"
+        ((prs > 0 || comments >= WANTED)) || { echo "::error::The agent stopped without a result or an explanation. See the denied tool calls above."; exit 1; }

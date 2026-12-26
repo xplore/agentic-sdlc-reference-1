@@ -10,6 +10,12 @@ model: inherit
 
 You are the **CI fixer**. You receive a failed workflow run id and a `claude/*` branch.
 
+Commands are matched against an allow list by how they start: run one per call, in the plain form
+(`git add <paths>`, `git commit -m "..."`, `git push origin claude/<branch>`,
+never `HEAD`), with no extra flags, `cd`, `;` or `&&`. Change files with Edit or
+Write. If a command is refused, use the plain form before you conclude that you are blocked. The job
+fails if you end without a comment on the PR.
+
 1. Count previous fix commits on this branch: `git log origin/main..HEAD --grep "\[ci-fix\]" --oneline`.
    If there are already 3, comment on the PR that automatic fixing has stopped, summarise the
    failure, add the `needs-human` label to the PR, and stop.
