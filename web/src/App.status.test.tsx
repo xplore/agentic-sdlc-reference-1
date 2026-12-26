@@ -29,7 +29,7 @@ function deferred() {
   return { promise, answer: (body: unknown, status = 200) => resolve(new Response(JSON.stringify(body), { status })) };
 }
 
-const isListRequest = ([url, init]: [string, RequestInit?]) => init === undefined && /^\/api\/tasks(\?|$)/.test(url);
+const isListRequest = ([url, init]: unknown[]) => init === undefined && /^\/api\/tasks(\?|$)/.test(String(url));
 
 const HIDDEN_BY_FILTERS = 'Created "Fresh". It is not shown, because it does not match the filters.';
 
