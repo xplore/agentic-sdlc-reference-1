@@ -429,6 +429,8 @@ check it against every workflow that can act.
 - *The table helped, but not fully:* the first one (#197) listed the case where a task is saved but the list can't be
   refreshed, and accepted it because an error was shown. The user would have seen a general error and an empty form, and
   added the task again. The reviewer must now also say what the user would believe after an error.
+- *With that rule* the reviewer blocked the next spec (#200) by itself: pressing Cancel while the delete was running
+  would have looked like stopping it. A maintainer still found cases it missed in that spec and the one after it.
 - *Avoid:* at Gate 1, list every action that changes what is on the screen, and look for each one in the spec. Ask an
   agent for evidence you can check, such as a table, rather than telling it to be careful.
 
@@ -456,8 +458,23 @@ check it against every workflow that can act.
 - *Root cause:* the agent wrote one test per criterion, as the spec's test plan lists them, and copied the set-up. It
   can't see SonarCloud's result while it works, and nothing told it that tests count too.
 - *Avoid:* say it in the implementer's instructions: cases that differ only in data are one table of cases, and shared
-  set-up is a helper. Fix the tests; don't exclude them from the check. Not proven yet: no feature has been written with
-  the rule so far.
+  set-up is a helper. Fix the tests; don't exclude them from the check. The next feature (#202) passed the
+  check on its first push.
+
+**5.27 A screen that passed every test was cut off at the edge of the window.**
+- *Symptom:* the question before deleting a task (#202) had 190 passing web tests, a green Playwright journey and an
+  approving review. In a window 1000 px wide it was a column of one or two words per line, partly outside the window.
+  Looking at it also showed an older problem: on a phone the whole page is wider than the screen (#203).
+- *Root cause:* Vitest runs in jsdom, which doesn't lay out the page. The Playwright journey clicks a button wherever it
+  is. The reviewer reads code. The new element had a class name without any style, and nobody looked at the page.
+- *Avoid:* before merging a change to a screen, a person opens it in a real browser at 390 px and 1000 px, with every new
+  state open. The spec says where a new element goes, and a Playwright test compares
+  `document.documentElement.scrollWidth` with the window. Not proven yet: that test is part of #203.
+
+**5.28 A spec asked the agent for a check it can't do.**
+- *Symptom:* spec 029 said "the implementer confirms that each browser test fails before the change". Agents have no
+  Docker and can't run the browser tests, so the agent could only have skipped it or claimed it without doing it.
+- *Avoid:* the spec-writer's instructions say what agents can't run. At Gate 1, ask of every check: who can do this?
 
 ## 6. Render free tier
 
