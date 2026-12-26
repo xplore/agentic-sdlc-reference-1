@@ -27,15 +27,38 @@ done < <(grep -l 'actions/gate-mode' .github/workflows/*.yml)
 uses=$(grep -c 'uses: \./\.github/actions/gate-mode' .github/workflows/*.yml | awk -F: '{n+=$2} END {print n}')
 ((callers > 0 && callers == uses)) || fail "parsed ${callers} of ${uses} gate-mode uses: each needs gate, global and override inputs"
 
-# The action resolves each gate from its own override (run the action's script body locally).
-run_action() {
-  GATE="$1" GATE_MODE="$2" OVERRIDE="$3" bash -c '
-    env "GATE_MODE_${GATE^^}=${OVERRIDE}" tools/gates/resolve-mode.sh "${GATE}"'
+# Without issues: read the breaker is unreadable, and an agent gate would silently stay human.
+while IFS= read -r wf; do
+  grep -qE '^ +issues: read' "${wf}" || fail "${wf} uses gate-mode but grants no issues: read"
+done < <(grep -l 'uses: \./\.github/actions/gate-mode' .github/workflows/*.yml)
+
+# Run the action's own script against a stubbed issue list.
+tmp=$(mktemp -d)
+trap 'rm -rf "${tmp}"' EXIT
+sed -n '/^      run: |$/,$p' "${action}" | sed '1d; s/^        //' >"${tmp}/script.sh"
+[[ -s "${tmp}/script.sh" ]] || fail "could not read the script from ${action}"
+mkdir "${tmp}/bin"
+printf '#!/usr/bin/env bash\necho "${ISSUES}"\n' >"${tmp}/bin/gh"
+chmod +x "${tmp}/bin/gh"
+
+# mode_is <expected> <gate> <global> <override> [issues json] ; the action's log is in ${tmp}/log
+mode_is() {
+  : >"${tmp}/output"
+  env -u GATE_MODE_SPEC -u GATE_MODE_MERGE -u GATE_MODE_DEPLOY PATH="${tmp}/bin:${PATH}" \
+    ISSUES="${5-[]}" GATE="$2" GATE_MODE="$3" OVERRIDE="$4" GITHUB_REPOSITORY=o/r \
+    GITHUB_OUTPUT="${tmp}/output" GITHUB_ACTION_PATH="${PWD}/.github/actions/gate-mode" \
+    bash -eo pipefail "${tmp}/script.sh" >"${tmp}/log" 2>&1 || fail "the action failed for: $*"
+  [[ "$(cat "${tmp}/output")" == "mode=$1" ]] || fail "expected $1, got '$(cat "${tmp}/output")' for: $*"
 }
-[[ "$(run_action merge shadow "")" == shadow ]] || fail "global value is used when there is no override"
-[[ "$(run_action merge shadow agent)" == agent ]] || fail "the override wins"
-[[ "$(run_action deploy "" "")" == human ]] || fail "unset resolves to human"
-run_action merge bogus "" >/dev/null 2>&1 && fail "an invalid value must fail resolution (the action then uses human)"
-grep -q 'env "GATE_MODE_${GATE^^}=${OVERRIDE}"' "${action}" || fail "the action's resolve line changed; update this test"
+mode_is shadow merge shadow ""  # the global value is used when there is no override
+mode_is agent merge shadow agent # the override wins
+mode_is human deploy "" ""      # unset is human
+mode_is human merge bogus ""
+grep -q 'Gate mode invalid' "${tmp}/log" || fail "an invalid value must warn"
+mode_is human merge agent "" '[{"number":1}]'
+grep -q 'Circuit breaker' "${tmp}/log" || fail "an open breaker must warn"
+mode_is human merge agent "" 'not json'
+mode_is human merge human "" '[{"number":1}]'
+grep -q '::warning' "${tmp}/log" && fail "no warning when the gate is human anyway"
 
 echo "gate-mode action and its ${callers} callers are wired correctly"

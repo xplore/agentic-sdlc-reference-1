@@ -2,7 +2,8 @@ name: Gate mode
 description: >-
   Resolve the effective mode (human, shadow or agent) for one gate from the repository
   variables, which the caller passes in: a composite action cannot read the vars context. An invalid value resolves to human with a warning: a typo can only make a
-  gate more human (spec 015, #74).
+  gate more human (spec 015, #74). So does an open or unreadable circuit breaker (spec 023, #78):
+  the calling job needs `issues: read`.
 inputs:
   gate:
     description: "spec, merge or deploy"
@@ -26,13 +27,17 @@ runs:
       shell: bash
       env:
         GATE: ${{ inputs.gate }}
+        GH_TOKEN: ${{ github.token }}
         GATE_MODE: ${{ inputs.global }}
         OVERRIDE: ${{ inputs.override }}
       run: |
-        if mode=$(env "GATE_MODE_${GATE^^}=${OVERRIDE}" "${GITHUB_ACTION_PATH}/../../../tools/gates/resolve-mode.sh" "${GATE}"); then
-          echo "Gate ${GATE}: ${mode}"
-        else
+        gates="${GITHUB_ACTION_PATH}/../../../tools/gates"
+        export "GATE_MODE_${GATE^^}=${OVERRIDE}"
+        mode=$(bash "${gates}/effective-mode.sh" "${GATE}") || mode=human
+        if ! flag=$(bash "${gates}/resolve-mode.sh" "${GATE}"); then
           echo "::warning title=Gate mode invalid::Gate ${GATE} has an invalid mode setting, so it stays human. Fix gate_mode in infra/."
-          mode=human
+        elif [[ "${flag}" != "${mode}" ]]; then
+          echo "::warning title=Circuit breaker::Gate ${GATE} is set to ${flag} but stays human: an autonomy-paused issue is open, or the issues could not be read."
         fi
+        echo "Gate ${GATE}: ${mode}"
         echo "mode=${mode}" >> "${GITHUB_OUTPUT}"

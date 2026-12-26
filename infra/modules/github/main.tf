@@ -65,6 +65,8 @@ locals {
     "needs-triage"    = { color = "FBBF24", description = "Not yet triaged" }
     "needs-human"     = { color = "D97706", description = "An agent stopped and handed off to a person" }
     "gate:auto"       = { color = "0EA5E9", description = "Merged by the gatekeeper app in agent mode (counts toward the daily cap)" }
+    "incident"        = { color = "B91C1C", description = "A production deploy failed and was rolled back, or needs to be" }
+    "autonomy-paused" = { color = "B91C1C", description = "Circuit breaker: while an issue with this label is open, every gate is human" }
     "security"        = { color = "DB2777", description = "Needs security review" }
     "governance"      = { color = "475569", description = "Guardrail or process issue" }
     "type:feature"    = { color = "16A34A", description = "New capability" }
@@ -85,6 +87,7 @@ locals {
     IAC_ENABLED        = "true"
     GATE_MODE          = var.gate_mode
     GATEKEEPER_APP_ID  = var.gatekeeper_app_id
+    GATEKEEPER_LOGIN   = var.gatekeeper_login
   })
 }
 

@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  issues: read # the circuit breaker
 
 jobs:
   check:
@@ -44,6 +45,17 @@ jobs:
           gate: deploy
           global: ${{ vars.GATE_MODE }}
           override: ${{ vars.GATE_MODE_DEPLOY }}
+
+      # deploy.yml recognises the app by this variable, because reading the slug there would hand the
+      # app's private key to the deploy job. This is where a wrong value is caught.
+      - name: Check GATEKEEPER_LOGIN names this app
+        env:
+          EXPECTED: ${{ steps.app.outputs.app-slug }}[bot]
+          CONFIGURED: ${{ vars.GATEKEEPER_LOGIN }}
+        run: |
+          [[ "${CONFIGURED}" == "${EXPECTED}" ]] \
+            || { echo "::error::GATEKEEPER_LOGIN is '${CONFIGURED}', but the app is '${EXPECTED}'. Fix gatekeeper_login in infra/."; exit 1; }
+          echo "GATEKEEPER_LOGIN matches ${EXPECTED}."
 
       - name: Read the repository as the gatekeeper
         env:

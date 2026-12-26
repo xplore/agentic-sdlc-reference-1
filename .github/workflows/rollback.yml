@@ -1,0 +1,180 @@
+# Rolls an environment back to the last good production version (spec 023, #78).
+#   production: called by deploy.yml, in the same run, only when the production smoke test failed.
+#   staging:    Actions -> Rollback drill -> Run workflow. Rehearses these same steps; can't reach production.
+# The deploy run was already authorised and the target already passed production, so nobody is asked
+# again. A rollback never starts another one: a failure here ends in the incident issue.
+name: Rollback drill
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      failed_version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      failed_version:
+        description: Version to treat as failed, normally the one on staging, e.g. v0.2.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# A drill waits for staging deploys. When called, the deploy run already holds its environment's
+# group, so taking the same one here would block for ever.
+concurrency:
+  group: ${{ inputs.environment && format('rollback-{0}', github.run_id) || 'deploy-staging' }}
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Roll back ${{ inputs.failed_version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+      issues: write
+      deployments: write
+    env:
+      # Only a caller can name an environment, so a run started by hand is always a staging drill.
+      TARGET_ENV: ${{ inputs.environment || 'staging' }}
+      DRILL: ${{ inputs.environment == '' }}
+      FAILED_VERSION: ${{ inputs.failed_version }}
+      GH_TOKEN: ${{ github.token }}
+      URL: ${{ inputs.environment == 'production' && vars.PRODUCTION_URL || vars.STAGING_URL }}
+    steps:
+      - name: Validate request
+        run: |
+          [[ "${TARGET_ENV}" =~ ^(staging|production)$ ]] || { echo "::error::Unknown environment ${TARGET_ENV}"; exit 1; }
+          [[ "${FAILED_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version must look like v1.2.3"; exit 1; }
+
+      # Full history and tags: the incident lists the migrations added between the two versions.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Skip if this attempt was already rolled back
+        id: guard
+        run: |
+          decision=$(bash tools/gates/rollback-guard.sh "${GITHUB_RUN_ID}" "${GITHUB_RUN_ATTEMPT}")
+          echo "Decision: ${decision}"
+          echo "decision=${decision}" >> "$GITHUB_OUTPUT"
+
+      - name: Pick the last good production version
+        id: pick
+        if: steps.guard.outputs.decision == 'proceed'
+        run: |
+          note=""
+          if ! target=$(bash tools/gates/pick-rollback-target.sh "${FAILED_VERSION}"); then
+            target=""
+            note="the deployment history could not be read"
+          elif [[ -z "${target}" ]]; then
+            note="there is no earlier good version"
+          fi
+          echo "Target: ${target:-none} ${note}"
+          { echo "target=${target}"; echo "note=${note}"; } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.pick.outputs.target != ''
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: steps.pick.outputs.target != ''
+
+      - name: Resolve the target's digest and verify its signature
+        id: image
+        if: steps.pick.outputs.target != ''
+        env:
+          TARGET: ${{ steps.pick.outputs.target }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/taskflow"
+          digest=$(docker buildx imagetools inspect "${image}:${TARGET#v}" --format '{{json .Manifest}}' | jq -r '.digest')
+          [[ "${digest}" == sha256:* ]] || { echo "::error::No image for ${TARGET}"; exit 1; }
+          cosign verify "${image}@${digest}" \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          echo "Signature verified for ${image}@${digest}"
+          echo "ref=${image}@${digest}" >> "$GITHUB_OUTPUT"
+
+      # The description must be the version: that is how the next rollback finds this one.
+      - name: Record deployment start
+        id: record
+        if: steps.pick.outputs.target != ''
+        env:
+          TARGET: ${{ steps.pick.outputs.target }}
+        run: |
+          sha=$(git rev-list -n 1 "refs/tags/${TARGET}")
+          id=$(jq -n --arg ref "${sha}" --arg env "${TARGET_ENV}" --arg desc "${TARGET}" \
+            '{ref: $ref, environment: $env, description: $desc, auto_merge: false, required_contexts: [], production_environment: ($env == "production")}' |
+            gh api "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '.id')
+          gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" -f state=in_progress > /dev/null
+          echo "id=${id}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy the target to Render (by digest)
+        if: steps.pick.outputs.target != ''
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ inputs.environment == 'production' && vars.RENDER_PRODUCTION_SERVICE_ID || vars.RENDER_STAGING_SERVICE_ID }}
+          REF: ${{ steps.image.outputs.ref }}
+        run: deploy/render-deploy.sh "${SERVICE_ID}" "${REF}"
+
+      - name: Smoke test the target
+        id: smoke
+        if: steps.pick.outputs.target != ''
+        env:
+          TARGET: ${{ steps.pick.outputs.target }}
+        run: deploy/smoke-test.sh "${URL}" "${TARGET#v}"
+
+      - name: Record deployment result
+        if: always() && steps.record.outputs.id != ''
+        env:
+          ID: ${{ steps.record.outputs.id }}
+          SMOKE: ${{ steps.smoke.outcome }}
+          TARGET: ${{ steps.pick.outputs.target }}
+        run: |
+          state=failure
+          [[ "${SMOKE}" == "success" ]] && state=success
+          gh api "repos/${GITHUB_REPOSITORY}/deployments/${ID}/statuses" \
+            -f state="${state}" -f environment_url="${URL}" -f description="${TARGET}" > /dev/null
+
+      - name: Open the incident issue
+        if: always() && steps.guard.outputs.decision != 'skip'
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          GATEKEEPER_LOGIN: ${{ vars.GATEKEEPER_LOGIN }}
+          TARGET_VERSION: ${{ steps.pick.outputs.target }}
+          NOTE: ${{ steps.pick.outputs.note }}
+          SMOKE: ${{ steps.smoke.outcome }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: |
+          if [[ "${SMOKE}" == success ]]; then
+            ROLLBACK_RESULT="succeeded: ${TARGET_VERSION} is running and passed its smoke test"
+          elif [[ -n "${TARGET_VERSION}" ]]; then
+            ROLLBACK_RESULT="FAILED: ${TARGET_ENV} may still be broken, act now"
+          else
+            ROLLBACK_RESULT="NOT DONE: ${NOTE:-the rollback stopped early}; ${TARGET_ENV} still runs the failed version, act now"
+          fi
+          export ROLLBACK_RESULT
+          title="${TARGET_ENV^}: ${FAILED_VERSION} failed its smoke test"
+          [[ "${DRILL}" == true ]] && title="Drill, not an incident: ${title}"
+          labels=$(bash tools/gates/render-incident.sh labels | jq -R . | jq -s .)
+          url=$(bash tools/gates/render-incident.sh body |
+            jq -Rs --arg title "${title}" --argjson labels "${labels}" '{title: $title, body: ., labels: $labels}' |
+            gh api "repos/${GITHUB_REPOSITORY}/issues" --input - --jq '"\(.number) \(.html_url)"')
+          echo "### Rollback of ${FAILED_VERSION} on ${TARGET_ENV}: ${ROLLBACK_RESULT}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Issue: ${url#* }" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${DRILL}" == true ]]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${url%% *}" -f state=closed -f state_reason=not_planned > /dev/null
+          fi

@@ -30,6 +30,7 @@ What stops an AI agent, or a person, from shipping something harmful, and who is
 | Token scopes | Minimal `permissions:` per job; no deploy or cloud secrets for agents | workflows |
 | Platform | CODEOWNERS, rulesets, environments, required checks | `.github/CODEOWNERS`, `infra/modules/github` |
 | People | The three gates | above |
+| Circuit breaker | An open issue labelled `autonomy-paused` makes every gate `human`, whatever the flag says. A rollback of a deploy the gatekeeper started opens one; a person closes it | `tools/gates/circuit-breaker.sh`, `effective-mode.sh` |
 | Kill switch | `AGENTS_ENABLED=false` | repository variable |
 
 ## GitHub Free on a private repository (fallback)

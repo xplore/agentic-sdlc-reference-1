@@ -13,6 +13,7 @@ mkdir "${tmp}/bin"
 cat >"${tmp}/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
+  *"labels=autonomy-paused"*) echo "${PAUSED:-[]}" ;;
   *"git/ref/tags/v1.2.3 "*) echo "commit abc" ;;
   *"git/ref/tags/v2.0.0 "*) echo "tag t1" ;;
   *"git/tags/t1 "*) echo "abc" ;;
@@ -39,6 +40,15 @@ run TARGET_ENV=prod VERSION=v1.2.3 ACTOR=bob
 check "unknown environment fails" '[[ $? != 0 ]]'
 run TARGET_ENV=production VERSION=v1.2.3 ACTOR=mallory
 check "non-approver fails for production" '[[ $? != 0 ]] && grep -q "not in PROD_APPROVERS" "${tmp}/out"'
+gk=(TARGET_ENV=production VERSION=v1.2.3 ACTOR='gk[bot]' GATEKEEPER_LOGIN='gk[bot]')
+run "${gk[@]}" GATE_MODE_DEPLOY=human
+check "gatekeeper fails while the deploy gate is human" '[[ $? != 0 ]]'
+run "${gk[@]}" GATE_MODE_DEPLOY=agent
+check "gatekeeper passes in agent mode" '[[ $? == 0 ]]'
+run "${gk[@]}" GATE_MODE_DEPLOY=agent PAUSED='[{"number":1}]'
+check "gatekeeper fails while the breaker is open" '[[ $? != 0 ]]'
+run TARGET_ENV=production VERSION=v1.2.3 ACTOR=bob PAUSED='[{"number":1}]'
+check "an open breaker does not stop an approver" '[[ $? == 0 ]]'
 run TARGET_ENV=staging VERSION=v1.2.3 ACTOR=mallory
 check "staging needs no approver" '[[ $? == 0 ]]'
 run TARGET_ENV=production VERSION=v9.9.9 ACTOR=bob

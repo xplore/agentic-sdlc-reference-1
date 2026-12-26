@@ -5,7 +5,8 @@ security finding in production, a failed signature check, or a `guard-main` aler
 
 ## 1. Stabilise (minutes)
 
-- **Bad release:** roll back ([rollback.md](rollback.md)).
+- **Bad release:** production rolls back by itself if its smoke test fails. Check the `incident`
+  issue for the result, or roll back by hand ([rollback.md](rollback.md)).
 - **Agent misbehaving:** turn agents off ([agents-kill-switch.md](agents-kill-switch.md)).
 - **Leaked token:** revoke it at the provider now, then rotate ([rotate-tokens.md](rotate-tokens.md)).
 
