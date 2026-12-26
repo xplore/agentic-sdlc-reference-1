@@ -6,10 +6,15 @@ interface Props {
 }
 
 export function StatusFilter({ value, onChange }: Props) {
+  // The label is a sibling (not a wrapper) so the select's option text does not leak into its accessible name.
   return (
-    <label className="status-filter">
-      Status
-      <select value={value ?? 'ALL'} onChange={(e) => onChange(TASK_STATUSES.find((s) => s === e.target.value))}>
+    <div className="status-filter">
+      <label htmlFor="status-filter-select">Status</label>
+      <select
+        id="status-filter-select"
+        value={value ?? 'ALL'}
+        onChange={(e) => onChange(TASK_STATUSES.find((s) => s === e.target.value))}
+      >
         <option value="ALL">All statuses</option>
         {TASK_STATUSES.map((s) => (
           <option key={s} value={s}>
@@ -17,6 +22,6 @@ export function StatusFilter({ value, onChange }: Props) {
           </option>
         ))}
       </select>
-    </label>
+    </div>
   );
 }
