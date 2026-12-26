@@ -373,6 +373,63 @@ describe('App status filter', () => {
     expect(select().value).toBe('DONE');
   });
 
+  describe('announcements', () => {
+    const first = task({ id: ID_1, title: 'First' });
+    const second = task({ id: ID_2, title: 'Second' });
+    const status = () => screen.getByRole('status');
+    const move = (title: string) =>
+      userEvent.click(screen.getByRole('button', { name: `Move "${title}" to In progress` }));
+
+    // Shows "Moved First" in the status area under the To do filter. Everything else stays in flight.
+    async function announceFirstMoved() {
+      const inFlight = deferred();
+      fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+        if (!init?.method) return json([first, second]);
+        if (url === `/api/tasks/${ID_1}/status`) return json({ ...first, status: 'IN_PROGRESS' });
+        return inFlight.promise;
+      });
+      render(<App />);
+      await screen.findByText('First');
+      await choose('TODO');
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      await move('First');
+      await waitFor(() => expect(status()).toHaveTextContent('Moved "First" to In progress.'));
+    }
+
+    it('a new announcement replaces the previous one', async () => {
+      fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+        if (!init?.method) return json([first, second]);
+        const moved = url.includes(ID_1) ? first : second;
+        return json({ ...moved, status: 'IN_PROGRESS' });
+      });
+      render(<App />);
+      await screen.findByText('First');
+      await choose('TODO');
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      await move('First');
+      await waitFor(() => expect(status()).toHaveTextContent('Moved "First" to In progress.'));
+      await move('Second');
+      await waitFor(() => expect(status()).toHaveTextContent('Moved "Second" to In progress.'));
+      expect(status()).not.toHaveTextContent('First');
+    });
+
+    it.each([
+      ['create', () => addTask('Fresh')],
+      [
+        'delete',
+        async () => {
+          await userEvent.click(screen.getByRole('button', { name: 'Delete "Second"' }));
+          await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+        },
+      ],
+      ['status change', () => move('Second')],
+    ])('starting a %s clears the announcement', async (_name, start) => {
+      await announceFirstMoved();
+      await start();
+      expect(status()).toBeEmptyDOMElement();
+    });
+  });
+
   it('status survives Manage tags', async () => {
     fetchMock.mockImplementation(() => json([task()]));
     render(<App />);
