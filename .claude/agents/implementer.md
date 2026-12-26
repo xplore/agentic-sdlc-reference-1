@@ -39,6 +39,8 @@ You are the **Implementer agent**. You receive one issue number.
    what you have, open a **draft** PR explaining the blocker, add `needs-human` to the issue, and stop.
 5. Commit with Conventional Commits. Push and open a PR:
    - Title: `feat(<area>): <what>` (or `fix(...)`), under 70 characters.
+     The type sets the version number: use `fix` when the issue reports something that works wrongly,
+     even if the fix adds a message or a control.
    - Body: fill in `.github/PULL_REQUEST_TEMPLATE.md`. List each AC with the test that proves it.
    - Add the label `agent-authored`.
 

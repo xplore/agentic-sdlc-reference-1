@@ -114,7 +114,9 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 - *Fix:* every pull falls back to the same official image on Docker Hub and prints a warning. In the
   release, a second build step uses Docker Hub as `BASE_IMAGE`, and a check refuses an empty digest
   before signing. If the tag already exists, release-please doesn't need to run again.
-- *Avoid:* put the fallback in every job that pulls an image from day one.
+- *Avoid:* put the fallback in every job that pulls an image from day one. An image that exists on one registry only,
+  such as actionlint, gets a retry instead: a broken download of it failed a check on the release PR of v0.28.0, while the
+  same check passed on the same commit in a second run.
 
 **1.7 Terraform would make a public repo private again.**
 - *Symptom:* the plan for an unrelated infra change showed `visibility = "public" -> "private"`.
@@ -508,7 +510,7 @@ check it against every workflow that can act.
 **5.32 A saved or typed value could disappear without a word.**
 - *Symptom:* found in the Gate 1 reviews of specs 030 and 031, before any code. With the list filtered by "Done", a new
   task would not appear and look lost. A tag that is typed but not added with Enter would be dropped by "Save". The form for
-  a new task already does this with tags (#212, open).
+  a new task already did this with tags (#212, fixed by spec 032).
 - *Root cause:* the specs described what is sent, not what the user believes when something isn't.
 - *Avoid:* the spec-writer now asks both questions. A result that isn't visible gets a message.
 
@@ -520,6 +522,13 @@ check it against every workflow that can act.
 - *Avoid:* a job that needs other dependencies gets its own cache key (`cache-dependency-path` in `ci.yml`, #216). Later
   runs restored that cache. A release changes the version in every `pom.xml`, and with it the key, so the first runs after
   a release still download everything.
+
+**5.34 A bug fix was released as a feature.**
+- *Symptom:* the fix for #212 became v0.28.0 instead of v0.27.1.
+- *Root cause:* the implementer titled its PR `feat(ui)`, because the fix adds a message. The title becomes the commit, and
+  release-please takes the version from its type. The reviews looked at the code and not at the title.
+- *Avoid:* the implementer's instructions now say when to use `fix`. Read the PR title at Gate 2. The title can still be
+  edited until the merge.
 
 ## 6. Render free tier
 
