@@ -270,8 +270,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ needs.policy.outputs.pr }}
+          ISSUE: ${{ needs.policy.outputs.issue }}
         run: |
           [[ "${PR}" =~ ^[0-9]+$ ]] || { echo "no PR number"; exit 1; }
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR}/labels" -f "labels[]=needs-human" >/dev/null
+          targets=("${PR}")
+          if [[ "${ISSUE}" =~ ^[0-9]+$ ]]; then targets+=("${ISSUE}"); fi
+          for n in "${targets[@]}"; do
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${n}/labels" -f "labels[]=needs-human" >/dev/null
+          done
           body="### Gate decision (agent, spec)"$'\n\n'"The spec gate was busy, so this run was dropped from its queue and nothing was merged. A person decides next, or re-runs the gate."
           gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" -f "body=${body}" >/dev/null

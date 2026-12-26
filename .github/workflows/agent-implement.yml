@@ -40,6 +40,9 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Spec 017: the gatekeeper app adds agent:implement when a spec PR merges, and the action
+          # refuses bot-initiated runs unless the bot is listed.
+          allowed_bots: "taskflow-gatekeeper[bot]"
           # No track_progress: on issue events it forces the action's tag mode, which only reacts
           # to its own trigger label ("claude") and ignored agent:*. Agent mode runs this prompt;
           # the job's if: above is the trigger. The agent posts its own start/finish comments.
