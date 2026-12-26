@@ -3,7 +3,7 @@ import type { NewTask } from '../api/tasks';
 import { TagInput } from './TagInput';
 
 interface Props {
-  onCreate: (task: NewTask) => Promise<void>;
+  onCreate: (task: NewTask) => Promise<boolean>;
 }
 
 export function TaskForm({ onCreate }: Props) {
@@ -19,18 +19,20 @@ export function TaskForm({ onCreate }: Props) {
     if (!title.trim()) return;
     setBusy(true);
     try {
-      await onCreate({
+      const created = await onCreate({
         title: title.trim(),
         description: description.trim() || undefined,
         dueDate: dueDate || undefined,
         tags: tags.length ? tags : undefined,
         assignee: assignee.trim() || null,
       });
-      setTitle('');
-      setDescription('');
-      setDueDate('');
-      setTags([]);
-      setAssignee('');
+      if (created) {
+        setTitle('');
+        setDescription('');
+        setDueDate('');
+        setTags([]);
+        setAssignee('');
+      }
     } finally {
       setBusy(false);
     }

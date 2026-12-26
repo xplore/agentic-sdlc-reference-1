@@ -10,6 +10,8 @@ import { TaskSearch } from './components/TaskSearch';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 const addIfAbsent = (list: Task[], task: Task) => (list.some((t) => t.id === task.id) ? list : [task, ...list]);
 
 // Tasks created while the list was loading are already in state; keep them once, on top.
@@ -50,7 +52,7 @@ export default function App() {
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(messageOf(e));
     }
   }, []);
 
@@ -197,21 +199,34 @@ export default function App() {
     if (id === requestSeq.current) setTasks(loaded);
   };
 
-  const create = (task: NewTask) =>
-    run(async () => {
-      const created = await tasksApi.create(task);
-      if (
-        searchedRef.current ||
-        activeTagsRef.current.length > 0 ||
-        assigneeRef.current !== undefined ||
-        sortRef.current !== undefined
-      ) {
-        // Only the server knows whether the new task matches the filters and where the sort puts it.
+  // Resolves false when nothing was created, so the form keeps what the user typed.
+  const create = async (task: NewTask): Promise<boolean> => {
+    setError(null);
+    let created: Task;
+    try {
+      created = await tasksApi.create(task);
+    } catch (e) {
+      setError(messageOf(e));
+      return false;
+    }
+    if (
+      searchedRef.current ||
+      activeTagsRef.current.length > 0 ||
+      assigneeRef.current !== undefined ||
+      sortRef.current !== undefined
+    ) {
+      // Only the server knows whether the new task matches the filters and where the sort puts it.
+      try {
         await refetchCurrent();
-      } else {
-        setTasks((prev) => addIfAbsent(prev, created));
+      } catch (e) {
+        // The task exists, so the form is cleared to avoid a duplicate.
+        setError(`Your task was created, but the list could not be refreshed. Reason: ${messageOf(e)}`);
       }
-    });
+    } else {
+      setTasks((prev) => addIfAbsent(prev, created));
+    }
+    return true;
+  };
 
   const changeStatus = (id: string, status: TaskStatus) =>
     run(async () => {

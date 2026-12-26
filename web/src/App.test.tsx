@@ -714,4 +714,132 @@ describe('App', () => {
       expect(screen.getByText('Assigned to Ana')).toBeInTheDocument();
     });
   });
+
+  describe('create failures keep the form', () => {
+    const fillForm = async () => {
+      await userEvent.type(screen.getByLabelText('Title'), 'Ship it');
+      await userEvent.type(screen.getByLabelText('Description'), 'Details');
+      await userEvent.type(screen.getByLabelText('Due date'), '2026-12-31');
+      await userEvent.type(screen.getByLabelText('Assignee'), 'Ana');
+      await userEvent.type(screen.getByRole('combobox', { name: 'Tags' }), 'api{Enter}');
+    };
+    const add = () => userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    const expectFilled = () => {
+      expect(screen.getByLabelText('Title')).toHaveValue('Ship it');
+      expect(screen.getByLabelText('Description')).toHaveValue('Details');
+      expect(screen.getByLabelText('Due date')).toHaveValue('2026-12-31');
+      expect(screen.getByLabelText('Assignee')).toHaveValue('Ana');
+      expect(screen.getByRole('button', { name: 'Remove api' })).toBeInTheDocument();
+    };
+    const expectEmpty = () => {
+      expect(screen.getByLabelText('Title')).toHaveValue('');
+      expect(screen.getByLabelText('Description')).toHaveValue('');
+      expect(screen.getByLabelText('Due date')).toHaveValue('');
+      expect(screen.getByLabelText('Assignee')).toHaveValue('');
+      expect(screen.queryByRole('button', { name: 'Remove api' })).not.toBeInTheDocument();
+    };
+    const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+
+    // Tag suggestions are fetched while typing in the tag box; answer them with an empty list.
+    const route = (onPost: () => Promise<Response>, onList: () => Promise<Response> = () => json([])) =>
+      fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return onPost();
+        if (url.startsWith('/api/tags')) return json([]);
+        return onList();
+      });
+
+    // Opens the app with an empty list, fills every field and presses Add task.
+    const fillAndAdd = async () => {
+      render(<App />);
+      await screen.findByText(/no tasks yet/i);
+      await fillForm();
+      await add();
+    };
+    const tooManyRequests = () => json({ detail: 'Too many requests' }, 429);
+
+    it.each([
+      [
+        'keepsAllFieldsWhenCreateIsRejectedWith400',
+        () => json({ detail: 'Title is invalid' }, 400),
+        'Title is invalid',
+      ],
+      ['keepsAllFieldsWhenCreateIsRateLimited', tooManyRequests, 'Too many requests'],
+      [
+        'keepsAllFieldsWhenCreateFailsWithNetworkError',
+        () => Promise.reject(new TypeError('Failed to fetch')),
+        'Failed to fetch',
+      ],
+    ])('%s', async (_name, onPost, message) => {
+      route(onPost);
+      await fillAndAdd();
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expectFilled();
+    });
+
+    it('addTaskIsEnabledAfterFailureAndResendsSameValues', async () => {
+      route(tooManyRequests);
+      await fillAndAdd();
+      await screen.findByText('Too many requests');
+      expect(screen.getByRole('button', { name: 'Add task' })).toBeEnabled();
+      expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+
+      await add();
+      await waitFor(() => expect(posts()).toHaveLength(2));
+      expect(posts()[1][1].body).toBe(posts()[0][1].body);
+    });
+
+    it('successAfterFailureClearsFormAndError', async () => {
+      let attempt = 0;
+      route(() => (++attempt === 1 ? tooManyRequests() : json(task({ id: ID_2, title: 'Ship it' }), 201)));
+      await fillAndAdd();
+      await screen.findByText('Too many requests');
+      await add();
+      expect(await screen.findByText('Ship it', { selector: 'li *' })).toBeInTheDocument();
+      expect(screen.queryByText('Too many requests')).not.toBeInTheDocument();
+      expectEmpty();
+    });
+
+    it('clearsFormWhenTaskIsCreatedButRefetchFails', async () => {
+      let lists = 0;
+      route(
+        () => json(task({ id: ID_2, title: 'Ship it' }), 201),
+        () => (++lists === 1 ? json([]) : Promise.reject(new TypeError('Failed to fetch'))),
+      );
+      render(<App />);
+      await screen.findByText(/no tasks yet/i);
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'DUE_DATE');
+      await waitFor(() => expect(lists).toBe(2));
+      await fillForm();
+      await add();
+      expect(
+        await screen.findByText('Your task was created, but the list could not be refreshed. Reason: Failed to fetch'),
+      ).toBeInTheDocument();
+      expectEmpty();
+      expect(posts()).toHaveLength(1);
+    });
+
+    it('clearsFormAfterSuccessfulCreate', async () => {
+      route(() => json(task({ id: ID_2, title: 'Ship it' }), 201));
+      await fillAndAdd();
+      expect(await screen.findByText('Ship it', { selector: 'li *' })).toBeInTheDocument();
+      expectEmpty();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('failedCreateLeavesListUnchangedAndMakesNoListRequest', async () => {
+      route(tooManyRequests, () => json([task()]));
+      render(<App />);
+      await screen.findByText('Write spec');
+      await userEvent.type(screen.getByLabelText('Search tasks'), 'spec');
+      await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec'));
+      await userEvent.type(screen.getByLabelText('Title'), 'Ship it');
+      const before = fetchMock.mock.calls.length;
+      await add();
+      await screen.findByText('Too many requests');
+
+      expect(fetchMock.mock.calls.length).toBe(before + 1);
+      expect(screen.getByText('Write spec')).toBeInTheDocument();
+      expect(screen.getByLabelText('Search tasks')).toHaveValue('spec');
+    });
+  });
 });
