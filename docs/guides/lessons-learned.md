@@ -316,14 +316,17 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   memory cap in Terraform (#133) before the image changed (#132).
 - *Avoid:* every spec has two lists, "agent may write" and "maintainer implements", and says what goes first.
 
-**5.11 The scripts were tested, but the workflow around them was broken.** This happened three times:
+**5.11 The scripts were tested, but the workflow around them was broken.** This happened four times:
   - a composite action read `vars`, which isn't available there, so the mode was always empty. actionlint
     didn't catch it (#89);
   - the fact-gathering scripts needed `GATEKEEPER_LOGIN`, and no workflow set it (#114);
-  - the spec hand-off never started at all (§1.8).
+  - the spec hand-off never started at all (§1.8);
+  - the cold-start job was green with nothing measured, because the agent's scripts were not executable and
+    the job skipped them (#143). Agents can't set the executable bit, so a maintainer does.
 - *Root cause:* unit tests with a fake `gh` cover the script, not its trigger, inputs or permissions.
 - *Avoid:* add a static test for the wiring, and link one real run on the real event before calling a
-  workflow done. If that isn't possible yet, write "not proven yet" in the PR.
+  workflow done. If that isn't possible yet, write "not proven yet" in the PR. A check that cannot do its work
+  must fail, not skip.
 
 **5.12 An app that hands work to an agent is refused as a bot.**
 - *Fix (#134):* list the app in `allowed_bots`, only on the agents it hands work to. The mention agent
