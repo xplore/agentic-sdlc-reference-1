@@ -10,6 +10,8 @@ import { TaskSearch } from './components/TaskSearch';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 const addIfAbsent = (list: Task[], task: Task) => (list.some((t) => t.id === task.id) ? list : [task, ...list]);
 
 // Tasks created while the list was loading are already in state; keep them once, on top.
@@ -50,7 +52,7 @@ export default function App() {
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(messageOf(e));
     }
   }, []);
 
@@ -204,7 +206,7 @@ export default function App() {
     try {
       created = await tasksApi.create(task);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(messageOf(e));
       return false;
     }
     if (
@@ -218,8 +220,7 @@ export default function App() {
         await refetchCurrent();
       } catch (e) {
         // The task exists, so the form is cleared to avoid a duplicate.
-        const reason = e instanceof Error ? e.message : String(e);
-        setError(`Your task was created, but the list could not be refreshed. Reason: ${reason}`);
+        setError(`Your task was created, but the list could not be refreshed. Reason: ${messageOf(e)}`);
       }
     } else {
       setTasks((prev) => addIfAbsent(prev, created));

@@ -748,42 +748,37 @@ describe('App', () => {
         return onList();
       });
 
-    it('keepsAllFieldsWhenCreateIsRejectedWith400', async () => {
-      route(() => json({ detail: 'Title is invalid' }, 400));
+    // Opens the app with an empty list, fills every field and presses Add task.
+    const fillAndAdd = async () => {
       render(<App />);
       await screen.findByText(/no tasks yet/i);
       await fillForm();
       await add();
-      expect(await screen.findByText('Title is invalid')).toBeInTheDocument();
-      expectFilled();
-    });
+    };
+    const tooManyRequests = () => json({ detail: 'Too many requests' }, 429);
 
-    it('keepsAllFieldsWhenCreateIsRateLimited', async () => {
-      route(() => json({ detail: 'Too many requests' }, 429));
-      render(<App />);
-      await screen.findByText(/no tasks yet/i);
-      await fillForm();
-      await add();
-      expect(await screen.findByText('Too many requests')).toBeInTheDocument();
-      expectFilled();
-    });
-
-    it('keepsAllFieldsWhenCreateFailsWithNetworkError', async () => {
-      route(() => Promise.reject(new TypeError('Failed to fetch')));
-      render(<App />);
-      await screen.findByText(/no tasks yet/i);
-      await fillForm();
-      await add();
-      expect(await screen.findByText('Failed to fetch')).toBeInTheDocument();
+    it.each([
+      [
+        'keepsAllFieldsWhenCreateIsRejectedWith400',
+        () => json({ detail: 'Title is invalid' }, 400),
+        'Title is invalid',
+      ],
+      ['keepsAllFieldsWhenCreateIsRateLimited', tooManyRequests, 'Too many requests'],
+      [
+        'keepsAllFieldsWhenCreateFailsWithNetworkError',
+        () => Promise.reject(new TypeError('Failed to fetch')),
+        'Failed to fetch',
+      ],
+    ])('%s', async (_name, onPost, message) => {
+      route(onPost);
+      await fillAndAdd();
+      expect(await screen.findByText(message)).toBeInTheDocument();
       expectFilled();
     });
 
     it('addTaskIsEnabledAfterFailureAndResendsSameValues', async () => {
-      route(() => json({ detail: 'Too many requests' }, 429));
-      render(<App />);
-      await screen.findByText(/no tasks yet/i);
-      await fillForm();
-      await add();
+      route(tooManyRequests);
+      await fillAndAdd();
       await screen.findByText('Too many requests');
       expect(screen.getByRole('button', { name: 'Add task' })).toBeEnabled();
       expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
@@ -795,13 +790,8 @@ describe('App', () => {
 
     it('successAfterFailureClearsFormAndError', async () => {
       let attempt = 0;
-      route(() =>
-        ++attempt === 1 ? json({ detail: 'Too many requests' }, 429) : json(task({ id: ID_2, title: 'Ship it' }), 201),
-      );
-      render(<App />);
-      await screen.findByText(/no tasks yet/i);
-      await fillForm();
-      await add();
+      route(() => (++attempt === 1 ? tooManyRequests() : json(task({ id: ID_2, title: 'Ship it' }), 201)));
+      await fillAndAdd();
       await screen.findByText('Too many requests');
       await add();
       expect(await screen.findByText('Ship it', { selector: 'li *' })).toBeInTheDocument();
@@ -830,20 +820,14 @@ describe('App', () => {
 
     it('clearsFormAfterSuccessfulCreate', async () => {
       route(() => json(task({ id: ID_2, title: 'Ship it' }), 201));
-      render(<App />);
-      await screen.findByText(/no tasks yet/i);
-      await fillForm();
-      await add();
+      await fillAndAdd();
       expect(await screen.findByText('Ship it', { selector: 'li *' })).toBeInTheDocument();
       expectEmpty();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('failedCreateLeavesListUnchangedAndMakesNoListRequest', async () => {
-      route(
-        () => json({ detail: 'Too many requests' }, 429),
-        () => json([task()]),
-      );
+      route(tooManyRequests, () => json([task()]));
       render(<App />);
       await screen.findByText('Write spec');
       await userEvent.type(screen.getByLabelText('Search tasks'), 'spec');
