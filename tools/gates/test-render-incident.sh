@@ -47,6 +47,13 @@ body=$(TARGET="" RESULT="no target" render body)
 check "no target says none and skips the migration list (AC5, AC7)" \
   '[[ "${body}" == *"Target version: none"* && "${body}" != *"V7__a.sql"* && "${body}" == *"Rollback result: no target"* ]]'
 
+check "unset TARGET_ENV says production (AC10)" '[[ "${body}" == *"Production deploy failed its smoke test."* ]]'
+body=$(TARGET_ENV=staging render body)
+check "staging says staging first line after the marker (AC10)" \
+  '[[ "$(sed -n 3p <<<"${body}")" == "Staging deploy failed its smoke test." ]]'
+body=$(TARGET_ENV=production render body)
+check "production keeps today'"'"'s text (AC10)" '[[ "$(sed -n 3p <<<"${body}")" == "Production deploy failed its smoke test." ]]'
+
 labels=$(render labels | paste -sd, -)
 check "other actor gets incident and needs-human only (AC7, AC9)" '[[ "${labels}" == "incident,needs-human" ]]'
 
