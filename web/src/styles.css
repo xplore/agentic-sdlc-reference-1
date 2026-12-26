@@ -88,6 +88,24 @@ button.danger {
 .task .edit-form button {
   align-self: flex-start;
 }
+.task .tags-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.task .tags-form .tag-input {
+  max-width: 100%;
+}
+.tags-form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 [role='status'],
 .error,
 .history,

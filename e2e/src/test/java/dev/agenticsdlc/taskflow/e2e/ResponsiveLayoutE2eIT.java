@@ -230,6 +230,29 @@ class ResponsiveLayoutE2eIT {
     assertFits();
   }
 
+  // Spec 031 AC13: the tags form of a task with 10 tags of 30 characters
+  @ParameterizedTest
+  @ValueSource(ints = {PHONE, 1000})
+  void tagsFormFitsAt390And1000(int width) throws Exception {
+    String unique = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    String tagsTitle = "G" + unique + "tags";
+    List<String> names = new ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      names.add(("g" + unique + i + "z".repeat(29)).substring(0, 30));
+    }
+    CREATED_TAG_NAMES.addAll(names);
+    createTask(tagsTitle, description, assignee, names);
+    openAt(width);
+    button(task(tagsTitle), "Edit tags of \"" + tagsTitle + "\"").click();
+    Locator form =
+        page.getByRole(
+            AriaRole.FORM,
+            new Page.GetByRoleOptions().setName("Edit tags of \"" + tagsTitle + "\""));
+    form.waitFor();
+    assertFits();
+    assertAllButtonsInside(form);
+  }
+
   // AC8: the text of the task, then the messages above the list
   @ParameterizedTest
   @ValueSource(strings = {"task text", "status message", "error message"})

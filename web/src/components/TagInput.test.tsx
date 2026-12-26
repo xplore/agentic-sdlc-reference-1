@@ -28,6 +28,17 @@ const chosen = () => screen.getByLabelText('chosen').textContent;
 afterEach(() => vi.restoreAllMocks());
 
 describe('TagInput', () => {
+  it('reportsTypedTextThroughOnTextChange', async () => {
+    vi.spyOn(tagsApi, 'suggest').mockResolvedValue([]);
+    const onTextChange = vi.fn();
+    render(<TagInput value={[]} onChange={() => {}} onTextChange={onTextChange} />);
+    const input = screen.getByRole('combobox');
+    await userEvent.type(input, 'ab');
+    expect(onTextChange).toHaveBeenLastCalledWith('ab');
+    await userEvent.clear(input);
+    expect(onTextChange).toHaveBeenLastCalledWith('');
+  });
+
   it('debouncesAndShowsSuggestions', async () => {
     const suggest = vi.spyOn(tagsApi, 'suggest').mockResolvedValue([tag(1, 'backend')]);
     render(<Harness />);

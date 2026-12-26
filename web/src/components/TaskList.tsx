@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { TagChip } from './TagChip';
+import { TagInput } from './TagInput';
 import { ApiError, STATUS_LABEL, tasksApi } from '../api/tasks';
 import type { StatusHistoryEntry, Task, TaskEdit, TaskStatus } from '../api/tasks';
 
@@ -23,6 +24,8 @@ interface Props {
   onDelete: (id: string) => Promise<boolean> | void;
   /** Saves an edit; rejects with the server's error (an ApiError with status 409 on a conflict). */
   onEdit?: (id: string, edit: TaskEdit) => Promise<void>;
+  /** Saves the tags of a task; rejects with the server's error. */
+  onEditTags?: (id: string, tags: string[]) => Promise<void>;
   /** Refetches the list with the current filters; used after a conflict. */
   onReload?: () => void;
 }
@@ -37,6 +40,35 @@ interface EditState {
   error: string | null;
   conflict: boolean;
   busy: boolean;
+}
+
+// A snapshot taken when the form opened; independent of the list, so refetches do not reset it.
+interface TagEditState {
+  id: string;
+  original: string[];
+  tags: string[];
+  text: string;
+  showPending: boolean;
+  error: string | null;
+  busy: boolean;
+}
+
+const sameTags = (a: string[], b: string[]) => {
+  const norm = (list: string[]) => list.map((t) => t.toLowerCase()).sort();
+  const x = norm(a);
+  const y = norm(b);
+  return x.length === y.length && x.every((t, i) => t === y[i]);
+};
+
+// Text typed but not added would be lost by a save, so the save is blocked with this alert.
+function pendingAlert(state: TagEditState) {
+  const text = state.text.trim();
+  if (!state.showPending || !text) return null;
+  return (
+    <p role="alert" className="error">
+      {`Press Enter to add "${text}", or clear it, before you save.`}
+    </p>
+  );
 }
 
 type HistoryState = { entries: StatusHistoryEntry[] } | { error: string };
@@ -59,12 +91,37 @@ export function TaskList({
   onDueDateChange,
   onDelete,
   onEdit,
+  onEditTags,
   onReload,
 }: Props) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [histories, setHistories] = useState<Record<string, HistoryState>>({});
 
   const [editing, setEditing] = useState<EditState | null>(null);
+  const [tagEditing, setTagEditing] = useState<TagEditState | null>(null);
+  const tagSavingRef = useRef(false);
+  const tagInputRef = useRef<HTMLInputElement | null>(null);
+  const editTagsButtons = useRef(new Map<string, HTMLButtonElement>());
+  // Where focus goes after the next render: the tag input, or the "Edit tags" button of a task.
+  const focusAfterRender = useRef<{ input: true } | { button: string } | null>(null);
+  const tagFormId = tagEditing?.id;
+
+  useEffect(() => {
+    if (tagFormId) tagInputRef.current?.focus();
+  }, [tagFormId]);
+
+  useEffect(() => {
+    const target = focusAfterRender.current;
+    if (!target) return;
+    if ('input' in target) {
+      if (!tagEditing || tagEditing.busy) return;
+      tagInputRef.current?.focus();
+    } else {
+      if (tagEditing) return;
+      editTagsButtons.current.get(target.button)?.focus();
+    }
+    focusAfterRender.current = null;
+  });
   // One confirmation open at a time; one delete in flight for the whole list.
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -115,6 +172,49 @@ export function TaskList({
   // Adjusted during render (React's documented pattern) rather than in an effect.
   if (editing && !tasks.some((t) => t.id === editing.id)) {
     setEditing(null);
+  }
+
+  // Same pattern for the tags form.
+  if (tagEditing && !tasks.some((t) => t.id === tagEditing.id)) {
+    setTagEditing(null);
+  }
+
+  function closeTagForm(id: string) {
+    focusAfterRender.current = { button: id };
+    setTagEditing(null);
+  }
+
+  function changeTagText(text: string) {
+    setTagEditing((current) => {
+      if (!current || current.text === text) return current;
+      return { ...current, text, showPending: text.trim() ? current.showPending : false };
+    });
+  }
+
+  async function saveTags(event: FormEvent) {
+    event.preventDefault();
+    if (!tagEditing || !onEditTags || tagSavingRef.current) return;
+    const { id, original, tags, text } = tagEditing;
+    if (text.trim()) {
+      setTagEditing({ ...tagEditing, showPending: true });
+      return;
+    }
+    if (sameTags(original, tags)) {
+      closeTagForm(id);
+      return;
+    }
+    tagSavingRef.current = true;
+    setTagEditing({ ...tagEditing, busy: true, error: null });
+    try {
+      await onEditTags(id, tags);
+      closeTagForm(id);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      focusAfterRender.current = { input: true };
+      setTagEditing((current) => (current?.id === id ? { ...current, busy: false, error: message } : current));
+    } finally {
+      tagSavingRef.current = false;
+    }
   }
 
   async function saveEdit(event: FormEvent) {
@@ -221,19 +321,48 @@ export function TaskList({
               {task.description && <p>{task.description}</p>}
               {task.dueDate && <p className="due-date">Due {task.dueDate}</p>}
               <p className="assignee">{task.assignee ? `Assigned to ${task.assignee}` : 'Unassigned'}</p>
-              {task.tags?.length > 0 && (
-                <ul className="tags" aria-label="Tags">
-                  {task.tags.map((tag) => (
-                    <li key={tag.id}>
-                      <TagChip name={tag.name} color={tag.color} onClick={() => onTagClick?.(tag.name)} />
-                    </li>
-                  ))}
-                </ul>
+              {tagEditing?.id === task.id ? (
+                <form
+                  className="edit-form tags-form"
+                  aria-label={`Edit tags of "${task.title}"`}
+                  onSubmit={(e) => void saveTags(e)}
+                >
+                  <fieldset disabled={tagEditing.busy}>
+                    <TagInput
+                      ref={tagInputRef}
+                      value={tagEditing.tags}
+                      onChange={(tags) => setTagEditing({ ...tagEditing, tags })}
+                      onTextChange={changeTagText}
+                    />
+                    {pendingAlert(tagEditing) ??
+                      (tagEditing.error && (
+                        <p role="alert" className="error">
+                          {tagEditing.error}
+                        </p>
+                      ))}
+                    <div className="tags-form-buttons">
+                      <button type="submit">Save tags</button>
+                      <button type="button" onClick={() => closeTagForm(task.id)}>
+                        Cancel tags
+                      </button>
+                    </div>
+                  </fieldset>
+                </form>
+              ) : (
+                task.tags?.length > 0 && (
+                  <ul className="tags" aria-label="Tags">
+                    {task.tags.map((tag) => (
+                      <li key={tag.id}>
+                        <TagChip name={tag.name} color={tag.color} onClick={() => onTagClick?.(tag.name)} />
+                      </li>
+                    ))}
+                  </ul>
+                )
               )}
             </div>
           )}
           <div className="actions">
-            {editing?.id !== task.id && (
+            {editing?.id !== task.id && tagEditing?.id !== task.id && (
               <>
                 <input
                   aria-label={`Assignee for "${task.title}"`}
@@ -309,11 +438,39 @@ export function TaskList({
                 </button>
               </>
             )}
-            {onEdit && editing?.id !== task.id && (
+            {onEditTags && editing?.id !== task.id && tagEditing?.id !== task.id && (
+              <button
+                type="button"
+                disabled={editing !== null || tagEditing !== null}
+                aria-disabled={(deleting && confirmingId === task.id) || undefined}
+                aria-label={`Edit tags of "${task.title}"`}
+                ref={(el) => {
+                  if (el) editTagsButtons.current.set(task.id, el);
+                  else editTagsButtons.current.delete(task.id);
+                }}
+                onClick={() => {
+                  if (deletingRef.current && confirmingId === task.id) return;
+                  if (confirmingId === task.id) setConfirmingId(null);
+                  const names = task.tags.map((t) => t.name);
+                  setTagEditing({
+                    id: task.id,
+                    original: names,
+                    tags: names,
+                    text: '',
+                    showPending: false,
+                    error: null,
+                    busy: false,
+                  });
+                }}
+              >
+                Edit tags
+              </button>
+            )}
+            {onEdit && editing?.id !== task.id && tagEditing?.id !== task.id && (
               <button
                 type="button"
                 // One form at a time: opening another would drop the text typed in this one.
-                disabled={editing !== null}
+                disabled={editing !== null || tagEditing !== null}
                 aria-disabled={(deleting && confirmingId === task.id) || undefined}
                 aria-label={`Edit "${task.title}"`}
                 onClick={() => {
