@@ -146,6 +146,17 @@ describe('TaskList tags form', () => {
     expect(screen.queryByRole('form', { name: /Edit tags/ })).not.toBeInTheDocument();
   });
 
+  it('blurClosesSuggestionsInEditTagsForm', async () => {
+    vi.spyOn(tagsApi, 'suggest').mockResolvedValue([{ id: 9, name: 'backend', taskCount: 1, color: 'blue' }]);
+    setup();
+    await userEvent.click(editTagsButton());
+    await typeTags('ba');
+    await screen.findByRole('option', { name: 'backend' });
+    await userEvent.tab();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Tags' })).toHaveValue('ba');
+  });
+
   it('focusGoesToTagInputWhenOpened', async () => {
     setup();
     await userEvent.click(editTagsButton());

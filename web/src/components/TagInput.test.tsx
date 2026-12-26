@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -124,6 +124,51 @@ describe('TagInput', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
     expect(input).toHaveValue('ba');
+  });
+
+  it('blurClosesSuggestionsAndKeepsText', async () => {
+    vi.spyOn(tagsApi, 'suggest').mockResolvedValue([tag(1, 'backend')]);
+    render(<Harness />);
+    const input = screen.getByRole('combobox');
+    await userEvent.type(input, 'ba');
+    await screen.findByRole('option');
+    await userEvent.tab();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).toHaveValue('ba');
+  });
+
+  it('mouseDownOnSuggestionStillAddsTag', async () => {
+    vi.spyOn(tagsApi, 'suggest').mockResolvedValue([tag(1, 'backend')]);
+    render(<Harness />);
+    const input = screen.getByRole('combobox');
+    await userEvent.type(input, 'ba');
+    const option = await screen.findByRole('option');
+    expect(fireEvent.mouseDown(option)).toBe(false); // default prevented, so focus stays
+    expect(chosen()).toBe('backend');
+  });
+
+  it('lateSuggestionsAfterBlurStayClosed', async () => {
+    let resolve: (v: TagSummary[]) => void = () => {};
+    vi.spyOn(tagsApi, 'suggest').mockImplementation(() => new Promise((r) => (resolve = r)));
+    render(<Harness />);
+    await userEvent.type(screen.getByRole('combobox'), 'ba');
+    await waitFor(() => expect(tagsApi.suggest).toHaveBeenCalledTimes(1));
+    await userEvent.tab();
+    await act(async () => resolve([tag(1, 'backend')]));
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
+
+  it('suggestionsWorkAgainAfterRefocus', async () => {
+    vi.spyOn(tagsApi, 'suggest').mockResolvedValue([tag(1, 'backend')]);
+    render(<Harness />);
+    const input = screen.getByRole('combobox');
+    await userEvent.type(input, 'ba');
+    await screen.findByRole('option');
+    await userEvent.tab();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    await userEvent.type(input, 'c');
+    expect(await screen.findByRole('option', { name: 'backend' })).toBeInTheDocument();
   });
 
   it('tabAddsNothing', async () => {

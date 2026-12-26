@@ -38,6 +38,101 @@ describe('TaskForm tags', () => {
   });
 });
 
+describe('TaskForm pending tag text', () => {
+  const ALERT = 'Press Enter to add "urgent", or clear it, before you add the task.';
+  const tagsField = () => screen.getByRole('combobox', { name: 'Tags' });
+  const addTask = () => userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+
+  async function setup(text = 'urgent', onCreate = createMock(true)) {
+    vi.spyOn(tagsApi, 'suggest').mockResolvedValue([]);
+    render(<TaskForm onCreate={onCreate} />);
+    await userEvent.type(screen.getByLabelText('Title'), 'Do it');
+    if (text) await userEvent.type(tagsField(), text);
+    return onCreate;
+  }
+
+  it('pendingTagTextBlocksCreateAndShowsExactAlert', async () => {
+    const onCreate = await setup('  urgent ');
+    await addTask();
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(ALERT);
+    expect(screen.getByLabelText('Title')).toHaveValue('Do it');
+    expect(tagsField()).toHaveValue('  urgent ');
+  });
+
+  it('enterInTitleAlsoBlocks', async () => {
+    const onCreate = await setup();
+    await userEvent.type(screen.getByLabelText('Title'), '{Enter}');
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(ALERT);
+  });
+
+  it.each([
+    ['added with Enter', '{Enter}'],
+    ['cleared', '{Control>}a{/Control}{Backspace}'],
+  ])('alertGoesAwayWhenTextIsAddedOrCleared (%s)', async (_name, keys) => {
+    await setup();
+    await addTask();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await userEvent.keyboard(keys);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('alertKeepsNewTextWhileTyping', async () => {
+    await setup();
+    await addTask();
+    await userEvent.keyboard('er');
+    expect(screen.getByRole('alert')).toHaveTextContent('Press Enter to add "urgenter", or clear it');
+  });
+
+  it('addedTagIsSentAfterAlert', async () => {
+    const onCreate = await setup();
+    await addTask();
+    await userEvent.keyboard('{Enter}');
+    await addTask();
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: ['urgent'] }));
+    expect(tagsField()).toHaveValue('');
+  });
+
+  it('blockedSubmitFocusesTagInput', async () => {
+    await setup();
+    await addTask();
+    expect(tagsField()).toHaveFocus();
+  });
+
+  it('spacesOnlyTextCountsAsEmpty', async () => {
+    const onCreate = await setup('   ');
+    await addTask();
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCreate.mock.calls[0][0].tags).toBeUndefined();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('textBreakingTagRuleIsBlockedAndEnterShowsRuleMessage', async () => {
+    const onCreate = await setup('x'.repeat(31));
+    await addTask();
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Press Enter to add');
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByText('Tag name must be at most 30 characters.')).toBeInTheDocument();
+  });
+
+  it('blockedSubmitIsNotAFailedCreate', async () => {
+    await setup();
+    await addTask();
+    expect(screen.getByRole('button', { name: 'Add task' })).toBeEnabled();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('doubleClickStillSendsOneRequest', async () => {
+    const onCreate = vi.fn<(task: NewTask) => Promise<boolean>>().mockReturnValue(new Promise(() => {}));
+    await setup('', onCreate);
+    const button = screen.getByRole('button', { name: 'Add task' });
+    await userEvent.dblClick(button);
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('TaskForm assignee', () => {
   it('sends assignee on create, null when blank', async () => {
     const onCreate = createMock(true);

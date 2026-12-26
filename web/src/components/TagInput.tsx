@@ -25,6 +25,7 @@ export const TagInput = forwardRef<HTMLInputElement, Props>(function TagInput({ 
   const listId = useId();
   const requestId = useRef(0);
   const valueRef = useRef(value);
+  const focused = useRef(false);
 
   useEffect(() => {
     valueRef.current = value;
@@ -52,7 +53,8 @@ export const TagInput = forwardRef<HTMLInputElement, Props>(function TagInput({ 
           const fresh = found.filter((t) => !chosen.has(t.name.toLowerCase()));
           setSuggestions(fresh);
           setActive(-1);
-          setOpen(fresh.length > 0);
+          // A late response must not reopen the list after focus has left the field.
+          setOpen(fresh.length > 0 && focused.current);
         })
         .catch(() => {
           if (id === requestId.current) setOpen(false);
@@ -151,6 +153,14 @@ export const TagInput = forwardRef<HTMLInputElement, Props>(function TagInput({ 
           setError('');
         }}
         onKeyDown={onKeyDown}
+        onFocus={() => {
+          focused.current = true;
+        }}
+        onBlur={() => {
+          focused.current = false;
+          setOpen(false);
+          setActive(-1);
+        }}
       />
       <ul id={listId} role="listbox" aria-label="Tag suggestions" className="tag-suggestions" hidden={!showList}>
         {showList &&
