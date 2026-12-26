@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.22.2](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.22.1...v0.22.2) (2026-12-26)
+
+
+### Documentation
+
+* compare every document with the code and correct what is out of date ([#175](https://github.com/xplore/agentic-sdlc-reference-1/issues/175)) ([525f396](https://github.com/xplore/agentic-sdlc-reference-1/commit/525f3962453d140402d98586b7bba2841a7995ca))
+* record the stuck deploy and correct what cuts a release ([#178](https://github.com/xplore/agentic-sdlc-reference-1/issues/178)) ([af1966d](https://github.com/xplore/agentic-sdlc-reference-1/commit/af1966dd9ddaf13fca4ca0e4daae0f897cebc372))
+
 ## [0.22.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.22.0...v0.22.1) (2026-12-26)
 
 
