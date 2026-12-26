@@ -83,7 +83,11 @@ class TaskFlowE2eIT {
     page.reload();
     assertThat(item).isVisible();
 
-    item.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Delete")).click();
+    item.getByRole(
+            AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Delete \"" + title + "\""))
+        .click();
+    item.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Confirm delete"))
+        .click();
     assertThat(item).hasCount(0);
   }
 

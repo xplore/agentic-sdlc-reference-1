@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { TagChip } from './TagChip';
 import { ApiError, tasksApi } from '../api/tasks';
 import type { StatusHistoryEntry, Task, TaskEdit, TaskStatus } from '../api/tasks';
@@ -24,7 +24,8 @@ interface Props {
   onTagClick?: (name: string) => void;
   onStatusChange: (id: string, status: TaskStatus) => void;
   onDueDateChange: (id: string, dueDate: string | null) => void;
-  onDelete: (id: string) => void;
+  /** Deletes a task; resolves false when it failed, so the confirmation stays open. */
+  onDelete: (id: string) => Promise<boolean> | void;
   /** Saves an edit; rejects with the server's error (an ApiError with status 409 on a conflict). */
   onEdit?: (id: string, edit: TaskEdit) => Promise<void>;
   /** Refetches the list with the current filters; used after a conflict. */
@@ -68,6 +69,51 @@ export function TaskList({
   const [histories, setHistories] = useState<Record<string, HistoryState>>({});
 
   const [editing, setEditing] = useState<EditState | null>(null);
+  // One confirmation open at a time; one delete in flight for the whole list.
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  // Read synchronously so a double click in the same tick sends one request.
+  const deletingRef = useRef(false);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const deleteButtons = useRef(new Map<string, HTMLButtonElement>());
+
+  // Focus the safe choice when a panel opens.
+  useEffect(() => {
+    if (confirmingId) cancelRef.current?.focus();
+  }, [confirmingId]);
+
+  // A refetch that no longer contains the task closes its confirmation (even while deleting).
+  if (confirmingId && !tasks.some((t) => t.id === confirmingId)) {
+    setConfirmingId(null);
+  }
+
+  async function confirmDelete(id: string) {
+    if (deletingRef.current) return;
+    deletingRef.current = true;
+    setDeleting(true);
+    let ok: boolean | void = false;
+    try {
+      ok = await onDelete(id);
+    } catch {
+      ok = false;
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
+    }
+    if (ok !== false) setConfirmingId((current) => (current === id ? null : current));
+  }
+
+  function closeConfirm(id: string) {
+    if (deletingRef.current) return;
+    setConfirmingId(null);
+    deleteButtons.current.get(id)?.focus();
+  }
+
+  function onPanelKeyDown(event: KeyboardEvent, id: string) {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    closeConfirm(id);
+  }
 
   // A refetch that no longer contains the task being edited closes its form.
   // Adjusted during render (React's documented pattern) rather than in an effect.
@@ -244,8 +290,17 @@ export function TaskList({
                 <button
                   type="button"
                   className="danger"
+                  ref={(el) => {
+                    if (el) deleteButtons.current.set(task.id, el);
+                    else deleteButtons.current.delete(task.id);
+                  }}
                   aria-label={`Delete "${task.title}"`}
-                  onClick={() => onDelete(task.id)}
+                  aria-expanded={confirmingId === task.id}
+                  aria-disabled={deleting || undefined}
+                  onClick={() => {
+                    if (deletingRef.current) return;
+                    setConfirmingId(task.id);
+                  }}
                 >
                   Delete
                 </button>
@@ -256,8 +311,11 @@ export function TaskList({
                 type="button"
                 // One form at a time: opening another would drop the text typed in this one.
                 disabled={editing !== null}
+                aria-disabled={(deleting && confirmingId === task.id) || undefined}
                 aria-label={`Edit "${task.title}"`}
-                onClick={() =>
+                onClick={() => {
+                  if (deletingRef.current && confirmingId === task.id) return;
+                  if (confirmingId === task.id) setConfirmingId(null);
                   setEditing({
                     id: task.id,
                     version: task.version,
@@ -266,13 +324,43 @@ export function TaskList({
                     error: null,
                     conflict: false,
                     busy: false,
-                  })
-                }
+                  });
+                }}
               >
                 Edit
               </button>
             )}
           </div>
+          {confirmingId === task.id && (
+            <div
+              className="delete-confirm"
+              role="alertdialog"
+              aria-label={`Confirm delete "${task.title}"`}
+              aria-describedby={`delete-desc-${task.id}`}
+              onKeyDown={(e) => onPanelKeyDown(e, task.id)}
+            >
+              <p id={`delete-desc-${task.id}`}>
+                Delete task "{task.title}"? Its history is deleted too. This cannot be undone.
+              </p>
+              {/* Cancel first: it takes focus on open, and Tab then reaches Confirm. */}
+              <button
+                type="button"
+                ref={cancelRef}
+                aria-disabled={deleting || undefined}
+                onClick={() => closeConfirm(task.id)}
+              >
+                Cancel delete
+              </button>
+              <button
+                type="button"
+                className="danger"
+                aria-disabled={deleting || undefined}
+                onClick={() => void confirmDelete(task.id)}
+              >
+                Confirm delete
+              </button>
+            </div>
+          )}
           {open.has(task.id) && (
             <div className="history">
               {!histories[task.id] ? (
