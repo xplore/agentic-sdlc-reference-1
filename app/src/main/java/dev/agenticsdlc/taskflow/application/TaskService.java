@@ -86,6 +86,17 @@ public class TaskService {
       Optional<String> query,
       Collection<String> tags,
       Optional<String> assignee) {
+    return list(status, query, tags, assignee, TaskSort.NEWEST);
+  }
+
+  /** Lists tasks as above, in the requested order. */
+  @Transactional(readOnly = true)
+  public List<Task> list(
+      Optional<TaskStatus> status,
+      Optional<String> query,
+      Collection<String> tags,
+      Optional<String> assignee,
+      TaskSort sort) {
     Set<String> tagKeys = normalizeFilterTags(tags);
     String text = query.map(String::strip).orElse("");
     if (!text.isEmpty() && text.codePointCount(0, text.length()) > MAX_QUERY_LENGTH) {
@@ -95,6 +106,14 @@ public class TaskService {
     String name = assignee.map(String::strip).orElse(null);
     if (name != null && !name.isEmpty() && !AssigneeName.isValid(name)) {
       return List.of();
+    }
+    if (sort == TaskSort.DUE_DATE) {
+      Sort order =
+          Sort.by(
+              Sort.Order.asc("dueDate").nullsLast(),
+              Sort.Order.desc("createdAt"),
+              Sort.Order.asc("id"));
+      return repository.findAll(filterSpec(status, text, tagKeys, name), order);
     }
     if (!tagKeys.isEmpty() || name != null) {
       Specification<Task> spec = filterSpec(status, text, tagKeys, name);

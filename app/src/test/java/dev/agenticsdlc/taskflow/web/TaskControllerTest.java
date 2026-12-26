@@ -8,11 +8,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.agenticsdlc.taskflow.application.TaskService;
+import dev.agenticsdlc.taskflow.application.TaskSort;
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskNotFoundException;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
@@ -41,8 +43,50 @@ class TaskControllerTest {
   private final Task task = Task.create("Write spec", null, Clock.systemUTC());
 
   @Test
+  void listWithoutSortUsesNewest() throws Exception {
+    when(service.list(
+            Optional.empty(), Optional.empty(), List.of(), Optional.empty(), TaskSort.NEWEST))
+        .thenReturn(List.of(task));
+
+    mvc.perform(get("/api/tasks")).andExpect(status().isOk());
+    mvc.perform(get("/api/tasks").param("sort", "NEWEST"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].title").value("Write spec"));
+  }
+
+  @Test
+  void listPassesDueDateSort() throws Exception {
+    when(service.list(
+            Optional.empty(), Optional.empty(), List.of(), Optional.empty(), TaskSort.DUE_DATE))
+        .thenReturn(List.of(task));
+
+    mvc.perform(get("/api/tasks").param("sort", "DUE_DATE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].title").value("Write spec"));
+  }
+
+  @Test
+  void unknownSortReturns400ProblemDetail() throws Exception {
+    for (String value : List.of("foo", "due_date")) {
+      mvc.perform(get("/api/tasks").param("sort", value))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+  }
+
+  @Test
+  void emptySortUsesDefaultOrder() throws Exception {
+    when(service.list(
+            Optional.empty(), Optional.empty(), List.of(), Optional.empty(), TaskSort.NEWEST))
+        .thenReturn(List.of(task));
+
+    mvc.perform(get("/api/tasks").param("sort", "")).andExpect(status().isOk());
+  }
+
+  @Test
   void listsTasks() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of(), Optional.empty()))
+    when(service.list(
+            Optional.empty(), Optional.empty(), List.of(), Optional.empty(), TaskSort.NEWEST))
         .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks"))
@@ -54,7 +98,11 @@ class TaskControllerTest {
   @Test
   void listPassesQueryAndStatusToService() throws Exception {
     when(service.list(
-            Optional.of(TaskStatus.DONE), Optional.of("rep"), List.of(), Optional.empty()))
+            Optional.of(TaskStatus.DONE),
+            Optional.of("rep"),
+            List.of(),
+            Optional.empty(),
+            TaskSort.NEWEST))
         .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks").param("q", "rep").param("status", "DONE"))
@@ -64,7 +112,12 @@ class TaskControllerTest {
 
   @Test
   void overlongSearchReturns400() throws Exception {
-    when(service.list(Optional.empty(), Optional.of("x".repeat(101)), List.of(), Optional.empty()))
+    when(service.list(
+            Optional.empty(),
+            Optional.of("x".repeat(101)),
+            List.of(),
+            Optional.empty(),
+            TaskSort.NEWEST))
         .thenThrow(new IllegalArgumentException("too long"));
 
     mvc.perform(get("/api/tasks").param("q", "x".repeat(101)))
@@ -75,7 +128,8 @@ class TaskControllerTest {
   @Test
   void overlongEmojiSearchReturns400() throws Exception {
     String query = "😀".repeat(101);
-    when(service.list(Optional.empty(), Optional.of(query), List.of(), Optional.empty()))
+    when(service.list(
+            Optional.empty(), Optional.of(query), List.of(), Optional.empty(), TaskSort.NEWEST))
         .thenThrow(new IllegalArgumentException("too long"));
 
     mvc.perform(get("/api/tasks").param("q", query))
@@ -365,7 +419,8 @@ class TaskControllerTest {
 
   @Test
   void responsesIncludeTags() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of(), Optional.empty()))
+    when(service.list(
+            Optional.empty(), Optional.empty(), List.of(), Optional.empty(), TaskSort.NEWEST))
         .thenReturn(List.of(task));
     when(service.get(task.getId())).thenReturn(task);
 
@@ -437,7 +492,12 @@ class TaskControllerTest {
 
   @Test
   void listPassesTagsToService() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of("a", "b"), Optional.empty()))
+    when(service.list(
+            Optional.empty(),
+            Optional.empty(),
+            List.of("a", "b"),
+            Optional.empty(),
+            TaskSort.NEWEST))
         .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks").param("tag", "a").param("tag", "b"))
@@ -447,7 +507,8 @@ class TaskControllerTest {
 
   @Test
   void tagWithCommaIsNotSplit() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of("a,b"), Optional.empty()))
+    when(service.list(
+            Optional.empty(), Optional.empty(), List.of("a,b"), Optional.empty(), TaskSort.NEWEST))
         .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks").param("tag", "a,b"))
@@ -457,7 +518,7 @@ class TaskControllerTest {
 
   @Test
   void tooManyTagsReturns400ProblemDetail() throws Exception {
-    when(service.list(any(), any(), any(), any()))
+    when(service.list(any(), any(), any(), any(), any()))
         .thenThrow(new IllegalArgumentException("too many"));
 
     mvc.perform(get("/api/tasks").param("tag", "a"))
@@ -527,7 +588,8 @@ class TaskControllerTest {
 
   @Test
   void listPassesAssigneeFilterToService() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of(), Optional.of("ANA")))
+    when(service.list(
+            Optional.empty(), Optional.empty(), List.of(), Optional.of("ANA"), TaskSort.NEWEST))
         .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks").param("assignee", "ANA"))
@@ -537,7 +599,8 @@ class TaskControllerTest {
 
   @Test
   void emptyAssigneeParamMeansUnassigned() throws Exception {
-    when(service.list(Optional.empty(), Optional.empty(), List.of(), Optional.of("")))
+    when(service.list(
+            Optional.empty(), Optional.empty(), List.of(), Optional.of(""), TaskSort.NEWEST))
         .thenReturn(List.of(task));
 
     mvc.perform(get("/api/tasks").param("assignee", ""))

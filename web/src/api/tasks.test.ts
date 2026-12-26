@@ -103,6 +103,14 @@ describe('searchUrl', () => {
   });
 });
 
+describe('sort URLs', () => {
+  it('adds sort only for DUE_DATE, after the other filters', () => {
+    expect(searchUrl(undefined, [], undefined, 'DUE_DATE')).toBe('/api/tasks?sort=DUE_DATE');
+    expect(searchUrl('x', ['t'], 'ana', 'DUE_DATE')).toBe('/api/tasks?q=x&tag=t&assignee=ana&sort=DUE_DATE');
+    expect(searchUrl('x', [], undefined, undefined)).toBe('/api/tasks?q=x');
+  });
+});
+
 describe('assignee URLs', () => {
   it('builds the assignee parameter, empty meaning unassigned', () => {
     expect(searchUrl(undefined, [], 'Ana S')).toBe('/api/tasks?assignee=Ana%20S');

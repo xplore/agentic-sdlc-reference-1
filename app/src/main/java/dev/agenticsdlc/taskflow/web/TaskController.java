@@ -1,6 +1,7 @@
 package dev.agenticsdlc.taskflow.web;
 
 import dev.agenticsdlc.taskflow.application.TaskService;
+import dev.agenticsdlc.taskflow.application.TaskSort;
 import dev.agenticsdlc.taskflow.domain.Task;
 import dev.agenticsdlc.taskflow.domain.TaskStatus;
 import dev.agenticsdlc.taskflow.web.TaskDtos.CreateTaskRequest;
@@ -59,11 +60,19 @@ class TaskController {
                       + "tasks; omit the parameter for no filter. Invalid names match nothing.")
           @RequestParam
           Optional<String> assignee,
+      @Parameter(
+              description =
+                  "Order: NEWEST (default, newest first) or DUE_DATE (earliest due date first, "
+                      + "tasks without one last). Case-sensitive.")
+          @RequestParam
+          Optional<TaskSort> sort,
       @Parameter(hidden = true) HttpServletRequest request) {
     // Read raw values so a comma inside a tag name is not treated as a separator.
     String[] values = request.getParameterValues("tag");
     List<String> tags = values == null ? List.of() : Arrays.asList(values);
-    return service.list(status, q, tags, assignee).stream().map(this::toResponse).toList();
+    return service.list(status, q, tags, assignee, sort.orElse(TaskSort.NEWEST)).stream()
+        .map(this::toResponse)
+        .toList();
   }
 
   @GetMapping("/{id}")
