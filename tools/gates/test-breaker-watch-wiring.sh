@@ -17,7 +17,7 @@ grep -qF 'GATEKEEPER_LOGIN: ${{ vars.GATEKEEPER_LOGIN }}' "${wf}" || fail "the g
 for p in "contents: read" "checks: read" "pull-requests: read" "issues: write"; do
   grep -qE "^      ${p}" "${wf}" || fail "missing permission ${p}"
 done
-grep -A1 '^concurrency:' "${wf}" | grep -qF 'group: breaker-watch' || fail "runs must not overlap"
+grep -qF 'group: breaker-watch' <<<"$(grep -A1 '^concurrency:' "${wf}")" || fail "runs must not overlap"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp}"' EXIT

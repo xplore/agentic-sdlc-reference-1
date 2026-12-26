@@ -376,6 +376,13 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 - *Avoid:* run each read-only script once against the real repository before merging it, and give the fake data
   real sizes. "Always hands over to a person" is also a fault: test that the good case gets through.
 
+**5.18 A test failed at random on a busy machine.**
+- *Symptom:* a wiring test failed once, then passed three times. With 60 copies running at once, 8 failed.
+- *Root cause:* `command | grep -q text` under `set -o pipefail`. `grep -q` stops at its first match, the command
+  before it is killed while still writing, and the pipe reports a failure although the text was found. One real script
+  had it too, where "yes, the spec is approved" could turn into "no".
+- *Avoid:* write `grep -q text <<<"$(command)"`. `test-no-early-exit-pipes.sh` refuses the other form.
+
 ## 6. Render free tier
 
 **6.1 "unable to fetch image" creating the services.**
