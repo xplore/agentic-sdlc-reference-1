@@ -425,7 +425,10 @@ check it against every workflow that can act.
   error, and whether each test would fail without the feature.
 - *That wasn't enough:* the first review with the new instructions (#189) said it had only skimmed the screen's code. It
   missed that opening a second edit form threw away the text typed in the first. The reviewer must now post a table with
-  every action, what is shown afterwards and which test says so. Not proven yet: no review has used the table so far.
+  every action, what is shown afterwards and which test says so.
+- *The table helped, but not fully:* the first one (#197) listed the case where a task is saved but the list can't be
+  refreshed, and accepted it because an error was shown. The user would have seen a general error and an empty form, and
+  added the task again. The reviewer must now also say what the user would believe after an error.
 - *Avoid:* at Gate 1, list every action that changes what is on the screen, and look for each one in the spec. Ask an
   agent for evidence you can check, such as a table, rather than telling it to be careful.
 
@@ -446,6 +449,15 @@ check it against every workflow that can act.
   can't change its own reviewer. This is right, and nothing is broken.
 - *Avoid:* keep changes to `agent-review.yml` small. A person checks them, tries them outside the pull request, and
   writes down what was tried.
+
+**5.26 Repeated test code failed the quality gate twice in a row.**
+- *Symptom:* SonarCloud failed #189 (3.9% duplicated new code) and #198 (13%); the limit is 3%. Each cost another round
+  with the agent.
+- *Root cause:* the agent wrote one test per criterion, as the spec's test plan lists them, and copied the set-up. It
+  can't see SonarCloud's result while it works, and nothing told it that tests count too.
+- *Avoid:* say it in the implementer's instructions: cases that differ only in data are one table of cases, and shared
+  set-up is a helper. Fix the tests; don't exclude them from the check. Not proven yet: no feature has been written with
+  the rule so far.
 
 ## 6. Render free tier
 
