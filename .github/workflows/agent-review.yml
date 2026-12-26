@@ -13,6 +13,13 @@ concurrency:
   group: agent-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  # An agent's run ends with its last message, and a background command dies with it. Without the
+  # background, a slow command needs a longer limit than the default 2 minutes.
+  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+  BASH_DEFAULT_TIMEOUT_MS: "900000"
+  BASH_MAX_TIMEOUT_MS: "900000"
+
 jobs:
   review:
     if: >-
