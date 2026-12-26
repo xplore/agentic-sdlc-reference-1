@@ -5,7 +5,7 @@
 | Purpose | A requirements spec to give a Claude Code agent so it can rebuild this whole setup from an empty repository, with every known pitfall designed out |
 | Audience | The building agent (primary) and the person who supervises it |
 | Companion | [lessons-learned.md](lessons-learned.md) explains each pitfall that the **P-** rules below prevent. This spec works without it |
-| Status | Reference, revised 2026-12-26 with every problem found up to v0.18.0. See [what is not proven](#10-what-this-spec-does-not-prove) |
+| Status | Reference, revised 2026-12-26 with every problem found up to v0.20.0. See [what is not proven](#10-what-this-spec-does-not-prove) |
 
 ## How to use this spec
 
@@ -168,7 +168,9 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 |---|---|---|
 | **P-11** (§5.1) | Never set `track_progress` on label- or issue-triggered agent workflows. The job's `if:` is the trigger, and the prompt tells the agent to comment when it starts and finishes | The log has no `Trigger result: false` |
 | **P-12** (§5.2) | Every step running `anthropics/claude-code-action` has `id: claude` and two `if: always()` steps after it: one prints `::warning title=Agent tool call denied::…` for every `.permission_denials[]` entry in the `execution_file`; one uploads that file as `agent-transcript-<job>-<attempt>` for 14 days | The first run of each agent has a transcript and zero denials. A green run proves nothing by itself |
-| **P-13** (§5.2) | Derive each agent's `--allowedTools` from the commands its instructions name. Rules match how a command **starts**, so give the agent the exact commands, one per call: `git checkout -q -b` was refused where `git checkout -b` is allowed, and the agent gave up. The job fails if it ends with no PR and no explanation | A CI test fails if `.claude/agents/<name>.md` names a command its workflow doesn't allow **[+]** |
+| **P-13** (§5.2) | Derive each agent's `--allowedTools` from the commands its instructions name. Rules match how a command **starts**, so give the agent the exact commands, one per call: `git checkout -q -b` was refused where `git checkout -b` is allowed, and the agent gave up | A CI test fails if `.claude/agents/<name>.md` names a command its workflow doesn't allow **[+]** |
+| **P-52** (§5.16) | **Every agent job fails when its agent leaves nothing behind**: no comment, no PR and, for the reviewer, no verdict for the current commit. An agent that finds nothing to say must say that: the ops agent ends with `OUTCOME: healthy` or `OUTCOME: reported`. Write one shared check (`.github/actions/agent-finished`), and add it with the first agent, not after the first silent stop | A CI test fails if an agent workflow lacks the check. Run the check against one finished and one abandoned run |
+| **P-53** (§5.16) | The reviewer reads a large PR one file at a time. A full diff gets saved to a file that the agent isn't allowed to open | A review of a PR with 30 changed files ends with a verdict |
 | **P-14** (§5.3, §5.12) | A workflow that another bot starts lists that bot in `allowed_bots`: `claude[bot],github-actions[bot]` for review, the gatekeeper app for the agents it hands work to. The job's `if:` keeps the trust filter | A bot-started run gets past "non-human actor" |
 | **P-15** (§5.4) | Agent workflow changes land in their own PR, first. If the action says the "workflow file differs from the default branch", update the PR branch from `main` | |
 | **P-16** (§5.5) | Every agent run ends with exactly one comment, even if it changed nothing. The CI fixer classifies infrastructure failures (registry, rate limit, network, runner) and reports them instead of changing code | Each agent's first run |
@@ -190,6 +192,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-21** (§4) | ArchUnit rules use fully qualified project packages (`com.example.taskflow.persistence..`), never `..persistence..` | |
 | **P-22** (§4) | Domain objects validate in static factories, not constructors (SpotBugs `CT_CONSTRUCTOR_THROW`) | |
 | **P-23** (§1.6) | Container images come from ECR Public (`public.ecr.aws/docker/library/...`) through a `BASE_IMAGE` build argument, and **every** place that pulls one falls back to the same official image on Docker Hub: e2e, the container checks and the release build. Shared runner IPs hit "Data limit exceeded" often, so plan the fallback from the start | Point the ECR name at a missing tag on a branch: the job passes with a warning |
+| **P-54** (§1.10) | Never write "close", "fix" or "resolve" before an issue number in a PR description unless the merge should close it. GitHub ignores the "not" in "does not close #78". For a part of a larger issue, write "Part of #78" | After merging a partial PR, its issue is still open |
 | **P-24** (§4) | UI tests wait on conditions (`waitFor`, `findBy…`), never on sleeps. A flaky test is a bug report: ours was a real race | |
 | **P-24b** (§4) | MockMvc tests pass query values with `.param(...)`, never pre-encoded in the URL string. User text that reaches a request URL in the UI is guarded by a validating regex that throws, then encoded (SonarCloud's request-forgery rule) | |
 | **P-24d** (§4) | Text limits count **code points** in the UI, the API and the database. `@Size` and JavaScript's `length` count UTF-16 units, so the layers disagree on emoji | A boundary test with emoji on both sides |
@@ -319,7 +322,7 @@ Shared requirements for every agent:
 | R-REL-2 | The release job builds the image (non-root user, OTel agent downloaded with a checksum; P-23) and pushes it to GHCR. It checks that it has a `sha256:` digest, signs the image with cosign (keyless) and attaches an SBOM | `cosign verify` in the deploy job |
 | R-REL-3 | Staging deploys automatically after a release | Smoke test passes (P-29) |
 | R-DEP-1 | `deploy.yml` (`workflow_dispatch`: environment, version): preflight (P-39), resolve the tag to a digest, verify the signature, check P-1/P-30 for production, deploy by digest (P-28), record a GitHub deployment, smoke test | |
-| R-DEP-2 | A failed production smoke test rolls back **in the same run**, to the newest other version whose deployment history contains `success`, and opens an `incident` issue that states the result. By hand, rollback = deploy the previous version. The deploy job's timeout is longer than the deploy wait plus the smoke test: a timeout cancels the smoke test instead of failing it, and nothing rolls back. Every workflow that calls `deploy.yml` must grant the rollback job's permissions, even for staging, or GitHub refuses to start it | A staging drill runs the same workflow file |
+| R-DEP-2 | A failed production smoke test rolls back **in the same run**, to the newest other version whose deployment history contains `success`, and opens an `incident` issue that states the result. By hand, rollback = deploy the previous version. The deploy job's timeout is longer than the deploy wait plus the smoke test: a timeout cancels the smoke test instead of failing it, and nothing rolls back. Every workflow that calls `deploy.yml` must grant the rollback job's permissions, even for staging, or GitHub refuses to start it. The rollback chooses its target from deployment records, so each record's description is the version | A staging drill runs the same rollback workflow: the older version is live, passes its smoke test, and the drill issue is opened and closed. The job in `deploy.yml` that calls it runs only after a real failure, so a text check covers it; say so |
 
 ### 6.5 Infrastructure as code
 
@@ -378,7 +381,7 @@ a failed or skipped check.
 | 4. IaC | R-IAC-*, P-32, the ruleset (P-1) | `terraform validate` and tflint clean; bootstrap tested with fake `gh` and `terraform` |
 | 5. Release + deploy | R-REL-*, R-DEP-*, deploy scripts | `render-deploy.sh`, `smoke-test.sh` and `preflight.sh` tested against fakes, covering 202-without-body, old-version-then-new, never-switches and a bad version |
 | 6. Person's bootstrap | The person runs `--check`, then bootstrap | Every check passes; secrets present; labels and ruleset created by Terraform; services skipped until an image exists (P-25); a direct push to `main` is refused |
-| 7. Agents + guardrails | R-AGT-*, hooks and hook tests, P-11 to P-18, P-42 to P-46 | Hook tests pass. **Each agent runs once, on its real event,** on a throwaway issue or PR, with zero denial warnings and one final comment. The CI fixer starts on a branch broken on purpose |
+| 7. Agents + guardrails | R-AGT-*, hooks and hook tests, P-11 to P-18, P-42 to P-46, P-52, P-53 | Hook tests pass. **Each agent runs once, on its real event,** on a throwaway issue or PR, with zero denial warnings and one final comment. The CI fixer starts on a branch broken on purpose |
 | 8. First release | Merge the release PR; re-run bootstrap; deploy staging, then production | Both smoke tests pass; the production gate refused an unstaged version (P-30); one rollback and one database rebuild practised (P-41); the expiry date is in the person's calendar |
 | 9. Docs | R-DOC-* | Every doc has a `.docx`; the handbook builds |
 | 10. Demo loop | Turn agents on (P-17), seed the R-APP-8/9 backlog, run one issue through all three gates | An issue closed by an agent PR, released and in production; metrics issue posted; the ops check is run once after 30 idle minutes (P-35) |
@@ -391,13 +394,15 @@ proven on their real events before that.
 
 | Symptom | Most likely cause | Rule |
 |---|---|---|
-| A workflow shows `startup_failure` with no jobs | `pull_request_target` in a public repo, or invalid workflow syntax | P-37 |
-| An agent run is green but nothing happened | A denied command, or tag mode | P-11, P-12 |
+| A workflow shows `startup_failure` with no jobs | `pull_request_target` in a public repo, invalid workflow syntax, or a caller that doesn't grant the permissions a called workflow's jobs ask for | P-37, R-DEP-2 |
+| An agent run is green but nothing happened | A denied command, or tag mode | P-11, P-12, P-52 |
 | CI on an agent's push shows `action_required` or never starts | The push used `GITHUB_TOKEN` | P-4 |
 | "non-human actor" | The bot isn't in `allowed_bots` | P-14 |
 | "workflow file differs from the default branch" | The PR branch is behind `main` | P-15 |
 | `***` in a log where a dash should be; 401 from every service | A secret holds a literal `-` | P-5 |
 | "Data limit exceeded", 429 on an image pull | Registry limit on a shared runner IP | P-23 |
+| "No plugin found for prefix …" from Maven | Maven Central answered 429; the real cause is in the warnings above the error | P-40 |
+| An issue closed although work remains | A closing keyword in a merged PR's description | P-54 |
 | "unable to fetch image" on apply | No release yet | P-25 |
 | "maintenance mode can only be configured…" | In-place update of a free Render service | P-26 |
 | The wrong version runs after an infra change | The replaced service started on `latest` | P-26 |
@@ -430,7 +435,7 @@ Re-run a failed job once at most (P-40). A second failure needs a diagnosis.
   building and running the reference repository. The items marked **[+]** are new, and untested there.
 - **Agent mode for the gates has never run live** in the reference repository. Its scripts are
   tested, but every gate there is `human`.
-- **The 3-minute cold start isn't fixed yet**, and the job that measures it (R-CI-8) is new ([#126](https://github.com/xplore/agentic-sdlc-reference-1/issues/126)).
+- **The rollback has run on staging, never after a real production failure** (R-DEP-2).
 - **A set of 502 errors on 2026-12-24 and 2026-12-25 was never explained.** Sizing the JVM (P-38) is
   sensible anyway, but isn't claimed to be the fix.
 - **Free-tier limits and default policies change.** Check §3 and P-37 on the day you start.

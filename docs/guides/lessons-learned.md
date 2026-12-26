@@ -145,6 +145,10 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   because branches must be up to date with `main`, open PRs re-run their checks after each merge, so
   merge small batches in order.
 
+**1.10 "Does not close #78" closed issue #78.**
+- *Root cause:* GitHub looks for "close #78" in a merged PR's description and ignores the "not" (#153).
+- *Avoid:* write "Part of #78", and check that the issue is still open after a partial merge.
+
 ## 2. Tokens and secrets
 
 **2.1 Every secret held a literal "-".**
@@ -352,6 +356,15 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   was approved.
 - *Fix:* the template says that a spec on `main` is approved.
 
+**5.16 One agent was fixed, but the others had the same gap.**
+- *Symptom:* after the implementer's silent stop was fixed (#151), the review agent did the same thing twice on
+  a large PR (#154), with a green job. An audit found that six more agents could stop unnoticed.
+- *Root cause:* the full diff was saved to a file the reviewer may not open, and it gave up. No job checked
+  that its agent had finished. The ops agent writes nothing when all is well, so a run that gave up looked healthy.
+- *Fix (#155):* one shared check in every agent job, a stated outcome from the ops agent, a test that fails
+  when a new agent workflow lacks the check, and instructions to read large PRs one file at a time.
+- *Avoid:* when one agent has a fault, check all of them the same day.
+
 ## 6. Render free tier
 
 **6.1 "unable to fetch image" creating the services.**
@@ -464,6 +477,15 @@ sbom-action, claude-code-action and others.
 **7.8 One maintainer approving their own deploys.** The approval click held up releases without adding a
 second opinion, so the owner turned it off. The other checks stay. See
 [ADR 0009](../adr/0009-unattended-production-deploys.md).
+
+**7.9 Wiring an automatic rollback has traps that only show when it is needed** (#154).
+- A job timeout *cancels* the smoke test instead of failing it, so nothing rolls back. Make the job's timeout
+  longer than the deploy wait plus the smoke test.
+- GitHub refuses to start a workflow whose caller doesn't grant every permission the called jobs ask for, even
+  when those jobs would be skipped. The release workflow would have stopped deploying to staging.
+- *Proof:* a drill on staging treated v0.19.0 as failed, and v0.18.0 was live and tested about 4 minutes
+  later. It also showed what the tests missed: the incident text said "Production" on staging.
+- *Avoid:* make the drill part of building the rollback, and repeat it after every change to it.
 
 ## 8. Terraform and IaC
 
