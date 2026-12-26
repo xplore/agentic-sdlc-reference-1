@@ -71,6 +71,8 @@ Agents have no Docker, secrets or deploy access and can't run shell scripts: eve
 
 **Not proven yet**: the real dispatch by the app, `deploy.yml` accepting it, and the workflows themselves. Only text checks and a `shadow` run on staging cover them. Nothing may fail production on purpose.
 
+**Dry run** (added with the workflow): `gate-deploy.yml` started by hand decides as in `shadow` unless `dry_run` is switched off, so the rules can be checked on real data while the gate is `human`. `check-runs.sh` is the one reader of check results; the breaker uses it too.
+
 ## Out of scope
 
 - Setting any gate to `agent`; Terraform changes to gate modes.

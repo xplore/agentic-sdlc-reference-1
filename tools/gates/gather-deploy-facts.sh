@@ -10,8 +10,9 @@ version="${2:-}"
 login="${GATEKEEPER_LOGIN:-}"
 migrations_dir="app/src/main/resources/db/migration/"
 version_re='^v[0-9]+\.[0-9]+\.[0-9]+$'
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=limits.sh disable=SC1091
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/limits.sh"
+source "${here}/limits.sh"
 required="${REQUIRED_CHECKS:-${DEFAULT_REQUIRED_CHECKS}}"
 
 unreadable=()
@@ -95,13 +96,7 @@ if ((${#unreadable[@]} == 0)); then
     bad "staging deployments unreadable"
   fi
 
-  # Newest run of each name wins (highest id).
-  if out=$(gh api "repos/${repo}/commits/main/check-runs?per_page=100" 2>/dev/null) \
-    && checks=$(jq -c 'if (.check_runs | type) == "array" and (.total_count == (.check_runs | length)) and (.check_runs | length) < 100 then
-        [.check_runs | group_by(.name)[] | sort_by(.id) | last | {name, status, conclusion}] else error("x") end' <<<"${out}" 2>/dev/null); then :; else
-    checks=null
-    bad "check runs unreadable"
-  fi
+  checks=$(bash "${here}/check-runs.sh" "${repo}" main) || { checks=null; bad "check runs unreadable"; }
 
   if out=$(list "repos/${repo}/issues?labels=incident&state=open&per_page=100"); then
     # The issues endpoint also lists pull requests.

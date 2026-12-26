@@ -365,6 +365,15 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
   when a new agent workflow lacks the check, and instructions to read large PRs one file at a time.
 - *Avoid:* when one agent has a fault, check all of them the same day.
 
+**5.17 Tests with a fake GitHub passed, and the scripts failed on the real one** (#161).
+- *Symptom:* three faults in the deploy rules, each of which would have sent every release to a person:
+  - 100 deployment records counted as "unreadable", and staging already had 75;
+  - the head of `main` had 116 check runs, nearly all from skipped jobs, so the real results were on page two;
+  - a full page of check runs is larger than one command-line argument may be.
+- *Root cause:* the fake data was small and tidy. The scripts failed safe, so nothing looked broken.
+- *Avoid:* run each read-only script once against the real repository before merging it, and give the fake data
+  real sizes. "Always hands over to a person" is also a fault: test that the good case gets through.
+
 ## 6. Render free tier
 
 **6.1 "unable to fetch image" creating the services.**

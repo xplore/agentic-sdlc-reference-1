@@ -1,0 +1,124 @@
+# Gate 3 (production deploy), after a release has passed staging (spec 024, #78).
+# - human (default): nothing runs. A person starts deploy.yml.
+# - shadow: writes what the gatekeeper WOULD do in the run summary. Nothing starts.
+# - agent: when every rule holds, the gatekeeper app starts deploy.yml, which repeats its own checks.
+# Rules only, no agent. The reads use a read-only token; the app's key exists only in the last job.
+# By hand: a dry run (the default) decides as in shadow mode, whatever the mode is.
+name: Gate - deploy
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      GATEKEEPER_PRIVATE_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag that passed staging, e.g. v0.2.0
+        type: string
+        required: true
+      dry_run:
+        description: Only show the decision
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-deploy
+  cancel-in-progress: false
+
+jobs:
+  mode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      issues: read # the circuit breaker
+    outputs:
+      # A dry run can only ever become shadow, which starts nothing.
+      mode: ${{ inputs.dry_run && 'shadow' || steps.gate.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        uses: ./.github/actions/gate-mode
+        with:
+          gate: deploy
+          global: ${{ vars.GATE_MODE }}
+          override: ${{ vars.GATE_MODE_DEPLOY }}
+
+  decide:
+    needs: mode
+    if: needs.mode.outputs.mode == 'shadow' || needs.mode.outputs.mode == 'agent'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # longer than the 20 minutes it may wait for main
+    permissions:
+      contents: read
+      checks: read
+      deployments: read
+      issues: read
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      decision: ${{ steps.decide.outputs.decision }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GATEKEEPER_LOGIN: ${{ vars.GATEKEEPER_LOGIN }}
+      MODE: ${{ needs.mode.outputs.mode }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The release commit's own checks are often still running when staging is done.
+      - name: Wait for the checks on main (at most 20 minutes)
+        run: bash tools/gates/wait-for-main.sh "${GITHUB_REPOSITORY}" 1200
+      - name: Decide
+        id: decide
+        run: |
+          bash tools/gates/gather-deploy-facts.sh "${GITHUB_REPOSITORY}" "${VERSION}" > facts.json
+          decision=$(bash tools/gates/decide-deploy.sh "${MODE}" facts.json)
+          action=$(jq -r .action <<<"${decision}")
+          {
+            echo "action=${action}"
+            echo "decision=${decision}"
+          } >> "${GITHUB_OUTPUT}"
+          {
+            echo "### Production deploy of ${VERSION}: ${action} (mode ${MODE})"
+            jq -r '.reasons[] | "- \(.)"' <<<"${decision}"
+          } | tee -a "${GITHUB_STEP_SUMMARY}"
+
+  start:
+    name: Start the production deploy
+    needs: [mode, decide]
+    if: needs.mode.outputs.mode == 'agent' && needs.decide.outputs.action == 'dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Not GITHUB_TOKEN: deploy.yml must see the gatekeeper as the one who started it.
+      - name: Gatekeeper app token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.GATEKEEPER_APP_ID }}
+          private-key: ${{ secrets.GATEKEEPER_PRIVATE_KEY }}
+          permission-actions: write
+      - name: Start deploy.yml
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ inputs.version }}
+          DECISION: ${{ needs.decide.outputs.decision }}
+        run: |
+          printf '%s\n' "${DECISION}" > decision.json
+          bash tools/gates/dispatch-deploy.sh "${VERSION}" decision.json
