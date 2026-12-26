@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.28.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.27.0...v0.28.0) (2026-12-26)
+
+
+### Features
+
+* **ui:** block create on pending tag text, close suggestions on blur ([#220](https://github.com/xplore/agentic-sdlc-reference-1/issues/220)) ([1877e94](https://github.com/xplore/agentic-sdlc-reference-1/commit/1877e94da124d53fc61ee4e3424982bdd806a657))
+
+
+### Documentation
+
+* lessons from tag editing and the browser test cache ([#218](https://github.com/xplore/agentic-sdlc-reference-1/issues/218)) ([fb14820](https://github.com/xplore/agentic-sdlc-reference-1/commit/fb148209adfaea394b3b086de0952e7fcc4c8d7b))
+* **spec:** typed tag text on create and suggestions close on blur ([#217](https://github.com/xplore/agentic-sdlc-reference-1/issues/217)) ([17034a5](https://github.com/xplore/agentic-sdlc-reference-1/commit/17034a52402651c688d7d1986426cdbf39ff4fac))
+
 ## [0.27.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.26.0...v0.27.0) (2026-12-26)
 
 
