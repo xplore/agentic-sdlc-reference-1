@@ -230,6 +230,62 @@ class ResponsiveLayoutE2eIT {
     assertFits();
   }
 
+  // Spec 031 AC13: the tags form of a task with 10 tags of 30 characters
+  @ParameterizedTest
+  @ValueSource(ints = {PHONE, 1000})
+  void tagsFormFitsAt390And1000(int width) throws Exception {
+    String unique = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    String tagsTitle = "G" + unique + "tags";
+    List<String> names = new ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      names.add(("g" + unique + i + "z".repeat(29)).substring(0, 30));
+    }
+    CREATED_TAG_NAMES.addAll(names);
+    createTask(tagsTitle, description, assignee, names);
+    openAt(width);
+    button(task(tagsTitle), "Edit tags of \"" + tagsTitle + "\"").click();
+    Locator form =
+        page.getByRole(
+            AriaRole.FORM,
+            new Page.GetByRoleOptions().setName("Edit tags of \"" + tagsTitle + "\""));
+    form.waitFor();
+    assertFits();
+    assertAllButtonsInside(form);
+
+    // A task with one short tag: no empty gap around the input, and the alert is red like
+    // button.danger (both use #b42318 in styles.css).
+    page.close();
+    String shortTitle = "H" + unique + "short";
+    String shortTag = "h" + unique;
+    CREATED_TAG_NAMES.add(shortTag);
+    createTask(shortTitle, description, assignee, List.of(shortTag));
+    openAt(width);
+    Locator shortTask = task(shortTitle);
+    String shortForm = "Edit tags of \"" + shortTitle + "\"";
+    button(shortTask, shortForm).click();
+    Locator shortTagsForm =
+        page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName(shortForm));
+    shortTagsForm.waitFor();
+    assertThat(shortTagsForm.locator(".tag-input").boundingBox().height)
+        .as("tag-input height")
+        .isLessThan(80);
+    shortTagsForm
+        .getByRole(AriaRole.COMBOBOX, new Locator.GetByRoleOptions().setName("Tags"))
+        .fill("pending");
+    button(shortTagsForm, "Save tags").click();
+    Locator alert = shortTagsForm.locator("p.error");
+    alert.waitFor();
+    // The row's own Delete button is hidden while the form is open, so probe with a temporary one.
+    String dangerColor =
+        (String)
+            shortTask.evaluate(
+                "el => { const b = document.createElement('button'); b.className = 'danger';"
+                    + " el.appendChild(b); const c = getComputedStyle(b).color; b.remove();"
+                    + " return c; }");
+    String alertColor = (String) alert.evaluate("el => getComputedStyle(el).color");
+    assertThat(alertColor).as("alert colour").isEqualTo(dangerColor);
+  }
+
   // AC8: the text of the task, then the messages above the list
   @ParameterizedTest
   @ValueSource(strings = {"task text", "status message", "error message"})

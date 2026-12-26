@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { forwardRef, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { tagsApi, type TagSummary } from '../api/tags';
 import { TagChip } from './TagChip';
 
@@ -9,12 +9,14 @@ const DEBOUNCE_MS = 200;
 interface Props {
   value: string[];
   onChange: (tags: string[]) => void;
+  /** Reports the text typed but not yet added (changes on typing, adding and clearing). */
+  onTextChange?: (text: string) => void;
 }
 
 const length = (s: string) => [...s].length;
 
 /** Tag entry with suggestions from existing tags (ARIA combobox, keyboard friendly). */
-export function TagInput({ value, onChange }: Props) {
+export const TagInput = forwardRef<HTMLInputElement, Props>(function TagInput({ value, onChange, onTextChange }, ref) {
   const [text, setText] = useState('');
   const [suggestions, setSuggestions] = useState<TagSummary[]>([]);
   const [open, setOpen] = useState(false);
@@ -27,6 +29,14 @@ export function TagInput({ value, onChange }: Props) {
   useEffect(() => {
     valueRef.current = value;
   });
+
+  const onTextChangeRef = useRef(onTextChange);
+  useEffect(() => {
+    onTextChangeRef.current = onTextChange;
+  });
+  useEffect(() => {
+    onTextChangeRef.current?.(text);
+  }, [text]);
 
   useEffect(() => {
     const prefix = text.trim();
@@ -123,6 +133,7 @@ export function TagInput({ value, onChange }: Props) {
         />
       ))}
       <input
+        ref={ref}
         role="combobox"
         aria-label="Tags"
         placeholder="Tags (optional)"
@@ -168,4 +179,4 @@ export function TagInput({ value, onChange }: Props) {
       )}
     </div>
   );
-}
+});

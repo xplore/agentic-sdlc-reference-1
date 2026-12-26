@@ -18,6 +18,21 @@ describe('taskUrl', () => {
   );
 });
 
+describe('tasksApi.setTags', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('setTagsSendsPutWithTagsBody', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{"id":"x"}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await tasksApi.setTags(id, ['b', 'c']);
+    expect(fetchMock).toHaveBeenCalledWith(`/api/tasks/${id}/tags`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"tags":["b","c"]}',
+    });
+  });
+});
+
 describe('historyUrl', () => {
   it('builds the history URL of a task', () => {
     expect(taskUrl(id, 'history')).toBe(`/api/tasks/${id}/history`);

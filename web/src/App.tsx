@@ -318,6 +318,35 @@ export default function App() {
     if (searchedRef.current) reload();
   };
 
+  // Errors of the save itself go back to the tags form (rethrown); a failed refetch after a
+  // successful save is a page-level error and does not reject, so the form closes.
+  const editTags = async (id: string, tags: string[]) => {
+    setStatus('');
+    const updated = await tasksApi.setTags(id, tags);
+    setError(null);
+    setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    if (activeTagsRef.current.length === 0) return;
+    // The task may no longer match the tag filter; only the server knows.
+    try {
+      const loaded = await fetchList(searchedRef.current);
+      if (!loaded) return;
+      if (loaded.some((t) => t.id === id)) {
+        setTasks(loaded);
+        return;
+      }
+      const active = document.activeElement;
+      const focusWasInForm = active == null || active === document.body || active.closest('.tags-form') != null;
+      // Flushed so the form is gone before focus moves; otherwise removal would drop focus on body.
+      flushSync(() => {
+        setTasks(loaded);
+        setStatus(`Updated tags of "${updated.title}". It is not shown, because it does not match the filters.`);
+      });
+      if (focusWasInForm) statusRef.current?.focus();
+    } catch (e) {
+      setError(`The tags were saved, but the list could not be refreshed. Reason: ${messageOf(e)}`);
+    }
+  };
+
   // Resolves false after showing the error, so the confirmation stays open.
   const remove = async (id: string): Promise<boolean> => {
     // Captured now: the task may leave the list before the answer arrives.
@@ -417,6 +446,7 @@ export default function App() {
           onDueDateChange={changeDueDate}
           onDelete={remove}
           onEdit={edit}
+          onEditTags={editTags}
           onReload={reload}
         />
       )}

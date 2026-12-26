@@ -68,7 +68,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * URL of one task. Ids come from the server, but they end up in a request path, so anything
  * other than a UUID is refused rather than allowed to change which endpoint is called.
  */
-export function taskUrl(id: string, action?: 'status' | 'due-date' | 'assignee' | 'history'): string {
+export function taskUrl(id: string, action?: 'status' | 'due-date' | 'assignee' | 'history' | 'tags'): string {
   if (!UUID.test(id)) throw new Error(`Invalid task id: ${id}`);
   const path = `${BASE}/${encodeURIComponent(id)}`;
   return action ? `${path}/${action}` : path;
@@ -174,6 +174,13 @@ export const tasksApi = {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ assignee }),
+    }).then((r) => handle<Task>(r)),
+
+  setTags: async (id: string, tags: string[]): Promise<Task> =>
+    fetch(taskUrl(id, 'tags'), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tags }),
     }).then((r) => handle<Task>(r)),
 
   history: async (id: string): Promise<StatusHistoryEntry[]> =>
