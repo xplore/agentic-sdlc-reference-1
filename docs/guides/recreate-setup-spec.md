@@ -5,7 +5,7 @@
 | Purpose | A requirements spec to give a Claude Code agent so it can rebuild this whole setup from an empty repository, with every known pitfall designed out |
 | Audience | The building agent (primary) and the person who supervises it |
 | Companion | [lessons-learned.md](lessons-learned.md) explains each pitfall that the **P-** rules below prevent. This spec works without it |
-| Status | Reference, with every problem found up to v0.22.1. See [what is not proven](#10-what-this-spec-does-not-prove) |
+| Status | Reference, with every problem found up to v0.23.0. See [what is not proven](#10-what-this-spec-does-not-prove) |
 | Checked | Last checked against commit `cf5da05` (v0.23.0) on 2026-12-26, together with all other documents |
 
 ## How to use this spec

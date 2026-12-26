@@ -417,7 +417,8 @@ check it against every workflow that can act.
 
 **5.23 Specs described the action, but not what the screen shows afterwards.**
 - *Symptom:* in spec 025 (sort by due date), changing a due date left the task in its old place. Spec 026 (edit a task)
-  didn't say which version of the task the form sends, so a save could overwrite someone else's change. The first reached the pull request; the second was stopped at Gate 1. The review agent had approved both.
+  didn't say which version of the task the form sends, so a save could overwrite someone else's change.
+  The first reached the pull request; the second was stopped at Gate 1. The review agent had approved both.
 - *Root cause:* the agents checked the criteria that were written, and nobody asked which ones were missing. Three tests
   also couldn't fail: one checked the order of a list with one match.
 - *Fix:* the spec-writer and reviewer instructions now ask what is shown after every action, after a reload and after an

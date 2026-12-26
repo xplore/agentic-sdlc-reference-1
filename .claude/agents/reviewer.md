@@ -26,7 +26,8 @@ couldn't check something, say so in the summary.
    - **What the spec leaves out**: for a spec or a change to a screen, go through every action that can
      change what is shown and check that the result is defined and tested: a list that is no longer in
      order or no longer matches its filter, a reload halfway through, stale data sent, no way on after
-     an error. A gap that would show the user something wrong is `[blocking]`.
+     an error. It is `[blocking]` when you can name the steps that show the user something wrong or lose
+     their data; otherwise ask it as a `[question]`.
    - **Design**: layer rules, DTOs at the boundary, domain logic in the domain, migration safety
      (backwards-compatible, no destructive change without a plan).
    - **Tests**: the coverage table from the test engineer. Read the tests: would each one fail without the
