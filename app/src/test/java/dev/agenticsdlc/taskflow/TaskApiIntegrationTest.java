@@ -398,6 +398,80 @@ class TaskApiIntegrationTest {
         .andExpect(jsonPath("$.length()").value(1));
   }
 
+  private String createDated(String title, String assignee, String dueDate) throws Exception {
+    String due = dueDate == null ? "null" : "\"" + dueDate + "\"";
+    String body =
+        mvc.perform(
+                post("/api/tasks")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"title\":\""
+                            + title
+                            + "\",\"assignee\":\""
+                            + assignee
+                            + "\",\"dueDate\":"
+                            + due
+                            + "}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return JsonPath.read(body, "$.id");
+  }
+
+  @Test
+  void sortByDueDateEarliestFirstUndatedLast() throws Exception {
+    String none = createDated("srt-none", "srt-a", null);
+    String late = createDated("srt-late", "srt-a", "2027-06-01");
+    String early = createDated("srt-early", "srt-a", "2027-01-15");
+
+    mvc.perform(get("/api/tasks").param("assignee", "srt-a").param("sort", "DUE_DATE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(3))
+        .andExpect(jsonPath("$[0].id").value(early))
+        .andExpect(jsonPath("$[1].id").value(late))
+        .andExpect(jsonPath("$[2].id").value(none));
+  }
+
+  @Test
+  void sortByDueDateTiesAreStable() throws Exception {
+    String older = createDated("srt-tie-1", "srt-b", "2027-03-01");
+    String newer = createDated("srt-tie-2", "srt-b", "2027-03-01");
+    String noneOlder = createDated("srt-tie-3", "srt-b", null);
+    String noneNewer = createDated("srt-tie-4", "srt-b", null);
+
+    for (int i = 0; i < 2; i++) {
+      mvc.perform(get("/api/tasks").param("assignee", "srt-b").param("sort", "DUE_DATE"))
+          .andExpect(jsonPath("$[0].id").value(newer))
+          .andExpect(jsonPath("$[1].id").value(older))
+          .andExpect(jsonPath("$[2].id").value(noneNewer))
+          .andExpect(jsonPath("$[3].id").value(noneOlder));
+    }
+  }
+
+  @Test
+  void sortByDueDateKeepsFilters() throws Exception {
+    String hit = createDated("srtf-needle", "srt-c", "2027-02-01");
+    createDated("srtf-other", "srt-c", "2027-01-01");
+    createDated("srtf-needle-elsewhere", "srt-d", "2027-01-01");
+    mvc.perform(
+            put("/api/tasks/" + hit + "/tags")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tags\":[\"srtf-tag\"]}"))
+        .andExpect(status().isOk());
+
+    mvc.perform(
+            get("/api/tasks")
+                .param("assignee", "srt-c")
+                .param("q", "needle")
+                .param("tag", "srtf-tag")
+                .param("status", "TODO")
+                .param("sort", "DUE_DATE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(hit));
+  }
+
   @Test
   void assigneeCombinesWithStatusTagAndSearch() throws Exception {
     String hit = createTask("mixfix-needle", "Mixer", "DONE");

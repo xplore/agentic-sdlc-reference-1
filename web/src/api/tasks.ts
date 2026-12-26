@@ -1,5 +1,8 @@
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
 
+/** Absent means the server default, newest first. */
+export type TaskSort = 'DUE_DATE';
+
 export interface Tag {
   id: number;
   name: string;
@@ -60,7 +63,7 @@ const ASSIGNEE_TEXT = /^[^\p{Cc}]{0,40}$/u;
  * URL of the task list, optionally filtered by text. The text ends up in the query string, so it is
  * trimmed, length-limited like the server, and always percent-encoded.
  */
-export function searchUrl(q?: string, tags: string[] = [], assignee?: string): string {
+export function searchUrl(q?: string, tags: string[] = [], assignee?: string, sort?: TaskSort): string {
   const text = (q ?? '').trim();
   const params: string[] = [];
   if (text) {
@@ -74,6 +77,8 @@ export function searchUrl(q?: string, tags: string[] = [], assignee?: string): s
     if (!ASSIGNEE_TEXT.test(who)) throw new Error('Invalid assignee filter');
     params.push(`assignee=${encodeURIComponent(who)}`);
   }
+  // The default order (newest first) is the server's default, so it is never sent.
+  if (sort === 'DUE_DATE') params.push('sort=DUE_DATE');
   return params.length ? `${BASE}?${params.join('&')}` : BASE;
 }
 
@@ -92,8 +97,13 @@ async function handle<T>(response: Response): Promise<T> {
 }
 
 export const tasksApi = {
-  list: async ({ q, tags, assignee }: { q?: string; tags?: string[]; assignee?: string } = {}): Promise<Task[]> =>
-    fetch(searchUrl(q, tags, assignee)).then((r) => handle<Task[]>(r)),
+  list: async ({
+    q,
+    tags,
+    assignee,
+    sort,
+  }: { q?: string; tags?: string[]; assignee?: string; sort?: TaskSort } = {}): Promise<Task[]> =>
+    fetch(searchUrl(q, tags, assignee, sort)).then((r) => handle<Task[]>(r)),
 
   create: (task: NewTask): Promise<Task> =>
     fetch(BASE, {

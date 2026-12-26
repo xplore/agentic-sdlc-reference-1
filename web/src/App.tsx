@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { tasksApi, type NewTask, type Task, type TaskStatus } from './api/tasks';
+import { tasksApi, type NewTask, type Task, type TaskSort, type TaskStatus } from './api/tasks';
 import { AssigneeFilter } from './components/AssigneeFilter';
+import { SortSelect } from './components/SortSelect';
 import { TagManager } from './components/TagManager';
 import { TagFilterBar } from './components/TagFilterBar';
 import { TaskForm } from './components/TaskForm';
@@ -34,6 +35,9 @@ export default function App() {
   // The assignee filter the list on screen was loaded with: undefined = none, '' = unassigned.
   const assigneeRef = useRef<string | undefined>(undefined);
   const [assigneeFiltered, setAssigneeFiltered] = useState(false);
+  // undefined = newest first (the server default).
+  const [sort, setSort] = useState<TaskSort | undefined>(undefined);
+  const sortRef = useRef<TaskSort | undefined>(undefined);
   const [managingTags, setManagingTags] = useState(false);
   // Renames and deletions made in Manage tags, applied to the filter when the user returns.
   const tagChanges = useRef<{ renames: Map<string, string>; deleted: Set<string> } | null>(null);
@@ -82,7 +86,7 @@ export default function App() {
     const timer = setTimeout(() => {
       const id = ++requestSeq.current;
       tasksApi
-        .list({ q: text, tags: activeTagsRef.current, assignee: assigneeRef.current })
+        .list({ q: text, tags: activeTagsRef.current, assignee: assigneeRef.current, sort: sortRef.current })
         .then((loaded) => {
           if (id !== requestSeq.current) return;
           searchedRef.current = text;
@@ -104,7 +108,12 @@ export default function App() {
     const text = queryRef.current.trim();
     const id = ++requestSeq.current;
     void run(async () => {
-      const loaded = await tasksApi.list({ q: text, tags: activeTagsRef.current, assignee: assigneeRef.current });
+      const loaded = await tasksApi.list({
+        q: text,
+        tags: activeTagsRef.current,
+        assignee: assigneeRef.current,
+        sort: sortRef.current,
+      });
       if (id !== requestSeq.current) return;
       searchedRef.current = text;
       setTasks(loaded);
@@ -130,6 +139,12 @@ export default function App() {
     const timer = setTimeout(() => applyAssignee(next), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [assigneeText, unassigned, applyAssignee]);
+
+  const applySort = (next: TaskSort | undefined) => {
+    sortRef.current = next;
+    setSort(next);
+    reload();
+  };
 
   const toggleUnassigned = (on: boolean) => {
     setUnassigned(on);
@@ -173,13 +188,19 @@ export default function App() {
   const create = (task: NewTask) =>
     run(async () => {
       const created = await tasksApi.create(task);
-      if (searchedRef.current || activeTagsRef.current.length > 0 || assigneeRef.current !== undefined) {
-        // Only the server knows whether the new task matches the active search and tag filter.
+      if (
+        searchedRef.current ||
+        activeTagsRef.current.length > 0 ||
+        assigneeRef.current !== undefined ||
+        sortRef.current !== undefined
+      ) {
+        // Only the server knows whether the new task matches the filters and where the sort puts it.
         const id = ++requestSeq.current;
         const loaded = await tasksApi.list({
           q: searchedRef.current,
           tags: activeTagsRef.current,
           assignee: assigneeRef.current,
+          sort: sortRef.current,
         });
         if (id === requestSeq.current) setTasks(loaded);
       } else {
@@ -270,6 +291,7 @@ export default function App() {
         onTextChange={setAssigneeText}
         onUnassignedChange={toggleUnassigned}
       />
+      <SortSelect value={sort} onChange={applySort} />
       <TagFilterBar tags={activeTags} onClear={() => applyTags([])} />
       {loading ? (
         <p>Loading…</p>

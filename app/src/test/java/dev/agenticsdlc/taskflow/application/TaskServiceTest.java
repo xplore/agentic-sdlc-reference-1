@@ -75,6 +75,61 @@ class TaskServiceTest {
   }
 
   @Test
+  @SuppressWarnings("unchecked")
+  void dueDateSortUsesFilterSpecWithNullsLast() {
+    ArgumentCaptor<org.springframework.data.domain.Sort> sort =
+        ArgumentCaptor.forClass(org.springframework.data.domain.Sort.class);
+    when(repository.findAll(
+            any(org.springframework.data.jpa.domain.Specification.class), sort.capture()))
+        .thenReturn(List.of());
+
+    service.list(
+        Optional.empty(), Optional.empty(), List.of(), Optional.empty(), TaskSort.DUE_DATE);
+
+    var orders = sort.getValue().toList();
+    assertThat(orders).extracting("property").containsExactly("dueDate", "createdAt", "id");
+    assertThat(orders.get(0).isAscending()).isTrue();
+    assertThat(orders.get(0).getNullHandling())
+        .isEqualTo(org.springframework.data.domain.Sort.NullHandling.NULLS_LAST);
+    assertThat(orders.get(1).isDescending()).isTrue();
+    verify(repository, never()).findAllByOrderByCreatedAtDesc();
+  }
+
+  @Test
+  void dueDateSortWithInvalidAssigneeReturnsEmptyWithoutQuerying() {
+    var result =
+        service.list(
+            Optional.empty(),
+            Optional.empty(),
+            List.of(),
+            Optional.of("bad\u0001"),
+            TaskSort.DUE_DATE);
+
+    assertThat(result).isEmpty();
+    verify(repository, never())
+        .findAll(
+            any(org.springframework.data.jpa.domain.Specification.class),
+            any(org.springframework.data.domain.Sort.class));
+  }
+
+  @Test
+  void defaultSortKeepsExistingQueries() {
+    when(repository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
+    when(repository.findByStatusOrderByCreatedAtDesc(TaskStatus.DONE)).thenReturn(List.of());
+
+    service.list(Optional.empty(), Optional.empty(), List.of(), Optional.empty(), TaskSort.NEWEST);
+    service.list(
+        Optional.of(TaskStatus.DONE),
+        Optional.empty(),
+        List.of(),
+        Optional.empty(),
+        TaskSort.NEWEST);
+
+    verify(repository).findAllByOrderByCreatedAtDesc();
+    verify(repository).findByStatusOrderByCreatedAtDesc(TaskStatus.DONE);
+  }
+
+  @Test
   void listReturnsAllWhenNoFilter() {
     when(repository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
 
