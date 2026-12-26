@@ -47,7 +47,9 @@ ADD --chmod=444 --checksum=sha256:${OTEL_AGENT_SHA256} \
   /otel/opentelemetry-javaagent.jar
 USER 10001
 EXPOSE 8080
-ENV JAVA_TOOL_OPTIONS="-Xmx176m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+ExitOnOutOfMemoryError -XX:SharedArchiveFile=/app/app.jsa -Xshare:auto" \
+# TieredStopAtLevel=1 (C1 only) cuts start-up on a fraction of a CPU but caps peak throughput; remove it
+# on a paid plan with steady load (docs/guides/cold-start.md).
+ENV JAVA_TOOL_OPTIONS="-Xmx176m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1 -XX:SharedArchiveFile=/app/app.jsa -Xshare:auto" \
     SENTRY_RELEASE="taskflow@${APP_VERSION}" \
     OTEL_SERVICE_NAME="taskflow" \
     OTEL_SERVICE_VERSION="${APP_VERSION}"

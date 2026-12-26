@@ -14,6 +14,9 @@ fix or explain the 502s seen on 2026-12-25.** Their root cause is still open.
 | `-Xss` | 512k | Peak thread count was 46 in the CI job. The sum allows for 60, so stacks can cost 30 MB. |
 | `-XX:+ExitOnOutOfMemoryError` | kept | An in-JVM OOM ends the process (exit 3) so the platform restarts it, not a half-dead JVM. |
 
+The same variable also carries flags that are not memory caps and are not part of this sum: `-XX:TieredStopAtLevel=1`,
+`-XX:SharedArchiveFile=/app/app.jsa` and `-Xshare:auto` (spec 022, see `cold-start.md`). The memory flags above are unchanged.
+
 Sum of the caps: 176 + 160 + 48 + 32 + 60 x 0.5 = **446 MB**. With 64 MB headroom that is 510 MB, below 512 MB
 (AC1, checked by `deploy/test-memory-check.sh`; `budgeted_threads` there is 60). `deploy/memory-check.sh` also fails
 if the peak thread count is unreadable or above 60.

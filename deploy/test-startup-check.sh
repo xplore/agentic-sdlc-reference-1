@@ -18,6 +18,10 @@ check "AC3: no -javaagent in the image environment or entrypoint" \
 flags=$(docker run --rm --entrypoint java "${image}" -XX:+PrintFlagsFinal -version 2>&1)
 check "AC3: the JVM runs no agent by default" '! grep -q javaagent <<<"${flags}"'
 
+# Maintainer decision: C1 only, for start-up on a fraction of a CPU (docs/guides/cold-start.md).
+check "the image sets -XX:TieredStopAtLevel=1" \
+  'grep "^JAVA_TOOL_OPTIONS=" <<<"${env_all}" | grep -qE -- " -XX:TieredStopAtLevel=1( |$)"'
+
 # AC4: the archive is mapped (log shows it) ...
 log=$(docker run --rm --entrypoint java "${image}" -Xshare:auto -Xlog:cds -XX:SharedArchiveFile=/app/app.jsa \
   -cp /app/app.jar -version 2>&1 || true)
