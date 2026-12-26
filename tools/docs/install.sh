@@ -4,5 +4,5 @@
 # Set CHROME_PATH to use a Chrome you already have and skip that download.
 set -euo pipefail
 cd "$(dirname "$0")"
-[ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund
-[ -n "${CHROME_PATH:-}" ] || node_modules/.bin/puppeteer browsers install chrome-headless-shell
+[[ -d node_modules ]] || npm ci --ignore-scripts --no-audit --no-fund
+[[ -n "${CHROME_PATH:-}" ]] || node_modules/.bin/puppeteer browsers install chrome-headless-shell
