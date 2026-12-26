@@ -14,7 +14,7 @@ no country-specific references.
 Links used below:
 
 - Repository: https://github.com/xplore/agentic-sdlc-reference-1
-- Live demo: https://taskflow-production.onrender.com (free hosting: the first visit takes about 3 minutes while it wakes up)
+- Live demo: https://taskflow-production.onrender.com (free hosting: the first visit can take up to a minute while it wakes up)
 
 ---
 

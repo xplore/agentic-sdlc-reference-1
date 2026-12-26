@@ -16,7 +16,7 @@ schemas (`DB_SCHEMA`). Deploys go through the Render API by image digest.
 ## Consequences
 
 - Positive: zero cost, real HTTPS URLs, API and Terraform support.
-- Negative: services sleep when idle (about 3 minutes to wake, measured on #119), the free database expires after
+- Negative: services sleep when idle (up to a minute to wake, 3 minutes before #126), the free database expires after
   30 days, and staging and production share a database instance. Acceptable for a demo; on a
   paid plan, give each environment its own database (the module notes where).
 - Negative: free web services can't be updated in place through the Render provider (it always
