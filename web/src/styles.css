@@ -99,6 +99,8 @@ button.danger {
   border: 0;
 }
 .task .tags-form .tag-input {
+  /* The fieldset is a column: the 8rem flex-basis of .tag-input would become a height. */
+  flex: none;
   max-width: 100%;
 }
 .tags-form-buttons {
@@ -160,7 +162,9 @@ section[aria-label='Manage tags'] li [role='alertdialog'] p {
   text-decoration: line-through;
   color: #5b6475;
 }
-.error {
+.error,
+.task .error {
+  /* `.task p` (grey) is more specific than `.error` alone */
   color: #b42318;
 }
 .empty {

@@ -251,6 +251,35 @@ class ResponsiveLayoutE2eIT {
     form.waitFor();
     assertFits();
     assertAllButtonsInside(form);
+
+    // A task with one short tag: no empty gap around the input, and the alert is red like
+    // button.danger (both use #b42318 in styles.css).
+    page.close();
+    String shortTitle = "H" + unique + "short";
+    String shortTag = "h" + unique;
+    CREATED_TAG_NAMES.add(shortTag);
+    createTask(shortTitle, description, assignee, List.of(shortTag));
+    openAt(width);
+    Locator shortTask = task(shortTitle);
+    String shortForm = "Edit tags of \"" + shortTitle + "\"";
+    button(shortTask, shortForm).click();
+    Locator shortTagsForm =
+        page.getByRole(AriaRole.FORM, new Page.GetByRoleOptions().setName(shortForm));
+    shortTagsForm.waitFor();
+    assertThat(shortTagsForm.locator(".tag-input").boundingBox().height)
+        .as("tag-input height")
+        .isLessThan(80);
+    shortTagsForm
+        .getByRole(AriaRole.COMBOBOX, new Locator.GetByRoleOptions().setName("Tags"))
+        .fill("pending");
+    button(shortTagsForm, "Save tags").click();
+    Locator alert = shortTagsForm.locator("p.error");
+    alert.waitFor();
+    String dangerColor =
+        (String)
+            shortTask.locator("button.danger").first().evaluate("el => getComputedStyle(el).color");
+    String alertColor = (String) alert.evaluate("el => getComputedStyle(el).color");
+    assertThat(alertColor).as("alert colour").isEqualTo(dangerColor);
   }
 
   // AC8: the text of the task, then the messages above the list

@@ -53,11 +53,10 @@ interface TagEditState {
   busy: boolean;
 }
 
+// Tag names are unique ignoring case, so equal lengths plus membership means equal sets.
 const sameTags = (a: string[], b: string[]) => {
-  const norm = (list: string[]) => list.map((t) => t.toLowerCase()).sort();
-  const x = norm(a);
-  const y = norm(b);
-  return x.length === y.length && x.every((t, i) => t === y[i]);
+  const names = new Set(a.map((t) => t.toLowerCase()));
+  return a.length === b.length && b.every((t) => names.has(t.toLowerCase()));
 };
 
 // Text typed but not added would be lost by a save, so the save is blocked with this alert.
@@ -331,7 +330,7 @@ export function TaskList({
                     <TagInput
                       ref={tagInputRef}
                       value={tagEditing.tags}
-                      onChange={(tags) => setTagEditing({ ...tagEditing, tags })}
+                      onChange={(tags) => setTagEditing((current) => current && { ...current, tags })}
                       onTextChange={changeTagText}
                     />
                     {pendingAlert(tagEditing) ??
