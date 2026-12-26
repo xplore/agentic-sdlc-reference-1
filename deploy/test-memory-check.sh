@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016  # check() evals single-quoted conditions on purpose
 # Tests the JVM flags baked into the image (#122): AC1 caps fit 512 MB, AC4 OOM exits non-zero,
 # AC5 JAVA_TOOL_OPTIONS / JDK_JAVA_OPTIONS overrides. Needs Docker. Usage: deploy/test-memory-check.sh <image>
-# shellcheck disable=SC2034  # env_opts is read by check() through eval
+# shellcheck disable=SC2034  # env_opts and oom_log are read by check() through eval
 set -uo pipefail
 
 image="${1:?usage: test-memory-check.sh <image>}"
@@ -40,7 +40,9 @@ trap 'docker rm -f "${name}" >/dev/null 2>&1' EXIT
 docker run -d --name "${name}" --memory=512m -e JDK_JAVA_OPTIONS=-Xmx8m "${image}" >/dev/null
 code_exit=$(timeout 120 docker wait "${name}" 2>/dev/null || echo timeout)
 check "OutOfMemoryError exits non-zero (exit=${code_exit})" '[[ "${code_exit}" =~ ^[0-9]+$ && "${code_exit}" != 0 ]]'
-check "the exit came from an OutOfMemoryError" 'docker logs "${name}" 2>&1 | grep -q OutOfMemoryError'
+# Read the log first: piped into grep -q, docker logs can die of SIGPIPE and pipefail reports a failure.
+oom_log=$(docker logs "${name}" 2>&1)
+check "the exit came from an OutOfMemoryError" 'grep -q OutOfMemoryError <<<"${oom_log}"'
 
 # AC5: JDK_JAVA_OPTIONS adds to the image flags; JAVA_TOOL_OPTIONS replaces them.
 out=$(flags -e JDK_JAVA_OPTIONS=-Xmx100m "${image}")
