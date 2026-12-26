@@ -103,7 +103,9 @@ jobs:
             docker tag "${hub}" "${ecr}"
           done
       - name: Start app + Postgres
-        run: docker compose -f deploy/docker-compose.yml up -d --build --wait
+        run: |
+          deploy/local-env.sh
+          docker compose -f deploy/docker-compose.yml up -d --build --wait
       - name: Install Chromium for Playwright
         run: ./mvnw -B -ntp -pl e2e test-compile exec:java -Dexec.args="install --with-deps chromium"
       - name: Run E2E tests

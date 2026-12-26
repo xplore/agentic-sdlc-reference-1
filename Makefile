@@ -18,9 +18,11 @@ image: build     ## Build the Docker image taskflow:local
 	docker build -f deploy/Dockerfile -t taskflow:local .
 
 up: image        ## Run app + Postgres at http://localhost:8080
+	deploy/local-env.sh
 	docker compose -f deploy/docker-compose.yml up -d --wait
 
 down:            ## Stop the local stack
+	deploy/local-env.sh
 	docker compose -f deploy/docker-compose.yml down -v
 
 e2e:             ## Run Playwright E2E tests against E2E_BASE_URL (default: local stack)
