@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.21.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.20.0...v0.21.0) (2026-12-26)
+
+
+### Features
+
+* **gates:** add breaker triggers for red main and reverts ([#165](https://github.com/xplore/agentic-sdlc-reference-1/issues/165)) ([cc48273](https://github.com/xplore/agentic-sdlc-reference-1/commit/cc48273b4e1f9510150c280936d213cbe578bc03))
+* **gates:** add the production deploy gate workflow ([#164](https://github.com/xplore/agentic-sdlc-reference-1/issues/164)) ([78fe09a](https://github.com/xplore/agentic-sdlc-reference-1/commit/78fe09a05d49602526c721f8299e2eba7141a31f))
+* **gates:** decide production deploy dispatch from facts ([#161](https://github.com/xplore/agentic-sdlc-reference-1/issues/161)) ([686df33](https://github.com/xplore/agentic-sdlc-reference-1/commit/686df33f7fda0f7950423e12430fe3af808268eb))
+* **gates:** dispatch production deploy as gatekeeper (AC6) ([#163](https://github.com/xplore/agentic-sdlc-reference-1/issues/163)) ([97cb3a6](https://github.com/xplore/agentic-sdlc-reference-1/commit/97cb3a6e8f34513aaeadfc7e14f705cc98acc798))
+* **gates:** watch main and pause autonomy when it breaks ([#166](https://github.com/xplore/agentic-sdlc-reference-1/issues/166)) ([b2c82b2](https://github.com/xplore/agentic-sdlc-reference-1/commit/b2c82b263f001900f0c4dd28fa055f21b8e4e70e))
+
+
+### Documentation
+
+* lessons from the rollback drill and the silent agents ([#159](https://github.com/xplore/agentic-sdlc-reference-1/issues/159)) ([e0bed4d](https://github.com/xplore/agentic-sdlc-reference-1/commit/e0bed4d4a86e081bdff612864df5a60c95487a1e))
+* note automatic rollback in deploy runbook ([#156](https://github.com/xplore/agentic-sdlc-reference-1/issues/156)) ([6470aff](https://github.com/xplore/agentic-sdlc-reference-1/commit/6470aff6357843bf4992ac324bc925487325e809))
+* **spec:** gatekeeper dispatches production deploys ([#158](https://github.com/xplore/agentic-sdlc-reference-1/issues/158)) ([073b893](https://github.com/xplore/agentic-sdlc-reference-1/commit/073b8932b54c6e50aa85208da12718210c46e118))
+
 ## [0.20.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.19.0...v0.20.0) (2026-12-26)
 
 
