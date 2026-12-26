@@ -398,7 +398,7 @@ Render free tier, Sentry, SonarCloud, and a Windows laptop for the one-time boot
 
 **5.20 Scheduled workflows start hours late, or not at all.**
 - *Measured:* the daily ops check is set for 06:17 UTC and started between 13:04 and 14:01 on five days in a row. The
-  circuit breaker's hourly schedule had not started once in the first six hours after it was merged.
+  circuit breaker's hourly schedule started once on its first day, at 13:41 UTC, and not again in the next 2.5 hours.
 - *Root cause:* GitHub runs schedules when it has capacity, and may drop them. We don't know why ours are this late.
 - *Avoid:* start anything that matters from an event (the breaker also runs after each CI run on `main`), and use a
   schedule only as a backup. Check that a new schedule has really fired before you rely on it.
@@ -422,8 +422,12 @@ check it against every workflow that can act.
 - *Root cause:* the agents checked the criteria that were written, and nobody asked which ones were missing. Three tests
   also couldn't fail: one checked the order of a list with one match.
 - *Fix:* the spec-writer and reviewer instructions now ask what is shown after every action, after a reload and after an
-  error, and whether each test would fail without the feature. Not proven yet: no spec was written with them so far.
-- *Avoid:* at Gate 1, list every action that changes what is on the screen, and look for each one in the spec.
+  error, and whether each test would fail without the feature.
+- *That wasn't enough:* the first review with the new instructions (#189) said it had only skimmed the screen's code. It
+  missed that opening a second edit form threw away the text typed in the first. The reviewer must now post a table with
+  every action, what is shown afterwards and which test says so. Not proven yet: no review has used the table so far.
+- *Avoid:* at Gate 1, list every action that changes what is on the screen, and look for each one in the spec. Ask an
+  agent for evidence you can check, such as a table, rather than telling it to be careful.
 
 **5.24 An agent finished before its work was pushed, and the run was green.**
 - *Symptom:* on #189 the agent made five fixes in under two minutes. Its last message said that `./mvnw verify` was
@@ -435,6 +439,13 @@ check it against every workflow that can act.
   agent that can push now fails if it leaves changes or commits behind.
 - *Avoid:* judge an agent by what it pushed, not by its comment. When you wait for an agent, watch its run too, not only
   the branch.
+
+**5.25 The review agent can't review a change to its own workflow.**
+- *Symptom:* #190 changed `agent-review.yml`. The review job was green, but there was no verdict.
+- *Root cause:* the action refuses to run when its workflow file differs from the one on `main`, so that a pull request
+  can't change its own reviewer. This is right, and nothing is broken.
+- *Avoid:* keep changes to `agent-review.yml` small. A person checks them, tries them outside the pull request, and
+  writes down what was tried.
 
 ## 6. Render free tier
 
