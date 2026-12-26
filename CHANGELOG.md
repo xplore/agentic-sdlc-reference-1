@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.25.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.25.0...v0.25.1) (2026-12-26)
+
+
+### Bug fixes
+
+* **agents:** plan how new screen elements look and who can check them ([#206](https://github.com/xplore/agentic-sdlc-reference-1/issues/206)) ([bbcdca3](https://github.com/xplore/agentic-sdlc-reference-1/commit/bbcdca36358ae31516e3cd3485cad6499dde0287))
+* **ui:** make the page fit small windows ([#207](https://github.com/xplore/agentic-sdlc-reference-1/issues/207)) ([ba726cf](https://github.com/xplore/agentic-sdlc-reference-1/commit/ba726cf3ff13deaf313b02437b05fc726ae2bbef))
+
+
+### Documentation
+
+* **spec:** page fits the window on small screens ([#204](https://github.com/xplore/agentic-sdlc-reference-1/issues/204)) ([adcb469](https://github.com/xplore/agentic-sdlc-reference-1/commit/adcb469f9eac65d1fb9130d8b936e3119015ea7d))
+
 ## [0.25.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.24.1...v0.25.0) (2026-12-26)
 
 
