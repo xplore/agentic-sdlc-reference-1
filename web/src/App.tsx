@@ -185,6 +185,18 @@ export default function App() {
     applyTags(next);
   };
 
+  // Reloads the list with the filters and sort the list on screen was loaded with.
+  const refetchCurrent = async () => {
+    const id = ++requestSeq.current;
+    const loaded = await tasksApi.list({
+      q: searchedRef.current,
+      tags: activeTagsRef.current,
+      assignee: assigneeRef.current,
+      sort: sortRef.current,
+    });
+    if (id === requestSeq.current) setTasks(loaded);
+  };
+
   const create = (task: NewTask) =>
     run(async () => {
       const created = await tasksApi.create(task);
@@ -195,14 +207,7 @@ export default function App() {
         sortRef.current !== undefined
       ) {
         // Only the server knows whether the new task matches the filters and where the sort puts it.
-        const id = ++requestSeq.current;
-        const loaded = await tasksApi.list({
-          q: searchedRef.current,
-          tags: activeTagsRef.current,
-          assignee: assigneeRef.current,
-          sort: sortRef.current,
-        });
-        if (id === requestSeq.current) setTasks(loaded);
+        await refetchCurrent();
       } else {
         setTasks((prev) => addIfAbsent(prev, created));
       }
@@ -218,6 +223,8 @@ export default function App() {
     run(async () => {
       const updated = await tasksApi.updateDueDate(id, dueDate);
       setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      // The due date decides the position when sorted by it; only the server knows the new order.
+      if (sortRef.current !== undefined) await refetchCurrent();
     });
 
   const changeAssignee = async (id: string, assignee: string | null): Promise<boolean> => {

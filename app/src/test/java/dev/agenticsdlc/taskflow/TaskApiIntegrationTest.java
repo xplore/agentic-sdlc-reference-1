@@ -451,14 +451,19 @@ class TaskApiIntegrationTest {
 
   @Test
   void sortByDueDateKeepsFilters() throws Exception {
-    String hit = createDated("srtf-needle", "srt-c", "2027-02-01");
+    // Earlier due date is created first, so newest-first would return these two the other way
+    // round.
+    String early = createDated("srtf-needle-early", "srt-c", "2027-01-15");
+    String late = createDated("srtf-needle-late", "srt-c", "2027-02-01");
     createDated("srtf-other", "srt-c", "2027-01-01");
     createDated("srtf-needle-elsewhere", "srt-d", "2027-01-01");
-    mvc.perform(
-            put("/api/tasks/" + hit + "/tags")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"tags\":[\"srtf-tag\"]}"))
-        .andExpect(status().isOk());
+    for (String id : new String[] {early, late}) {
+      mvc.perform(
+              put("/api/tasks/" + id + "/tags")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"tags\":[\"srtf-tag\"]}"))
+          .andExpect(status().isOk());
+    }
 
     mvc.perform(
             get("/api/tasks")
@@ -468,8 +473,9 @@ class TaskApiIntegrationTest {
                 .param("status", "TODO")
                 .param("sort", "DUE_DATE"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(1))
-        .andExpect(jsonPath("$[0].id").value(hit));
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$[0].id").value(early))
+        .andExpect(jsonPath("$[1].id").value(late));
   }
 
   @Test

@@ -73,14 +73,95 @@ describe('App', () => {
     await userEvent.type(screen.getByRole('searchbox'), 'spec');
     await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&sort=DUE_DATE'));
 
-    await userEvent.type(screen.getByLabelText('Filter by assignee'), 'ana');
-    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&assignee=ana&sort=DUE_DATE'));
+    await userEvent.click(screen.getByRole('button', { name: 'work' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&tag=work&sort=DUE_DATE'));
 
+    await userEvent.type(screen.getByLabelText('Filter by assignee'), 'ana');
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&tag=work&assignee=ana&sort=DUE_DATE'),
+    );
+
+    const callsBeforeCreate = fetchMock.mock.calls.length;
     await userEvent.type(screen.getByLabelText('Title'), 'Ship it');
     await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&assignee=ana&sort=DUE_DATE'));
-    const calls = fetchMock.mock.calls.map((c) => c[0] as string);
-    expect(calls.filter((u) => u.includes('sort=')).length).toBeGreaterThanOrEqual(4);
+    // The create step must make a new list request after the POST, not just reuse the last URL.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(callsBeforeCreate + 2));
+    const [postUrl, postInit] = fetchMock.mock.calls[callsBeforeCreate];
+    expect(postUrl).toBe('/api/tasks');
+    expect(postInit).toMatchObject({ method: 'POST' });
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?q=spec&tag=work&assignee=ana&sort=DUE_DATE');
+  });
+
+  describe('changing a due date', () => {
+    const dated = (id: string, title: string, dueDate: string | null) => task({ id, title, dueDate });
+    const titles = () => screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+
+    it('refetches in server order after changing a due date while sorted', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([dated(ID_1, 'Alpha', '2026-12-01'), dated(ID_2, 'Beta', '2026-12-05')]))
+        .mockReturnValueOnce(json([dated(ID_1, 'Alpha', '2026-12-01'), dated(ID_2, 'Beta', '2026-12-05')]))
+        .mockReturnValueOnce(json(dated(ID_1, 'Alpha', '2026-12-10')))
+        .mockReturnValueOnce(json([dated(ID_2, 'Beta', '2026-12-05'), dated(ID_1, 'Alpha', '2026-12-10')]));
+      render(<App />);
+      await screen.findByText('Alpha');
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'DUE_DATE');
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+      const input = screen.getByLabelText(/^due date for "alpha"/i);
+      await userEvent.clear(input);
+      await userEvent.type(input, '2026-12-10');
+      await userEvent.tab();
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?sort=DUE_DATE');
+      await waitFor(() => {
+        const [first, second] = titles();
+        expect(first).toContain('Beta');
+        expect(second).toContain('Alpha');
+      });
+    });
+
+    it('refetches in server order after removing a due date while sorted', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([dated(ID_1, 'Alpha', '2026-12-01'), dated(ID_2, 'Beta', '2026-12-05')]))
+        .mockReturnValueOnce(json([dated(ID_1, 'Alpha', '2026-12-01'), dated(ID_2, 'Beta', '2026-12-05')]))
+        .mockReturnValueOnce(json(dated(ID_1, 'Alpha', null)))
+        .mockReturnValueOnce(json([dated(ID_2, 'Beta', '2026-12-05'), dated(ID_1, 'Alpha', null)]));
+      render(<App />);
+      await screen.findByText('Alpha');
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'DUE_DATE');
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+      await userEvent.click(screen.getByRole('button', { name: /clear due date for "alpha"/i }));
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/tasks?sort=DUE_DATE');
+      await waitFor(() => {
+        const [first, second] = titles();
+        expect(first).toContain('Beta');
+        expect(second).toContain('Alpha');
+      });
+    });
+
+    it('does not refetch after changing a due date with newest first', async () => {
+      fetchMock
+        .mockReturnValueOnce(json([dated(ID_1, 'Alpha', '2026-12-01')]))
+        .mockReturnValueOnce(json(dated(ID_1, 'Alpha', '2026-12-10')));
+      render(<App />);
+      const input = await screen.findByLabelText(/^due date for "alpha"/i);
+
+      await userEvent.clear(input);
+      await userEvent.type(input, '2026-12-10');
+      await userEvent.tab();
+
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenLastCalledWith(
+          `/api/tasks/${ID_1}/due-date`,
+          expect.objectContaining({ method: 'PUT' }),
+        ),
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('newest first sends no sort', async () => {
