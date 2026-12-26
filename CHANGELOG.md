@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.25.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.24.1...v0.25.0) (2026-12-26)
+
+
+### Features
+
+* **ui:** ask before deleting a task ([#202](https://github.com/xplore/agentic-sdlc-reference-1/issues/202)) ([d70e833](https://github.com/xplore/agentic-sdlc-reference-1/commit/d70e833d084c275a93eb2ff0fad1bc01f32994ab))
+
+
+### Documentation
+
+* **spec:** ask before deleting a task ([#200](https://github.com/xplore/agentic-sdlc-reference-1/issues/200)) ([42a446c](https://github.com/xplore/agentic-sdlc-reference-1/commit/42a446ce5ea24b11912fae9d55aaccb5bb2bc634))
+
 ## [0.24.1](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.24.0...v0.24.1) (2026-12-26)
 
 
