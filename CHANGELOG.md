@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.27.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.26.0...v0.27.0) (2026-12-26)
+
+
+### Features
+
+* **ui:** edit a task's tags inline ([#215](https://github.com/xplore/agentic-sdlc-reference-1/issues/215)) ([654a143](https://github.com/xplore/agentic-sdlc-reference-1/commit/654a143d4bf9d1083bc349828c81168ad623da34))
+
+
+### Bug fixes
+
+* **agents:** treat the spec's test plan as part of the work ([#213](https://github.com/xplore/agentic-sdlc-reference-1/issues/213)) ([208644e](https://github.com/xplore/agentic-sdlc-reference-1/commit/208644e93a9d4c30cebf690c1d37a8989d8f214d))
+
+
+### Documentation
+
+* **spec:** edit a task's tags in the UI ([#211](https://github.com/xplore/agentic-sdlc-reference-1/issues/211)) ([a18acfa](https://github.com/xplore/agentic-sdlc-reference-1/commit/a18acfa13229a563ebe1a370cd2619250a25838b))
+
 ## [0.26.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.25.1...v0.26.0) (2026-12-26)
 
 
