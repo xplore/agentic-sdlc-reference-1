@@ -29,7 +29,7 @@ which layers change. Follow CLAUDE.md architecture rules.>
 ## Test plan
 
 <Every test must be able to run somewhere. Agents have no Docker, no secrets and no access to the
-deployed app: tests that need those run in a CI job (say which) or by a maintainer.>
+deployed app, and can't run shell scripts: tests that need those run in a CI job (say which) or by a maintainer.>
 
 | AC | Test type | Where |
 |---|---|---|
