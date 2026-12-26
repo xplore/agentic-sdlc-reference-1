@@ -49,14 +49,14 @@ docker run -d --name "${run_id}-app" --network "${net}" -p 127.0.0.1::8080 --mem
   -e DATABASE_URL="jdbc:postgresql://${run_id}-db:5432/taskflow" \
   -e DATABASE_USERNAME=taskflow -e DATABASE_PASSWORD=taskflow \
   "${nmt[@]}" ${APP_ENV:-} "${image}" >/dev/null || fail "cannot start the app"
-# The load goes to a port Docker publishes on loopback only.
-hostport=$(docker port "${run_id}-app" 8080/tcp | head -1)
-[[ "${hostport}" =~ ^127\.0\.0\.1:[0-9]+$ ]] || fail "cannot find the published port (got '${hostport}')"
-base="http://${hostport}"
+# The load goes to a port Docker publishes on loopback only, so plain HTTP never leaves this machine.
+published=$(docker port "${run_id}-app" 8080/tcp | head -1)
+[[ "${published}" =~ ^127\.0\.0\.1:([0-9]+)$ ]] || fail "cannot find the published port (got '${published}')"
+base="http://127.0.0.1:${BASH_REMATCH[1]}"
 
 ready=0
 for _ in $(seq 120); do
-  [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 --proto '=http' "${base}/actuator/health/readiness")" == 200 ]] && { ready=1; break; }
+  [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${base}/actuator/health/readiness")" == 200 ]] && { ready=1; break; }
   sleep 1
 done
 ((ready)) || { docker logs "${run_id}-app" 2>&1 | tail -30; fail "app did not become ready"; }

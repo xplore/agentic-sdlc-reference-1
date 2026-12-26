@@ -60,7 +60,7 @@ and, on the free tier, expect little margin. See also [observability.md](observa
 
 ## Overriding
 
-- `JDK_JAVA_OPTIONS` **adds** to the image flags (the later value wins, so `-Xmx256m` there overrides `-Xmx192m`).
+- `JDK_JAVA_OPTIONS` **adds** to the image flags (the later value wins, so `-Xmx256m` there overrides `-Xmx176m`).
   The image's other memory flags and `ExitOnOutOfMemoryError` stay.
 - `JAVA_TOOL_OPTIONS` **replaces** them, because the image sets that same variable. Then you must repeat every memory
   flag you still want.
