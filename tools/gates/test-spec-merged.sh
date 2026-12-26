@@ -26,6 +26,7 @@ if [[ "$(grep -cE '^\s+permission-[a-z-]+:' <<<"${code}")" != 1 ]] || ! grep -q 
 fi
 grep -qF '.merged_at != null and .merge_commit_sha == env.GITHUB_SHA' <<<"${code}" || fail "must act only on the PR this push merged"
 grep -qF '.head.repo.full_name == env.GITHUB_REPOSITORY' <<<"${code}" || fail "must ignore fork PRs"
+grep -qF '[[ -n "${ref}" ]] || { echo "::error::' <<<"${code}" || fail "a push with no PR found must fail, not pass silently"
 grep -qF '=~ ^claude/([0-9]+)-spec- ]]' <<<"${code}" || fail "must match the same branch shape as the gates"
 writes=$(grep -cE -- '-X (POST|PUT|PATCH|DELETE)' <<<"${code}")
 if [[ "${writes}" != 1 ]] || ! grep -qF -- '-X POST "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}/labels" -f '"'labels[]=agent:implement'" <<<"${code}"; then
