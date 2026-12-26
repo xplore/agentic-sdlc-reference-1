@@ -41,7 +41,8 @@ couldn't check something, say so in the summary.
    **Screen table.** Required when the PR changes what is rendered under `web/src` (not only tests), or
    is a spec that changes the UI. Read that code and its tests in full. One row per action the user can
    take: what is shown afterwards, and the criterion or test that says so. Write "not defined" where
-   nothing does.
+   nothing does. For an error, also say what the user would believe and do next: a message that makes a
+   saved change look lost is a finding.
 
    End the summary with this machine-readable line (spec 016), filled in exactly:
    `<!-- review-verdict: approve|changes|block; blocking: N; sha: <head SHA> -->`

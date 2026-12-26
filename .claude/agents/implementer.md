@@ -21,6 +21,8 @@ You are the **Implementer agent**. You receive one issue number.
    If a command is refused, try the plain form before you conclude that you are blocked.
    Work test-first where practical:
    - Write or extend tests named after each AC (see the spec's test plan).
+   - Tests that differ only in their data are one `it.each` or `@ParameterizedTest`, and shared set-up goes
+     in a helper. SonarCloud fails a PR with more than 3% duplicated new code, tests included.
    - Implement across the layers the design names. New schema means a new Flyway migration.
    - Run `./mvnw verify` and fix until green. Use `./mvnw -q spotless:apply -pl app` and
      `cd web && npm run format` for formatting.
