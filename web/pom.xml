@@ -6,7 +6,7 @@
   <parent>
     <groupId>dev.agenticsdlc</groupId>
     <artifactId>taskflow-parent</artifactId>
-    <version>0.18.0</version> <!-- x-release-please-version -->
+    <version>0.19.0</version> <!-- x-release-please-version -->
   </parent>
 
   <artifactId>taskflow-web</artifactId>

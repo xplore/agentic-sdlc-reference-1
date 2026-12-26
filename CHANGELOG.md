@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.19.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.18.0...v0.19.0) (2026-12-26)
+
+
+### Features
+
+* **deploy:** AppCDS archive and cold-start measurement ([#143](https://github.com/xplore/agentic-sdlc-reference-1/issues/143)) ([1a324ed](https://github.com/xplore/agentic-sdlc-reference-1/commit/1a324ede6f590531d3437f3414d6a92bbd389c80))
+
+
+### Bug fixes
+
+* **ci:** retry the release image from Docker Hub when ECR refuses ([#138](https://github.com/xplore/agentic-sdlc-reference-1/issues/138)) ([97cfb15](https://github.com/xplore/agentic-sdlc-reference-1/commit/97cfb15ea5a54c972183200e2ec47a669776e19e))
+* **gates:** start the implement agent when a spec merges ([#140](https://github.com/xplore/agentic-sdlc-reference-1/issues/140)) ([d0497a2](https://github.com/xplore/agentic-sdlc-reference-1/commit/d0497a214331345d72f3037f044934929b892b4c))
+
+
+### Documentation
+
+* revise the recreate spec with every lesson up to v0.18.0 ([#142](https://github.com/xplore/agentic-sdlc-reference-1/issues/142)) ([d3254c1](https://github.com/xplore/agentic-sdlc-reference-1/commit/d3254c1d29746dc51c7faafe38a3d325deb2a0f3))
+* **spec:** shorten the cold start on Render's free tier ([#137](https://github.com/xplore/agentic-sdlc-reference-1/issues/137)) ([4a4f979](https://github.com/xplore/agentic-sdlc-reference-1/commit/4a4f979e4d40174cbc81ce8eff9b805d309b3668))
+
 ## [0.18.0](https://github.com/xplore/agentic-sdlc-reference-1/compare/v0.17.1...v0.18.0) (2026-12-26)
 
 
