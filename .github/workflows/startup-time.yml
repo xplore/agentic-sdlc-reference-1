@@ -32,20 +32,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Is there anything to measure yet?
-        id: scripts
+      # A skipped measurement must not look like a passed one (#143 was green with nothing measured).
+      - name: The scripts exist and can run
         run: |
-          if [[ -x deploy/startup-compare.sh ]]; then echo "present=true" >> "${GITHUB_OUTPUT}"
-          else echo "::notice::deploy/startup-compare.sh does not exist yet; nothing measured."; fi
+          for script in startup-check startup-compare test-startup-check; do
+            [[ -x "deploy/${script}.sh" ]] || { echo "::error::deploy/${script}.sh is missing or not executable; nothing was measured."; exit 1; }
+          done
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: steps.scripts.outputs.present == 'true'
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
       # See the same step in ci.yml: ECR Public sometimes refuses shared runner IPs.
       - name: Pull images (ECR Public, else Docker Hub)
-        if: steps.scripts.outputs.present == 'true'
         run: |
           for name in postgres:16-alpine eclipse-temurin:21-jre-alpine; do
             ecr="public.ecr.aws/docker/library/${name}"
@@ -56,7 +55,6 @@ jobs:
             docker tag "${hub}" "${ecr}"
           done
       - name: Build the images (before = base branch, after = this pull request)
-        if: steps.scripts.outputs.present == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -67,10 +65,9 @@ jobs:
               docker build -f deploy/Dockerfile -t "taskflow:${tag}" .)
           done
       - name: Self-test of the startup check
-        if: steps.scripts.outputs.present == 'true' && matrix.cpus == '0.5'
+        if: matrix.cpus == '0.5'
         run: deploy/test-startup-check.sh taskflow:after
       - name: Measure
-        if: steps.scripts.outputs.present == 'true'
         env:
           CPUS: ${{ matrix.cpus }}
         run: |
