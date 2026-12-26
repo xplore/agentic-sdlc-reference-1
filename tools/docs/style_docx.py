@@ -59,6 +59,25 @@ def full_width(table):
     tbl_pr.append(tbl_w)
 
 
+def fit_columns(table):
+    """Gives columns with more text more width; none gets less than its longest word needs."""
+    cols = len(table.columns)
+    if cols < 2 or any(len(row.cells) != cols for row in table.rows):
+        return
+    text = [[row.cells[c].text for row in table.rows] for c in range(cols)]
+    floor = [min(max((len(w) for t in col for w in t.split()), default=1), 16) + 2 for col in text]
+    want = [sum(len(t) for t in col) ** 0.6 for col in text]
+    total = 105  # characters that fit across a portrait page at the table font size
+    spare = max(total - sum(floor), 0)
+    chars = [f + spare * w / (sum(want) or 1) for f, w in zip(floor, want)]
+    widths = [int(MAX_W * c / sum(chars)) for c in chars]
+    table.autofit = False
+    for column, width in zip(table.columns, widths):
+        column.width = width
+        for cell in column.cells:
+            cell.width = width
+
+
 def drop_empty_header(table):
     first = table.rows[0]
     if all(not c.text.strip() for c in first.cells) and len(table.rows) > 1:
@@ -141,6 +160,7 @@ def main(path):
     for table in doc.tables:
         drop_empty_header(table)
         full_width(table)
+        fit_columns(table)
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
         set_table_borders(table)
         for r, row in enumerate(table.rows):

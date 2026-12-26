@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Issue | #<number> |
-| Status | Draft · Approved (set by merging this PR) · Implemented |
+| Status | Approved when this file is on `main` (merging its PR is Gate 1) |
 | Author | <agent or person> |
 
 ## Problem
@@ -22,7 +22,14 @@
 <API changes (method, path, request/response), data model and migration, UI changes,
 which layers change. Follow CLAUDE.md architecture rules.>
 
+- **Agent may write**: <paths>
+- **Maintainer implements**: <changes under `.github/`, `.claude/`, `infra/`, `config/`, and which of
+  them must land first; or "nothing">
+
 ## Test plan
+
+<Every test must be able to run somewhere. Agents have no Docker, no secrets and no access to the
+deployed app: tests that need those run in a CI job (say which) or by a maintainer.>
 
 | AC | Test type | Where |
 |---|---|---|
