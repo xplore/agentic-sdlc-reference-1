@@ -2,7 +2,7 @@
 # Renders the incident issue for a failed production deploy (spec 023 AC7 to AC9).
 # Usage: render-incident.sh body|labels
 # Env: RUN_ID, RUN_ATTEMPT, RUN_URL, FAILED_VERSION, TARGET_VERSION (empty = none),
-#      ROLLBACK_RESULT, ACTOR, GATEKEEPER_LOGIN.
+#      ROLLBACK_RESULT, ACTOR, GATEKEEPER_LOGIN, TARGET_ENV (staging changes the first line; unset = production).
 # `labels` prints one label per line. `autonomy-paused` is added only when the failed deploy was
 # started by the gatekeeper; an empty gatekeeper login never matches.
 set -uo pipefail
@@ -25,7 +25,11 @@ case "${what}" in
   body)
     echo "<!-- rollback-for: ${RUN_ID:-}/${RUN_ATTEMPT:-} -->"
     echo
-    echo "Production deploy failed its smoke test."
+    if [[ "${TARGET_ENV:-}" == staging ]]; then
+      echo "Staging deploy failed its smoke test."
+    else
+      echo "Production deploy failed its smoke test."
+    fi
     echo
     echo "- Failed version: ${failed}"
     echo "- Target version: ${target:-none}"
