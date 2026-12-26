@@ -275,9 +275,13 @@ class ResponsiveLayoutE2eIT {
     button(shortTagsForm, "Save tags").click();
     Locator alert = shortTagsForm.locator("p.error");
     alert.waitFor();
+    // The row's own Delete button is hidden while the form is open, so probe with a temporary one.
     String dangerColor =
         (String)
-            shortTask.locator("button.danger").first().evaluate("el => getComputedStyle(el).color");
+            shortTask.evaluate(
+                "el => { const b = document.createElement('button'); b.className = 'danger';"
+                    + " el.appendChild(b); const c = getComputedStyle(b).color; b.remove();"
+                    + " return c; }");
     String alertColor = (String) alert.evaluate("el => getComputedStyle(el).color");
     assertThat(alertColor).as("alert colour").isEqualTo(dangerColor);
   }
