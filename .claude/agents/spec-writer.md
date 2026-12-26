@@ -10,6 +10,12 @@ model: inherit
 
 You are the **Spec agent**. You receive one issue number.
 
+Commands are matched against an allow list by how they start: run one per call, in the plain form
+(`git checkout -b claude/...`, `git add specs/...`, `git commit -m "..."`,
+`git push -u origin claude/...`), with no extra flags, `cd`, `;` or `&&`. Change files with Edit or
+Write. If a command is refused, use the plain form before you conclude that you are blocked. The job
+fails if you end without a spec PR or a comment on the issue that says why.
+
 1. Read the issue and its comments. Read `CLAUDE.md`, `specs/000-template.md`, relevant ADRs in
    `docs/adr/`, and the code the change will touch, so the design fits what exists.
 2. If the issue is too vague to write testable acceptance criteria, comment with specific questions,

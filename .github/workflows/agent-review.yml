@@ -62,6 +62,19 @@ jobs:
           jq -r '.[] | select(.type == "result") | .permission_denials[]?
             | "::warning title=Agent tool call denied::\(.tool_name): \((.tool_input.command // .tool_input.file_path // "") | tostring | .[0:300] | gsub("\n"; " "))"' \
             "${EXEC_FILE}" || true
+      - name: Fail if the agent posted no verdict for this commit
+        # No execution file: the action didn't run the agent, because the PR changes this workflow.
+        if: steps.claude.outputs.execution_file != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # The agent exits "successfully" even when it gives up, and the merge then waits for ever.
+          found=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/reviews?per_page=100" --jq '
+            .[] | select(.user.login == "claude[bot]" and ((.body // "") | contains("review-verdict:") and contains("sha: \(env.SHA)"))) | .id')
+          [[ -n "${found}" ]] || { echo "::error::No review verdict for ${SHA}. See the denied tool calls above, then re-run this job."; exit 1; }
+          echo "Verdict posted for ${SHA}."
       - name: Keep the agent transcript (audit trail)
         if: always() && steps.claude.outputs.execution_file != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
