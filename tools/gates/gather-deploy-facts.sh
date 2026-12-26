@@ -30,11 +30,11 @@ open_incidents=null
 ancestor=null
 migrations=null
 
-# A full page may hide more results, so it counts as unreadable.
-list() { # <path>: prints a JSON array of fewer than 100 items
+# Reads every page: each deploy leaves two records, so a limit of one page would be reached for good.
+list() { # <path>: prints one JSON array
   local out
-  out=$(gh api "$1" 2>/dev/null) && jq -e 'type == "array" and length < 100' <<<"${out}" >/dev/null 2>&1 \
-    && echo "${out}"
+  out=$(gh api "$1" --paginate 2>/dev/null) || return 1
+  jq -cs 'if length > 0 and all(.[]; type == "array") then add else error("not arrays") end' <<<"${out}" 2>/dev/null
 }
 has_success() { # <deployment id>: prints true|false
   local out
@@ -118,8 +118,9 @@ if ((${#unreadable[@]} == 0)); then
       migrations='[]'
       while read -r f; do
         [[ -n "${f}" ]] || continue
+        # GitHub returns an empty `content` for files over 1 MB, so empty counts as unreadable.
         if body=$(gh api "repos/${repo}/contents/${f}?ref=${version}" --jq .content 2>/dev/null) \
-          && text=$(base64 -d <<<"${body}" 2>/dev/null); then
+          && [[ -n "${body}" ]] && text=$(base64 -d <<<"${body}" 2>/dev/null); then
           migrations=$(jq -c --arg b "${text}" '. + [$b]' <<<"${migrations}")
         else
           migrations=null

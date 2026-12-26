@@ -77,14 +77,21 @@ check "a deployment of this version in any state is seen; a string payload is no
 
 # Unreadable facts are null and named; exit stays 0 (AC4).
 unreadable_case() {
+  local field="$2" # check() has its own $2
   out=$(run); code=$?
-  check "$1 is unreadable, exit 0 (AC4)" '[[ ${code} == 0 && "$(jq -r ".unreadable | length" <<<"${out}")" -ge 1 && "$(jq -r "${2}" <<<"${out}")" == null ]]'
+  check "$1 is unreadable, exit 0 (AC4)" '[[ ${code} == 0 && "$(jq -r ".unreadable | length" <<<"${out}")" -ge 1 && "$(jq -r "${field}" <<<"${out}")" == null ]]'
 }
 reset; rm "${FX}/latest.json"; unreadable_case "missing latest release" .latest_release
 reset; rm "${FX}/prod.json"; unreadable_case "production deployments error" .production_version
 reset; put prod 'not json'; unreadable_case "malformed production JSON" .production_version
-reset; put prod "$(jq -nc '[range(100) | {id: ., description: "v1.0.0"}]')"; unreadable_case "full page of deployments" .production_version
+reset; put status-11 ''; unreadable_case "empty statuses response" .production_version
 reset; rm "${FX}/status-11.json"; unreadable_case "production statuses error" .production_version
+reset
+{ jq -nc '[range(1000; 1100) | {id: ., description: "production"}]'; jq -c . "${FX}/prod.json"; } >"${tmp}/pages" && mv "${tmp}/pages" "${FX}/prod.json"
+out=$(run)
+check "the version is found on the second page of deployments" \
+  '[[ "$(jq -r .production_version <<<"${out}")" == v1.2.2 && "$(jq -c .unreadable <<<"${out}")" == "[]" ]]'
+check "every list is read to the last page" '[[ "$(grep -c "gh api .*--paginate" "${script}")" == 1 ]] && ! grep -Eq "gh api [^|]*(deployments|statuses|issues)" "${script}"'
 reset; put prod '[]'; out=$(run)
 check "no production version yet is null (AC4)" '[[ "$(jq -r .production_version <<<"${out}")" == null ]]'
 reset; rm "${FX}/stg.json"; unreadable_case "staging error" .staging_success
@@ -94,6 +101,7 @@ reset; rm "${FX}/issues.json"; unreadable_case "issues error" .open_incidents
 reset; rm "${FX}/compare.json"; unreadable_case "missing tag (compare fails)" .ancestor
 reset; put compare "$(jq -nc '{status:"ahead",files:[range(300)|{filename:"x",status:"added"}]}')"; unreadable_case "300 files in compare" .ancestor
 reset; rm "${FX}/content-V9__a.sql.json"; unreadable_case "migration content error" .migrations
+reset; : >"${FX}/content-V9__a.sql.json"; unreadable_case "migration over 1 MB (empty content)" .migrations
 reset; GK="" unreadable_case "empty gatekeeper login" .latest_release
 reset; VER="main" unreadable_case "version not vX.Y.Z" .latest_release
 reset; REPO="" unreadable_case "empty repo" .latest_release

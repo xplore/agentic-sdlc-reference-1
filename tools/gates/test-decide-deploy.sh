@@ -34,8 +34,9 @@ check "human mode is none and reads nothing (AC2)" '[[ "$(action "${out}")" == n
 
 # One fixture per failing condition (AC3): name, filter, text the reason must contain.
 fail_case() {
+  local want="$3" # check() has its own $1 to $3
   out=$(decide agent "$2"); code=$?
-  check "$1 gives human naming it (AC3)" '[[ "$(action "${out}")" == human && "$(reasons "${out}")" == *"$3"* && ${code} == 0 ]]'
+  check "$1 gives human naming it (AC3)" '[[ "$(action "${out}")" == human && "$(reasons "${out}")" == *"${want}"* && ${code} == 0 ]]'
 }
 fail_case "not the latest release" '.latest_release = "v1.2.5"' "latest release"
 fail_case "version equal to production" '.production_version = "v1.2.4"' "newer than production"

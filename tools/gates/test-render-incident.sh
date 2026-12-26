@@ -52,7 +52,7 @@ body=$(TARGET_ENV=staging render body)
 check "staging says staging first line after the marker (AC10)" \
   '[[ "$(sed -n 3p <<<"${body}")" == "Staging deploy failed its smoke test." ]]'
 body=$(TARGET_ENV=production render body)
-check "production keeps today'"'"'s text (AC10)" '[[ "$(sed -n 3p <<<"${body}")" == "Production deploy failed its smoke test." ]]'
+check "production text is unchanged (AC10)" '[[ "$(sed -n 3p <<<"${body}")" == "Production deploy failed its smoke test." ]]'
 
 labels=$(render labels | paste -sd, -)
 check "other actor gets incident and needs-human only (AC7, AC9)" '[[ "${labels}" == "incident,needs-human" ]]'
