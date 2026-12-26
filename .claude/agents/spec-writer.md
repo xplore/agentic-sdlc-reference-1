@@ -27,7 +27,8 @@ fails if you end without a spec PR or a comment on the issue that says why.
    - For a change to a screen, read the component's state handling and answer these in the criteria:
      What happens to what is shown after **every** action that can change it (create, edit, delete,
      each field, another filter)? What if the list reloads halfway through? Which version of the data
-     is sent? What can the user do after an error, with the controls that exist?
+     is sent? What can the user do after an error, with the controls that exist? What if the user saves with text
+     typed but not added yet, or creates something that the current filter hides?
    - For anything new on a screen, also say where it goes and how it is styled, and add a criterion that
      it fits the window at 390 px and 1000 px wide. Vitest doesn't lay out the page, so test that with
      Playwright.

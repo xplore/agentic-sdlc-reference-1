@@ -469,12 +469,44 @@ check it against every workflow that can act.
   is. The reviewer reads code. The new element had a class name without any style, and nobody looked at the page.
 - *Avoid:* before merging a change to a screen, a person opens it in a real browser at 390 px and 1000 px, with every new
   state open. The spec says where a new element goes, and a Playwright test compares
-  `document.documentElement.scrollWidth` with the window. Not proven yet: that test is part of #203.
+  `document.documentElement.scrollWidth` with the window. Those tests came with #203 (`ResponsiveLayoutE2eIT`): run
+  against the version before the fix, 12 of the 16 fail. The other four cover *Manage tags*, which already fitted.
 
 **5.28 A spec asked the agent for a check it can't do.**
 - *Symptom:* spec 029 said "the implementer confirms that each browser test fails before the change". Agents have no
   Docker and can't run the browser tests, so the agent could only have skipped it or claimed it without doing it.
 - *Avoid:* the spec-writer's instructions say what agents can't run. At Gate 1, ask of every check: who can do this?
+
+**5.29 Browser tests written by an agent that can't run them had mistakes.**
+- *Symptom:* the first CI run failed for #203 and again for #195. One test looked for a task by its title while the title
+  was in an input. One expected `main` to be 720 px wide, without its padding. One looked for the label "Status", but a
+  `<label>` around a `<select>` also contains the text of the options.
+- *Root cause:* CI is the first place where these tests run, so the first run is really the first try.
+- *Avoid:* expect one round of fixes. The CI fixer solved all three without help. Before merging, read what it changed (is
+  the test corrected, or weakened?) and run a new browser test against the version before the change: it has to fail there.
+
+**5.30 The implementer left out tests that the approved spec asked for.**
+- *Symptom:* the pull request for the status filter (#210) listed "gaps against the spec's test plan": 2 of the 14
+  criteria had no test at all, and 7 had only part of the planned tests. Another test was named after a failed search
+  but never searched. The review called all of this non-blocking.
+- *Root cause:* the instructions said "write tests named after each AC", not that the whole plan is part of the work.
+  The reviewer had no rule for a missing test.
+- *Avoid:* the implementer writes every test in the plan, and the reviewer blocks when one is missing. For a test that
+  protects one line, ask the agent to remove that line and show that the test fails.
+
+**5.31 All web tests passed, and the build failed on a type error.**
+- *Symptom:* on #210 the agent ran 242 web tests and the linter, both clean. CI failed in `npm run build`.
+- *Root cause:* Vitest removes the types without checking them. Only `tsc`, which is part of the build, checks them.
+- *Avoid:* the UI commands in `CLAUDE.md` include the build. They also have the exact form that the agents' permissions
+  allow, `npm --prefix web …`. The old text said `cd web && npm test`, which the allow list refuses, and the CI fixer
+  reported on the same pull request that it couldn't run the tests.
+
+**5.32 A saved or typed value could disappear without a word.**
+- *Symptom:* found in the Gate 1 reviews of specs 030 and 031, before any code. With the list filtered by "Done", a new
+  task would not appear and look lost. A tag that is typed but not added with Enter would be dropped by "Save". The form for
+  a new task already does this with tags (#212, open).
+- *Root cause:* the specs described what is sent, not what the user believes when something isn't.
+- *Avoid:* the spec-writer now asks both questions. A result that isn't visible gets a message.
 
 ## 6. Render free tier
 

@@ -20,16 +20,21 @@ You are the **Implementer agent**. You receive one issue number.
    `git push -u origin claude/<issue>-<slug>`. Create files with Write, not with shell redirection.
    If a command is refused, try the plain form before you conclude that you are blocked.
    Work test-first where practical:
-   - Write or extend tests named after each AC (see the spec's test plan).
+   - Write every test that the spec's test plan names. The plan was approved with the spec, so a test left out
+     is unfinished work, not a gap to list in the PR. Commit and push after each group of tests.
+   - A test does what its name says: "a failed search" starts a search.
    - Tests that differ only in their data are one `it.each` or `@ParameterizedTest`, and shared set-up goes
      in a helper. SonarCloud fails a PR with more than 3% duplicated new code, tests included.
    - Implement across the layers the design names. New schema means a new Flyway migration.
    - Run `./mvnw verify` and fix until green. Use `./mvnw -q spotless:apply -pl app` and
-     `cd web && npm run format` for formatting.
+     `npm --prefix web run format` for formatting. `npm --prefix web test` doesn't check types; `npm --prefix
+     web run build` does.
    - Shell scripts: you can't run them, set the executable bit or use Docker, and that is not a
      blocker. Write the script and its `test-*.sh`, call scripts as `bash <path>`, commit, and open the
      PR: CI runs every `tools/gates/test-*.sh`, and shellcheck. Say in the PR that CI is their first
      run. Never claim that a test you didn't run passes.
+   - Browser tests: you can't run them either. Read the component first: text in an input isn't found as
+     text on the page, and a `<label>` around a `<select>` includes the options in its name.
 4. If you can't get `./mvnw verify` green after 3 honest attempts at the same failure, commit
    what you have, open a **draft** PR explaining the blocker, add `needs-human` to the issue, and stop.
 5. Commit with Conventional Commits. Push and open a PR:

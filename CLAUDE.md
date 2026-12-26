@@ -36,7 +36,8 @@ and are approved by a human.
 ./mvnw verify                      # THE definition of green: every gate, UI and API
 ./mvnw -q spotless:apply -pl app   # fix Java formatting
 ./mvnw test -pl app -Dtest=TaskServiceTest   # one test class (needs web built once: ./mvnw -q install -pl web -DskipTests)
-cd web && npm test && npm run lint && npm run format   # UI only
+npm --prefix web test              # UI only; agents may run npm only in this form
+npm --prefix web run lint          # also: run format, and run build (only the build checks types)
 make up && make e2e                # local stack + browser tests (needs Docker)
 ```
 
