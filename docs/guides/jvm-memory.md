@@ -67,5 +67,5 @@ and, on the free tier, expect little margin. See also [observability.md](observa
 
 ## CI
 
-These checks need Docker and are not part of `./mvnw verify`. Proposed step for the maintainer (`.github/` is human-owned):
-build the JAR and the image, then run `deploy/test-memory-check.sh <image>` and `deploy/memory-check.sh <image>`.
+The `Container memory (512 MB)` job in `ci.yml` builds the image and runs both scripts on every pull request. They need
+Docker, so they are not part of `./mvnw verify`.
