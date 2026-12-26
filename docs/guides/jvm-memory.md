@@ -11,12 +11,12 @@ fix or explain the 502s seen on 2026-12-25.** Their root cause is still open.
 | `-XX:MaxMetaspaceSize` | 160m | Metaspace committed about 94 MB (plus about 18 MB for the class space, which is capped separately by `CompressedClassSpaceSize`). With `ExitOnOutOfMemoryError`, crossing the cap kills the app, so the cap has about 40% headroom over the measured value. |
 | `-XX:ReservedCodeCacheSize` | 48m | JIT code committed about 31 MB with this cap (the default cap reserved 253 MB and committed 54 MB). A full cache only slows JIT, it doesn't crash. |
 | `-XX:MaxDirectMemorySize` | 32m | The app does no heavy NIO buffer work. This bounds an otherwise heap-sized default. |
-| `-Xss` | 512k | Peak thread count was 35 (rounded to 40 in the sum), so stacks cost about 20 MB. |
+| `-Xss` | 512k | Peak thread count was 46 in the CI job. The sum allows for 60, so stacks can cost 30 MB. |
 | `-XX:+ExitOnOutOfMemoryError` | kept | An in-JVM OOM ends the process (exit 3) so the platform restarts it, not a half-dead JVM. |
 
-Sum of the caps: 176 + 160 + 48 + 32 + 40 x 0.5 = **436 MB**. With 64 MB headroom that is 500 MB, below 512 MB
-(AC1, checked by `deploy/test-memory-check.sh`; `measured_threads` there is 40). `deploy/memory-check.sh` also fails
-if the peak thread count is unreadable or above 40.
+Sum of the caps: 176 + 160 + 48 + 32 + 60 x 0.5 = **446 MB**. With 64 MB headroom that is 510 MB, below 512 MB
+(AC1, checked by `deploy/test-memory-check.sh`; `budgeted_threads` there is 60). `deploy/memory-check.sh` also fails
+if the peak thread count is unreadable or above 60.
 
 ## Method
 
@@ -31,7 +31,8 @@ if the peak thread count is unreadable or above 40.
 Check it with `deploy/memory-check.sh <image>` and `deploy/test-memory-check.sh <image>`. Both need Docker (cgroup v2).
 Variants: `APP_ENV` adds `docker run` words (for example `-e SENTRY_DSN=...`), `JDK_OPTS` adds to `JDK_JAVA_OPTIONS`.
 
-The load reuses connections. The numbers below were measured before that, with one connection per request.
+The load reuses connections, which makes it about five times heavier than in the table below (measured earlier, with one
+connection per request). The first CI run with it answered all 118,100 requests, peaked at **346 MB** and used 46 threads.
 
 ## Raw numbers (GitHub runner, 60 s, about 21,000 to 22,000 requests per run, 99.9% HTTP 200, the rest 201)
 
@@ -57,7 +58,7 @@ The default image runs without it. With `JDK_JAVA_OPTIONS=-javaagent:/otel/opent
 **160m metaspace cap is not enough to rely on** (the earlier 128m cap died with `OutOfMemoryError: Metaspace`).
 Terraform (`infra/modules/render/main.tf`) therefore sets `-XX:MaxMetaspaceSize=192m` next to `-javaagent`; if you
 enable the agent some other way, add it yourself. With that flag the run passed at 429 to 436 MB peak, close to the
-460 MB ceiling, and with about 50 threads (the thread check needs `MAX_THREADS=50` for this run). Plan about **+85 MB**
+460 MB ceiling, and with about 50 threads. That was with the lighter load, so expect more now and set `MAX_THREADS` if needed. Plan about **+85 MB**
 and, on the free tier, expect little margin. See also [observability.md](observability.md).
 
 ## Overriding
@@ -69,5 +70,5 @@ and, on the free tier, expect little margin. See also [observability.md](observa
 
 ## CI
 
-These checks need Docker and are not part of `./mvnw verify`. Proposed step for the maintainer (`.github/` is human-owned):
-build the JAR and the image, then run `deploy/test-memory-check.sh <image>` and `deploy/memory-check.sh <image>`.
+The `Container memory (512 MB)` job in `ci.yml` builds the image and runs both scripts on every pull request. They need
+Docker, so they are not part of `./mvnw verify`.
