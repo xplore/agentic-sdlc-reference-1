@@ -199,7 +199,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-70** (§5.32) | A spec for a screen says what happens to text that is typed but not added, and to a new or changed item that the current filter hides | Each has a criterion. If the value isn't kept, it gives the exact message |
 | **P-71** (§5.33) | Jobs that need different Maven dependencies don't share a cache key: the first job to finish saves the cache, and the others never add theirs | The log of a second run shows that the browser test job restored its own cache |
 | **P-72** (§5.34) | The type in a PR title sets the version, so the implementer uses `fix` for anything that worked wrongly, and Gate 2 checks the title | The release PR of a bug fix raises only the last number |
-| **P-73** (§5.35) | The agents don't review Dependabot PRs, so a person compares scripts, action commits and package addresses with their official source before the merge, and checks the stored line endings after a Maven wrapper update | The first Dependabot PR has a note of what was compared; a fresh clone has a clean `git status` |
+| **P-73** (§5.35) | The agents don't review Dependabot PRs, so a person compares scripts, action commits and package addresses with their official source before the merge. A CI test fails when a file is stored with Windows line endings | The first Dependabot PR has a note of what was compared; the test fails on a file committed with CRLF |
 | **P-46** (§5.15) | A spec is approved when it is on `main`. The template's status says that, and agents don't stop at the word "Draft" | |
 | **P-24c** (§5.5c) | Every agent that pushes first runs the full checks for what it changed (lint, tests, at least the affected module's `verify`) | |
 

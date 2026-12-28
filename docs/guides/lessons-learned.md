@@ -541,8 +541,8 @@ check it against every workflow that can act.
   notes for "breaking" and "security". Merge one PR at a time: each needs an update from `main` and new checks.
 - *Missed before the merge:* Dependabot commits files without applying `.gitattributes`, so #223 stored `mvnw.cmd` with
   Windows line endings. Every fresh clone then showed the file as modified, with no edit made, and all checks were green.
-  After a wrapper update, run `git ls-files --eol mvnw.cmd`: it must say `i/lf`. If it says `i/crlf`, run
-  `git add --renormalize mvnw.cmd` and commit.
+  `tools/gates/test-line-endings.sh` now fails CI when a file is stored that way. To fix it, run
+  `git add --renormalize <file>` and commit.
 
 ## 6. Render free tier
 
