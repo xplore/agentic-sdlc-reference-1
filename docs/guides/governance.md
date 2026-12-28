@@ -85,7 +85,8 @@ this variable: a visibility change in the GitHub UI is undone by the next `terra
 
 ## Supply chain
 
-- Every GitHub Action is pinned to a commit SHA; Dependabot proposes updates.
+- Every GitHub Action is pinned to a commit SHA; Dependabot proposes updates. The review agent skips those PRs, so a
+  maintainer compares each one with its official source before merging.
 - Dependencies are scanned (OSV-Scanner, Trivy); code is scanned (Semgrep, SpotBugs with
   FindSecBugs); Terraform and the Dockerfile are scanned (Trivy).
 - Release images get build provenance, an SPDX SBOM (attached to the release and attested),
