@@ -6,7 +6,7 @@
 | Audience | The building agent (primary) and the person who supervises it |
 | Companion | [lessons-learned.md](lessons-learned.md) explains each pitfall that the **P-** rules below prevent. This spec works without it |
 | Status | Reference, with every problem found up to v0.28.0. See [what is not proven](#10-what-this-spec-does-not-prove) |
-| Checked | Last checked against commit `1877e94` (v0.28.0) on 2026-12-26, together with all other documents |
+| Checked | Last checked against commit `3a3a03f` (v0.28.0) on 2026-12-28, together with all other documents |
 
 ## How to use this spec
 
@@ -199,6 +199,7 @@ the code looks right. Where the proof is blank, the normal CI checks and the rev
 | **P-70** (§5.32) | A spec for a screen says what happens to text that is typed but not added, and to a new or changed item that the current filter hides | Each has a criterion. If the value isn't kept, it gives the exact message |
 | **P-71** (§5.33) | Jobs that need different Maven dependencies don't share a cache key: the first job to finish saves the cache, and the others never add theirs | The log of a second run shows that the browser test job restored its own cache |
 | **P-72** (§5.34) | The type in a PR title sets the version, so the implementer uses `fix` for anything that worked wrongly, and Gate 2 checks the title | The release PR of a bug fix raises only the last number |
+| **P-73** (§5.35) | The agents don't review Dependabot PRs, so a person compares scripts, action commits and package addresses with their official source before the merge, and checks the stored line endings after a Maven wrapper update | The first Dependabot PR has a note of what was compared; a fresh clone has a clean `git status` |
 | **P-46** (§5.15) | A spec is approved when it is on `main`. The template's status says that, and agents don't stop at the word "Draft" | |
 | **P-24c** (§5.5c) | Every agent that pushes first runs the full checks for what it changed (lint, tests, at least the affected module's `verify`) | |
 
@@ -298,7 +299,7 @@ lifecycle with real work and keeps the hand-built part small.
 | R-CI-3 | Security workflow: Gitleaks, Semgrep, OSV-Scanner, Trivy (filesystem and IaC), on PRs, `main` and weekly | P-34 |
 | R-CI-4 | PR checks: Conventional PR title, actionlint, a small-batch check (aim for under 400 changed lines; warn above 600) | |
 | R-CI-5 | Tests for every guard and deploy script run in CI: hooks, preflight, gates. Each is **mutation-tested once**: break the rule on purpose and see the test fail | 30+ hook cases |
-| R-CI-6 | Dependabot for Maven, npm, Actions, Docker and Terraform | |
+| R-CI-6 | Dependabot for Maven, npm, Actions, Docker and Terraform | P-73 |
 | R-CI-7 | A container job runs the real image at the hosting memory limit (P-38). Keep it non-required until it has been stable for a few weeks | Peak memory and thread count in the log |
 | R-CI-8 | A cold-start job, on PRs that change the image or startup configuration, measures before and after at 0.5 and 0.1 CPU. No secrets, read-only token, not required | Medians in the job summary |
 

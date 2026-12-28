@@ -530,6 +530,20 @@ check it against every workflow that can act.
 - *Avoid:* the implementer's instructions now say when to use `fix`. Read the PR title at Gate 2. The title can still be
   edited until the merge.
 
+**5.35 Nobody reviews a Dependabot PR unless a person does.**
+- *Symptom:* the first weekly round after the project went live (#222, #223, #224) was green, with `review` shown as
+  skipped. #223 replaced the Maven wrapper scripts: `mvnw.cmd` grew from 189 to 1,227 lines.
+- *Root cause:* the review and docs agents skip PRs by `dependabot[bot]`, on purpose. Green checks prove little about a
+  file that CI never runs, and CI runs on Linux, so it never runs `mvnw.cmd`.
+- *Avoid:* before the merge, compare what the PR brings with its official source. Here both wrapper scripts were identical
+  to the files on Maven Central, the action's commit was the one behind its release tag
+  (`git ls-remote <repo> 'refs/tags/<tag>*'`), and every npm address pointed to `registry.npmjs.org`. Read the release
+  notes for "breaking" and "security". Merge one PR at a time: each needs an update from `main` and new checks.
+- *Missed before the merge:* Dependabot commits files without applying `.gitattributes`, so #223 stored `mvnw.cmd` with
+  Windows line endings. Every fresh clone then showed the file as modified, with no edit made, and all checks were green.
+  After a wrapper update, run `git ls-files --eol mvnw.cmd`: it must say `i/lf`. If it says `i/crlf`, run
+  `git add --renormalize mvnw.cmd` and commit.
+
 ## 6. Render free tier
 
 **6.1 "unable to fetch image" creating the services.**
